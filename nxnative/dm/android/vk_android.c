@@ -318,6 +318,19 @@ VKW(vkEnumerateDeviceExtensionProperties, VkResult, VkPhysicalDevice pd, const c
     uint32_t m = 0;
     for (uint32_t i = 0; i < nd; i++) if (!is_debug_ext(l[i].extensionName)) l[m++] = l[i];
     ext_add(l, &m, "VK_KHR_swapchain", 70);
+    // At most DEV_EXT_MAX: the Switch's driver lists far fewer device extensions than Turnip, and games size fixed arrays by that (Defold's Switch build, Perky
+    // Little Things, asserts fewer than 128 in GetPhysicalDevices). Kept in order of rank: KHR, then EXT, then vendor extensions, which a Switch game cannot know
+    enum { DEV_EXT_MAX = 127 };
+    if (m > DEV_EXT_MAX) {
+        VkExtensionProperties *k = calloc(m, sizeof *k); uint32_t q = 0;
+        for (int r = 0; r < 3; r++)
+            for (uint32_t i = 0; i < m; i++) {
+                const char *e = l[i].extensionName; int r0 = !strncmp(e, "VK_KHR_", 7) ? 0 : !strncmp(e, "VK_EXT_", 7) ? 1 : 2;
+                if (r0 == r && q < DEV_EXT_MAX) k[q++] = l[i];
+            }
+        static atomic_int said; if (!atomic_exchange(&said, 1)) VGLOG("vkEnumerateDeviceExtensionProperties: %u device extensions, %u handed out (KHR, then EXT, then vendor ones)", m, q);
+        memcpy(l, k, q * sizeof *k); m = q; free(k);
+    }
     VkResult r = hand_out(l, m, n, p); free(l);
     return r;
 }
