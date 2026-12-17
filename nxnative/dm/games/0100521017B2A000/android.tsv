@@ -1,4 +1,8 @@
-# Written by porter for an experimental port: the game has not been brought up on Android
+# HARVESTELLA on Android (keys in docs/ARCHITECTURE.md "Game profiles on Android")
+# SDK 13, game update 1.0.2 (v131072).
+# Tested 2026-12-15 on an AYN Thor (Snapdragon 8 Gen 2, Adreno 740, Android 13), an AYN Odin 2 mini (Adreno 740) and an AYN Odin 3 (Adreno 830), all with the
+# StevenMX Turnip V39-patched driver: the title, a new save and the first area. 30 fps and 60 fps in all regions, with dips under some special conditions.
+# What it needed from the core: nothing; the profile alone (porter's output) runs it on nx2android v0.5.0.
 status	playable
 tested	1.0.2 AYN Thor (Snapdragon 8 Gen 2, Adreno 740, Android 13, StevenMX Turnip V39-patched)
 package	org.nx2a.harvestella

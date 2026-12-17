@@ -14,18 +14,9 @@
 Read the profile's porting log in the comment header of [`android.tsv`](android.tsv). Back to the [games list](../../../../README.md#games).
 <!-- end of the game facts -->
 
-<!--
-The page of one ported game: nxnative/dm/games/<title ID>/README.md. It is for players first: what works, on what, and how to port it well.
-docs/gen_tables.py makes it from this template when the profile has readme_image and readme_tag rows and no README.md yet, and writes the block
-above (title, picture, status, tested version, what the profile sets) from android.tsv on every run. Write the sections below by hand; keep their
-headings (the check fails without them, or with a TODO: line left). Add sections of your own under them if the game needs more
-(a route to test, how to play by touch, porting notes for developers). The long porting log stays in android.tsv's comment header.
-Delete this comment.
--->
-
 ## Game version
 
-- the game update the port was tested with update 1.0.2.
+- the game update the port was tested with update 1.0.5.
 
 ## Frame rate
 
@@ -35,7 +26,7 @@ Delete this comment.
 
 | Device | GPU | Vulkan driver | Game version | nx2android | Result |
 |---|---|---|---|---|---|
-| TODO: Odin 3, Odin 2 Mini, AYN Thor | Adreno 830, Adreno 740 | StevenMX V39-patched | 1.0.2 | `v0.5.0` | plays: the title, a new save, the first area |
+| AYN Odin 3, AYN Odin 2 mini, AYN Thor | Adreno 830, 740 | StevenMX Turnip V39-patched | 1.0.5 | `v0.5.0` | plays: the title, a new save, the first area |
 
 ## Options
 

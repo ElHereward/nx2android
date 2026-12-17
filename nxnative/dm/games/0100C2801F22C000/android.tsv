@@ -1,4 +1,10 @@
-# Written by porter for an experimental port: the game has not been brought up on Android
+# Tales of Berseria Remastered on Android (keys in docs/ARCHITECTURE.md "Game profiles on Android")
+# SDK 19, game update 1.0.5 (v262144).
+# Tested 2026-12-16 on an AYN Thor (Snapdragon 8 Gen 2, Adreno 740, Android 13), an AYN Odin 2 mini (Adreno 740) and an AYN Odin 3 (Adreno 830), all with the
+# StevenMX Turnip V39-patched driver: the title, a new save and the first area. 60 fps on the Odin 3, 30 fps on the Odin 2 mini and the Thor.
+# What it needed from the core: nothing; the profile alone (porter's output) runs it on nx2android v0.5.0.
+# Same main and subsdk0 as the Asia release's profile (01003FD01F22E000), which also carries a patches.py for a missed wake in Unity's render queue;
+# this profile has no patches.py; the tested route (title, new save, first area) ran without it.
 status	playable
 tested	1.0.5 AYN Thor (Snapdragon 8 Gen 2, Adreno 740, Android 13, StevenMX Turnip V39-patched)
 package	org.nx2a.talesofberseriaremastered
