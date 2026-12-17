@@ -249,6 +249,8 @@ static void chain_restore(relink_t *undo, int nu) { while (nu--) *undo[nu].field
 VKW(vkCreateInstance, VkResult, const VkInstanceCreateInfo *ci, const VkAllocationCallbacks *a, VkInstance *out) {
     if (!loader_ready()) return VK_ERROR_INITIALIZATION_FAILED;
     uint64_t fp = fpcr_enter(); alloc_note(a, "vkCreateInstance");
+    VGLOG("vkCreateInstance: API %#x, %u layers, %u extensions asked for", ci->pApplicationInfo ? ci->pApplicationInfo->apiVersion : 0, ci->enabledLayerCount, ci->enabledExtensionCount);
+    for (uint32_t i = 0; i < ci->enabledExtensionCount; i++) VGLOG("  instance extension asked for: %s", ci->ppEnabledExtensionNames[i]);
     VkInstanceCreateInfo c = *ci;
     if (c.enabledLayerCount) VGLOG("vkCreateInstance: %u layers left out", c.enabledLayerCount);
     c.enabledLayerCount = 0; c.ppEnabledLayerNames = NULL;
@@ -297,9 +299,14 @@ VKW(vkEnumerateInstanceExtensionProperties, VkResult, const char *layer, uint32_
     for (uint32_t i = 0; i < nd; i++) if (!is_debug_ext(l[i].extensionName)) l[m++] = l[i];
     ext_add(l, &m, "VK_KHR_surface", 25); ext_add(l, &m, "VK_NN_vi_surface", 1);
     VkResult r = hand_out(l, m, n, p); free(l);
+    static atomic_int said; if (atomic_fetch_add(&said, 1) < 4) VGLOG("vkEnumerateInstanceExtensionProperties: %u handed out (%s), result %d", *n, p ? "list" : "count", r);
     return r;
 }
-VKW_LIGHT(vkEnumerateInstanceLayerProperties, VkResult, uint32_t *n, VkLayerProperties *p) { (void)p; *n = 0; return VK_SUCCESS; }
+VKW(vkEnumerateInstanceLayerProperties, VkResult, uint32_t *n, VkLayerProperties *p) {
+    (void)p; *n = 0;
+    static atomic_int said; if (!atomic_exchange(&said, 1)) VGLOG("vkEnumerateInstanceLayerProperties: no layers");
+    return VK_SUCCESS;
+}
 VKW_LIGHT(vkEnumerateDeviceLayerProperties, VkResult, VkPhysicalDevice pd, uint32_t *n, VkLayerProperties *p) { (void)pd; (void)p; *n = 0; return VK_SUCCESS; }
 VKW(vkEnumerateDeviceExtensionProperties, VkResult, VkPhysicalDevice pd, const char *layer, uint32_t *n, VkExtensionProperties *p) {
     if (layer) { *n = 0; return VK_ERROR_LAYER_NOT_PRESENT; }
