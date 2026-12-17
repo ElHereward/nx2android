@@ -155,6 +155,22 @@ class AndroidProfiles(unittest.TestCase):
         finally:
             shutil.rmtree(t, ignore_errors=True)
 
+    def test_apk_label_outside_the_bmp(self):   # an app name with an emoji: string pool lengths are UTF-16 units, and Android refuses the manifest when one is off
+        t = Path(tempfile.mkdtemp(prefix='nx2a_test_apk_'))
+        try:
+            so = t / 'libdmhost.so'; so.write_bytes(b'\x7fELF' + b'\0' * 60); label = 'Zelda \U0001F5E1 2'
+            import subprocess, zipfile
+            subprocess.run([sys.executable, str(REPO / 'nxnative/dm/android/apk/mkapk.py'), str(so), str(t / 'a.apk'), str(t / 'k.json'), '--lib', 'dmhost', '--label', label], check=True, capture_output=True)
+            with zipfile.ZipFile(t / 'a.apk') as z: xml = z.read('AndroidManifest.xml')
+            count, _, _, start, _ = struct.unpack_from('<5I', xml, 16); names = []
+            for at in struct.unpack_from(f'<{count}I', xml, 36):
+                at += 8 + start; n, = struct.unpack_from('<H', xml, at)
+                self.assertEqual(xml[at + 2 + 2 * n:at + 4 + 2 * n], b'\0\0')   # where Android looks for the terminator
+                names.append(xml[at + 2:at + 2 + 2 * n].decode('utf-16-le'))
+            self.assertIn(label, names)
+        finally:
+            shutil.rmtree(t, ignore_errors=True)
+
     def test_apk_adaptive_icon(self):   # mkapk.py --icon-fg/--icon-bg: an anydpi-v26 adaptive icon beside the plain one, its layers as drawables 1 and 2
         t = Path(tempfile.mkdtemp(prefix='nx2a_test_apk_'))
         try:
@@ -672,6 +688,16 @@ class FpsLocker(unittest.TestCase):   # porter/fpslocker.py: FPSLocker-Warehouse
                      'ALL_FPS: [\n'):
             with self.assertRaises(fpslocker.Refused): fpslocker.convert(text, b'', self.BID)
 
+    def test_a_bad_value_is_refused(self):   # a fetched config must never end the port with a Python error: the port goes on without it
+        from porter import fpslocker
+        row = 'ALL_FPS:\n  -\n    type: {}\n    address: [MAIN, 0x10]\n    value_type: {}\n    value: {}\n'
+        for text in (row.format('evaluate_write', 'float', '"1 / (FPS_TARGET - 60)"'), row.format('evaluate_write', 'double', '"log(-1)"'),
+                     row.format('evaluate_write', 'float', '"floor(1, 2)"'), row.format('evaluate_write', 'float', '"10.0 ^ 400"'),
+                     row.format('write', 'int32', '.inf'), row.format('write', 'int32', '.nan'), row.format('write', 'float', '1.0e+300'),
+                     row.format('write', '[int32]', '1'), 'ALL_FPS: 5\n',
+                     'MASTER_WRITE:\n  -\n    type: bytes\n    main_offset: -4\n    value_type: uint8\n    value: 1\n'):
+            with self.subTest(text=text), self.assertRaises(fpslocker.Refused): fpslocker.convert(text, bytes(64), self.BID)
+
     def test_master_write_bytes_are_cuts(self):   # the original bytes come from main's image, so the rewriter can assert them
         image = bytes(range(256)) * 4
         _, cuts = self.rows(self.UNITY + 'MASTER_WRITE:\n  -\n    type: bytes\n    main_offset: 0x10\n    value_type: uint8\n    value: [0x1F, 0x20, 0x03]\n', image)
@@ -702,6 +728,17 @@ class Saves(unittest.TestCase):   # porter/saves.py: the save folders on the dev
         self.assertEqual([r['name'] for r in rows], ['console', '20261030-100000', '20261029-090000'])
         self.assertEqual((rows[1]['files'], rows[1]['bytes'], rows[1]['device']), (2, 15, True))
         self.assertEqual((rows[0]['files'], rows[0]['bytes'], rows[0]['device']), (1, 3, False))
+
+    def test_a_lost_device_is_one_json_error(self):   # the GUI parses stdout whole: never a traceback and an empty document
+        import contextlib, io
+        from porter import cli
+        from porter.adb import AdbError
+        for argv in (['saves', 'apps', '--json'], ['saves', 'list', '--json'], ['driver', '--system', '--json'], ['host', '--json']):
+            out = io.StringIO()
+            with self.subTest(argv=argv), mock.patch('porter.toolchain.find_adb', return_value='adb'), mock.patch('porter.saves.connect', side_effect=AdbError('device offline')), \
+                 contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(cli.main(argv), 1)
+            self.assertEqual(json.loads(out.getvalue()), {'error': 'device offline'})
 
     def test_pick_app(self):
         from porter import saves
