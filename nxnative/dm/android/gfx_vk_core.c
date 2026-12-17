@@ -670,9 +670,13 @@ static void copy_guest(uint8_t *dst, const uint8_t *src, uint64_t n) {
 // Pages that were a hardware buffer's put back on anonymous memory with their contents, before the buffer is dropped (a lazy pool's swap that failed part way, or an import
 // that failed after the copy): left on the dropped buffer, they would stay pinned and, on a Retroid Pocket 5, uncached for the CPU while the game goes on using the memory
 static void copy_back(uint8_t *mem, uint64_t size) {   // no game write under it: a pool being made, or one the game has removed
-    uint8_t *save = calloc(size, 1); if (save) copy_guest(save, mem, size);   // (calloc: a page left out reads zero back)
-    mmap(mem, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0);
-    if (save) { memcpy(mem, save, size); free(save); }
+    // Copied once, into new anonymous pages that are then moved over the old ones. Saved, mapped and copied again, each page was written and faulted in twice, on the game's
+    // thread with the replay held: GTA: Vice City - The Definitive Edition drops 20-50 pools of about 2 MB in one frame as it streams the city, 1.8 ms each on an AYN Odin3
+    // at 1.8 GHz (32-88 ms a burst). Benchmark there, p50: 2 MB 1.80 -> 0.84 ms, 4 MB 4.59 -> 2.09 ms, 256 KB 0.12 -> 0.10 ms
+    uint8_t *save = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0); if (save == MAP_FAILED) save = NULL;
+    if (save) { copy_guest(save, mem, size); if (mremap(save, size, size, MREMAP_MAYMOVE | MREMAP_FIXED, mem) == mem) return; }   // (a page left out reads zero back)
+    mmap(mem, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0);   // not moved (the kernel's limit of mappings): the second copy
+    if (save) { memcpy(mem, save, size); munmap(save, size); }
 }
 // nvn_dirty_swap's fill: anonymous pages, filled, then moved over [at, at+n) read-only in one call per piece between the pools inside it (ctx: zcin_t, or NULL for none)
 static int zc_anon_fill(void *at, size_t n, size_t off, void *ctx) {
