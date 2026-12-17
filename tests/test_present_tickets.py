@@ -43,7 +43,7 @@ int main(void) {
 '''
         with tempfile.TemporaryDirectory(prefix='nx2a_tickets_') as tmp:
             c, exe = Path(tmp) / 'check.c', Path(tmp) / 'check'; c.write_text(harness, encoding='utf-8')
-            r = subprocess.run([cc, '-std=c11', '-Wall', '-Werror', str(c), '-o', str(exe), '-lpthread'], capture_output=True, text=True); self.assertEqual(r.returncode, 0, r.stderr)
+            r = subprocess.run([cc, '-std=gnu11', '-Wall', '-Werror', str(c), '-o', str(exe), '-lpthread'], capture_output=True, text=True); self.assertEqual(r.returncode, 0, r.stderr)
             r = subprocess.run([str(exe)], capture_output=True, text=True); self.assertEqual(r.returncode, 0, r.stderr)
 
 
