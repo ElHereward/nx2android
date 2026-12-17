@@ -7,40 +7,33 @@
 |---|---|
 | Status | **playable** |
 | Title ID | `0100521017B2A000` |
-| Tested with nx2android | `v0.5.0` |
-| Tested build and device | 1.0.2 AYN Thor (Snapdragon 8 Gen 2, Adreno 740, Android 13, StevenMX Turnip V39-patched) |
+| Tested with nx2android | `v0.5.1` |
+| Tested build and device | v131072 (1.0.2) AYN Thor and Odin 2 Mini (Adreno 740), AYN Odin 3 (Adreno 830); Turnip StevenMX V39 (patched) |
 | App package | `org.nx2a.harvestella` |
 
 Read the profile's porting log in the comment header of [`android.tsv`](android.tsv). Back to the [games list](../../../../README.md#games).
 <!-- end of the game facts -->
 
-<!--
-The page of one ported game: nxnative/dm/games/<title ID>/README.md. It is for players first: what works, on what, and how to port it well.
-docs/gen_tables.py makes it from this template when the profile has readme_image and readme_tag rows and no README.md yet, and writes the block
-above (title, picture, status, tested version, what the profile sets) from android.tsv on every run. Write the sections below by hand; keep their
-headings (the check fails without them, or with a TODO: line left). Add sections of your own under them if the game needs more
-(a route to test, how to play by touch, porting notes for developers). The long porting log stays in android.tsv's comment header.
-Delete this comment.
--->
-
 ## Game version
 
-- the game update the port was tested with update 1.0.2
+- Update 1.0.2 (`v131072`). Other updates were not tested.
 
 ## Frame rate
 
-- 30fps and also 60fps in all regions. Dips on some special conditions.
+- 30 fps and 60 fps in all areas played so far, with dips in some scenes.
 
 ## Tested devices
 
 | Device | GPU | Vulkan driver | Game version | nx2android | Result |
 |---|---|---|---|---|---|
-| AYN Odin 2 mini, AYN Thor, AYN Odin 3 | Adreno 740, 830 | StevenMX Turnip V39-patched | 1.0.2 | `v0.5.0` | plays: the title, a new save, the first area |
+| AYN Thor (Snapdragon 8 Gen 2, Android 13) | Adreno 740 | Turnip (StevenMX V39, patched) | 1.0.2 | `v0.5.1` | plays: about 3 to 4 hours from a new save; the map sometimes misses its outlines |
+| AYN Odin 2 Mini (Snapdragon 8 Gen 2) | Adreno 740 | Turnip (StevenMX V39, patched) | 1.0.2 | `v0.5.1` | plays: the title, a new save, the first area |
+| AYN Odin 3 (Snapdragon 8 Elite) | Adreno 830 | Turnip (StevenMX V39, patched) | 1.0.2 | `v0.5.1` | plays: the title, a new save, the first area |
 
 ## Options
 
-None: the default options work.
+- None: the default options work.
 
 ## Quirks and known issues
 
-None known.
+- The map sometimes renders incompletely: its markers show, but the outlines of the land are missing. Not fixed yet.
