@@ -4,7 +4,12 @@
 # kernel does not run out of mappings (game.tsv).
 # Brought up 2026-12-15 on AYN Thor, AYN Odin 2 Mini (Snapdragon 8 Gen 2, Adreno 740) and AYN Odin 3 (Snapdragon 8 Elite,
 # Adreno 830) with Turnip StevenMX V39 (patched): title, a new save and the first area play at 30 and 60 fps, with dips
-# in some scenes. About 3 to 4 hours played. Known issue: the map sometimes draws its markers but not the land outlines.
+# in some scenes. About 3 to 4 hours played. The map sometimes drew its markers but not the land outlines.
+# 2026-12-17, AYN Odin 3 (same driver, --mt-replay), an imported save on the farm (Thursday 11th): the map's land was missing because the 256x1 opacity ramp it is
+# multiplied by was overwritten with zeros (a linear texture sharing a page with CPU-written data: gfx_vk_tex.c lin_copy, DM_VK_LIN_HASH). Fixed, the land is drawn.
+# The game holds itself to 30 fps (GPU 24 ms at 660 MHz); with --fps60 (FPSLocker-Warehouse) the farm holds 60 (GPU 13.5 ms, 300 of 300 frames on time)
+# and the first town steps down to 40 (frame p50 25 ms, GPU 13 ms). DM_FPS_PIN=30 live: 41 % GPU busy at 660 MHz.
+# First start: draws are left out while Turnip builds their pipelines (65,180 up to present 600, textures black for a moment); with the app's record, 176.
 status	playable
 tested	v131072 (1.0.2) AYN Thor and Odin 2 Mini (Adreno 740), AYN Odin 3 (Adreno 830); Turnip StevenMX V39 (patched)
 package	org.nx2a.harvestella
