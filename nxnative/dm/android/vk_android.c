@@ -294,10 +294,13 @@ VKW(vkEnumerateInstanceExtensionProperties, VkResult, const char *layer, uint32_
     if (!loader_ready()) { *n = 0; return VK_ERROR_INITIALIZATION_FAILED; }
     if (layer) { *n = 0; return VK_ERROR_LAYER_NOT_PRESENT; }
     uint32_t nd = 0; x_vkEnumerateInstanceExtensionProperties(NULL, &nd, NULL);
-    VkExtensionProperties *l = calloc(nd + 2, sizeof *l); x_vkEnumerateInstanceExtensionProperties(NULL, &nd, l);
+    VkExtensionProperties *l = calloc(nd + 4, sizeof *l); x_vkEnumerateInstanceExtensionProperties(NULL, &nd, l);
     uint32_t m = 0;
     for (uint32_t i = 0; i < nd; i++) if (!is_debug_ext(l[i].extensionName)) l[m++] = l[i];
     ext_add(l, &m, "VK_KHR_surface", 25); ext_add(l, &m, "VK_NN_vi_surface", 1);
+    // The debug extensions are answered here (vkCreateInstance leaves them out, the wrappers below make their objects): Defold's Switch build (Perky Little Things)
+    // always asks for VK_EXT_debug_report and gives up on Vulkan before vkCreateInstance when the list lacks it
+    ext_add(l, &m, "VK_EXT_debug_report", 10); ext_add(l, &m, "VK_EXT_debug_utils", 2);
     VkResult r = hand_out(l, m, n, p); free(l);
     static atomic_int said; if (atomic_fetch_add(&said, 1) < 4) VGLOG("vkEnumerateInstanceExtensionProperties: %u handed out (%s), result %d", *n, p ? "list" : "count", r);
     return r;
