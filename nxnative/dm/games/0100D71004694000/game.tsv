@@ -30,9 +30,5 @@ mem_stack	0x10000000
 app_pool	0xCD500000
 sys_resource	0x1000000
 
-# ---- Network ----
-# Every world runs on a server inside the game, which wants a UDP socket: without one the world is created and the game stays on the menu. Offline, on the loopback interface only
-sock_loopback	on
-
 # ---- Shader split ----
 shader_note	Minecraft has no NVN shaders (the SPIR-V in renderer/materials goes to the Vulkan driver)

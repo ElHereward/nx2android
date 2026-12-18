@@ -43,4 +43,4 @@ Read the profile's porting log in the comment header of [`android.tsv`](android.
 
 - Offline only: no Microsoft or Nintendo account, Marketplace, Realms or servers.
 - The welcome window that comes up once offers "Sign in now": choose "Maybe later". Signing in cannot work and left the menu empty; closing the app and starting it again brings it back.
-- Not tested: the Nether, the End, big worlds, docked mode, split screen and local play.
+- Not tested: the Nether, the End, big worlds, docked mode, split screen and local play with others (the main menu's local mode itself works for playing alone).
