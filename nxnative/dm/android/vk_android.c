@@ -165,7 +165,11 @@ static void *wrapper_of(const char *name) {
 }
 // What vkGetInstanceProcAddr and vkGetDeviceProcAddr hand out: NULL for a function the driver has none of (The Forge tests extensions by these pointers)
 static int loader_ready(void);
+static void guest_active(const char *name) {   // a game that renders with Vulkan: gfx_vk_shader.c needs no shader bundle for it
+    if (!strcmp(name, "vkCreateInstance")) setenv("DM_VK_GUEST_ACTIVE", "1", 1);
+}
 static PFN_vkVoidFunction proc_for(const char *name) {
+    if (name) guest_active(name);   // before the loader starts the backend (Minecraft takes vkCreateInstance from here, not as an import)
     if (!name || !loader_ready()) return NULL;
     void *w = wrapper_of(name);
     if (w) return (PFN_vkVoidFunction)w;
@@ -218,7 +222,7 @@ static int loader_ready(void) {
 // is loaded by the game's first vkEnumerateInstance*, vkCreateInstance or vk*ProcAddr call (loader_ready), and the slots point at vk_missing until the instance exists
 void *dm_vk_import(const char *name) {
     if (!name || name[0] != 'v' || name[1] != 'k' || name[2] < 'A' || name[2] > 'Z') return NULL;
-    if (!strcmp(name, "vkCreateInstance")) setenv("DM_VK_GUEST_ACTIVE", "1", 1);   // a game that renders with Vulkan: gfx_vk_shader.c needs no shader bundle for it
+    guest_active(name);
     void *w = wrapper_of(name);
     return w ? w : slot_stub(name);
 }
