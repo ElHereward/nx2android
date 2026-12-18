@@ -18,7 +18,7 @@ KEYS = {
     'device': 'adb serial of the device to install on (empty = the only one connected)',
     'language': 'game language code (empty = English)',
     'turnip': "Mesa's Turnip Vulkan driver (libvulkan_freedreno.so) for profiles with vulkan_driver turnip (empty = tools/turnip)",
-    'vulkan_driver': "the driver every port packs when --vulkan-driver is not given: a .so library, or system (empty = the profile's choice)",
+    'vulkan_driver': "the driver every port packs when --vulkan-driver is not given: a .so library, a driver's folder (meta.json), or system (empty = the profile's choice)",
     'menu_button': 'on / off: the on-screen menu button (off = --no-menu-button for every port; empty = on)',
     'settings': "the pause menu's first-launch defaults for every port, name=value separated by spaces, over the profile's setting rows (overlay=0 rumble=0 labels=1)",
 }
