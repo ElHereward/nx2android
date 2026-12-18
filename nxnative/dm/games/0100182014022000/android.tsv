@@ -8,8 +8,10 @@
 #   listed per memory pool), which the 13 minute run had, one frame after the save had loaded was longer than 85 ms (252 ms; not in the backend: submit and present took 15 ms of it).
 # - Open: the thin neon lines on the Malibu club are broken and the gaps move. They are thinner than a pixel at the game's render resolution. Not compared with a Switch.
 # - Not tested: the Qualcomm driver, handheld mode, other devices.
-# package is the default one (org.nx2a.t<title id>): an experimental port's install and its saves carry over.
+# package org.nx2a.gtavicecity since 2026-12-18 (before: the default org.nx2a.t<title id> of an experimental port, whose install and saves do not carry over: export the save
+# in the old app's pause menu, import it in the new one).
 status	playable
+package	org.nx2a.gtavicecity
 tested	v524288 AYN Odin3 (Adreno 830, Turnip 27.0.0-devel, Android 15)
 orientation	landscape
 vulkan_driver	turnip
