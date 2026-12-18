@@ -532,7 +532,8 @@ class Islands:
 import bisect
 REACH = (1 << 27) - 4
 islands = Islands(padding_words()) if HUGE_TEXT else None
-def B(frm, to, direct=B):
+def B(frm, to):
+    direct = nso_asm.B
     if not islands or -REACH <= to - frm <= REACH: return direct(frm, to)
     for w in islands.by_target.get(to, ()):   # one to the same place in reach
         if abs(w - frm) <= REACH: return direct(frm, w)
