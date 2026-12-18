@@ -11,10 +11,16 @@
 # screen's hints and the save notice, with Mesa's Turnip (Gen8 V39) too: 30 fps, frame p50 33.4 ms
 # AYN Thor (Snapdragon 8 Gen 2, Adreno 740, Android 13, the owner's underclock: CPU at most 1.79 / 1.84 GHz, GPU at most 680 MHz), Turnip Gen8 V39, handheld, 2026-12-18,
 # the first-launch options and the opening cutscene, about an hour of measurements: 30 fps held (frame p50 33.4 ms), GPU busy p50 18-20 ms, replay 6.5-7.5 ms, CPU 1.4 cores,
-# 1-5 of 1,800 frames dropped. The 3D renders into 1440x810 targets docked and handheld (the game reads no NVN GPU timestamps, so DM_DYN_SCALE cannot steer it).
-# Tried without a gain: DM_YIELD_BACKOFF=1000:200 (BGJobWorker yields 20,000 a second: CPU 143 -> 139%), DM_VK_DEFER_CLEAR=1 (GPU 17.95 -> 17.91 ms).
+# 1-5 of 1,800 frames dropped.
+# Its 3D targets are 1440x810, but it draws into a part of them: the renderer's scale (main+0x24b7540 sets it, object +0xc14) is the engine's own step (main+0x29b1540:
+# 1.0 to 0.667 in 21 steps, one lower while frames run over 35.7 ms, main+0x10f78a0) times 0.8 in handheld. Handheld is 1152x648 at most, and 1037x583 (0.9 x 0.8) in the prologue
+# and the battle tutorial. Measured live in that tutorial (944 draws, GPU at 401 MHz, the lowest step of the owner's profile): 1037x583 17.55 ms of GPU a frame, 55% busy;
+# 1296x729 21.2 ms, 66%. So a fixed 1280x720 would cost GPU time, not save it. DM_DYN_SCALE cannot steer it (the game reads no NVN GPU timestamps).
+# A 1024x2048 shadow pass without draws takes 0.24 ms: a smaller shadow map would save little; its cost is its draws (126-315 a pass).
+# Tried without a gain: DM_YIELD_BACKOFF=1000:200 (BGJobWorker yields 20,000 a second: CPU 143 -> 139%), DM_VK_DEFER_CLEAR=1 (GPU 17.95 -> 17.91 ms), DM_NO_ADPF=1 (the same
+# clocks: the device's profile holds the big cores at 1.65 / 1.84 GHz on the launcher too).
 # Hitches: 280-580 ms at the title -> new game loads (the game's own loading: GPU 2 ms, no new pipelines; the recorded pipelines are built again at start in 0.1 s),
-# 40-55 ms in the cutscene when the shadow map (1024x2048) and the main pass take 25-31 ms of GPU at 680 MHz
+# 40-55 ms in the cutscene, beside frames with 25-31 ms of GPU (the shadow map's and the main pass's draws); cause not settled
 status	playable
 tested	v917504 (1.7.0) AYN Odin 3 (Adreno 830, Android 15); system driver; AYN Thor (Adreno 740, Android 13), Turnip Gen8 V39
 package	org.nx2a.atelieryumia

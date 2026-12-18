@@ -27,7 +27,7 @@ Read the profile's porting log in the comment header of [`android.tsv`](android.
 | Device | GPU | Vulkan driver | Game version | nx2android | Result |
 |---|---|---|---|---|---|
 | AYN Odin 3 (Snapdragon 8 Elite, Android 15) | Adreno 830 | system | 1.7.0 | `v0.5.1` | plays: the first-launch options, the prologue, the first field and the tutorial battle, the autosave, loading it after a restart (about 25 minutes) |
-| AYN Thor (Snapdragon 8 Gen 2, Android 13), underclocked: GPU at most 680 MHz | Adreno 740 | Turnip Gen8 V39 | 1.7.0 | `v0.5.1` | plays at 30 fps: the first-launch options and the opening cutscene; short hitches when a scene's shadows and lights peak |
+| AYN Thor (Snapdragon 8 Gen 2, Android 13), underclocked: GPU at most 680 MHz | Adreno 740 | Turnip Gen8 V39 | 1.7.0 | `v0.5.1` | plays at 30 fps: the first-launch options and the opening cutscene; short hitches in the cutscene |
 
 ## Options
 
