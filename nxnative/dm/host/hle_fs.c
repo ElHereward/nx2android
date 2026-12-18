@@ -597,6 +597,11 @@ HLE_FORCE("_ZN2nn2fs15GetSaveDataSizeEPlS1_RKNS_7account3UidE", "fsp-srv; save d
 HLE_FORCE("_ZN2nn2fs18GetSaveDataSizeMaxEPlS1_", "fsp-srv; largest save data size: 256 MB data + 256 MB journal", Result, h_fs_SaveSizeMax, int64_t *size, int64_t *journal) {
     if (size) *size = 256 << 20; if (journal) *journal = 256 << 20; return RES_OK;
 }
+// The limits the game's control.nacp declares (Minecraft, SDK 20, asks at the start of nnMain; the SDK's version read the am session the host never made, a null object at
+// GetCacheStorageMax+0xbc). Minecraft's own are index 1 and 264 MB; the host's folders have no limit, so it answers two storages and the size GetCacheStorageSize adds up to
+HLE_FORCE("_ZN2nn2fs18GetCacheStorageMaxEPiPl", "am; highest cache storage index 1, 512 MB of data and journal", Result, h_fs_CacheMax, int *index, int64_t *size) {
+    if (index) *index = 1; if (size) *size = 512 << 20; return RES_OK;
+}
 HLE_FORCE("_ZN2nn2fs19GetCacheStorageSizeEPlS1_i", "fsp-srv; cache storage size: 256 MB data + 256 MB journal", Result, h_fs_CacheSize, int64_t *size, int64_t *journal, int index) {
     (void)index; if (size) *size = 256 << 20; if (journal) *journal = 256 << 20; return RES_OK;
 }
