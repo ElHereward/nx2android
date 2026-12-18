@@ -1122,6 +1122,7 @@ d2bb88f9493ab04f	{"local":[8,8,1],"shared":3584}
 d32e91bea4ddef50	{"local":[16,16,1],"shared":0}
 d34c68749da4ee45	{"local":[16,16,1],"shared":0}
 d37501fb688a1793	{"local":[8,8,4],"shared":27648}
+d383f5ed4a9f79d9	{"tex":{"0":"2d","1":"2d","2":"2d"}}
 d38c9fae7376b8e3	{"local":[16,16,1],"shared":0}
 d39509d892c29e8d	{"local":[16,16,1],"shared":0}
 d3fed16db3960d56	{"local":[8,8,4],"shared":16384}
