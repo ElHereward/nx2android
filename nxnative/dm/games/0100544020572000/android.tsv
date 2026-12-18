@@ -4,12 +4,19 @@
 # starts in German; the first test build's English save had kept English): the first-launch options, the prologue's movie, the first field, the tutorial battle, the autosave, a restart (the intro movie, the title, Weiter
 # loads the save), the pause menu. 30 fps in 3D as on Switch (frame p50 33.4 ms, GPU p50 about 16 ms), footprint 1.2-1.7 GB, no crash.
 # Found on the way: nninitStartup's 60 GB address region (game.tsv mem_alias), the skinning shaders' untyped 1D fetches (game.tsv android_fetch1d / android_tbuf_2d_row).
-# Left: red lines for two shaders (d383f5ed4a9f79d9, b9cddf2137cc9b62) that get a compressed 2D texture in a texel buffer slot, a few CPU reads of buffer textures the GPU
+# Left: red lines for shader b9cddf2137cc9b62, whose slots get texture buffers in some draws and 2D array textures in others (d383f5ed4a9f79d9's are answered in
+# shader_facts_manual.tsv), a few CPU reads of buffer textures the GPU
 # wrote in the same submission, and one refused 8x8 cube view; no visible effect seen. The button icons in the game's text and menu hints
 # were blank until game.tsv's tex_flush_upload / tex_dirty_upload rows (the game writes them into a CPU-uncached pool by the CPU); checked on the Odin 3 in the options
 # screen's hints and the save notice, with Mesa's Turnip (Gen8 V39) too: 30 fps, frame p50 33.4 ms
+# AYN Thor (Snapdragon 8 Gen 2, Adreno 740, Android 13, the owner's underclock: CPU at most 1.79 / 1.84 GHz, GPU at most 680 MHz), Turnip Gen8 V39, handheld, 2026-12-18,
+# the first-launch options and the opening cutscene, about an hour of measurements: 30 fps held (frame p50 33.4 ms), GPU busy p50 18-20 ms, replay 6.5-7.5 ms, CPU 1.4 cores,
+# 1-5 of 1,800 frames dropped. The 3D renders into 1440x810 targets docked and handheld (the game reads no NVN GPU timestamps, so DM_DYN_SCALE cannot steer it).
+# Tried without a gain: DM_YIELD_BACKOFF=1000:200 (BGJobWorker yields 20,000 a second: CPU 143 -> 139%), DM_VK_DEFER_CLEAR=1 (GPU 17.95 -> 17.91 ms).
+# Hitches: 280-580 ms at the title -> new game loads (the game's own loading: GPU 2 ms, no new pipelines; the recorded pipelines are built again at start in 0.1 s),
+# 40-55 ms in the cutscene when the shadow map (1024x2048) and the main pass take 25-31 ms of GPU at 680 MHz
 status	playable
-tested	v917504 (1.7.0) AYN Odin 3 (Adreno 830, Android 15); system driver
+tested	v917504 (1.7.0) AYN Odin 3 (Adreno 830, Android 15); system driver; AYN Thor (Adreno 740, Android 13), Turnip Gen8 V39
 package	org.nx2a.atelieryumia
 orientation	landscape
 readme_image	docs/images/atelier-yumia.jpg
