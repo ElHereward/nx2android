@@ -11,6 +11,12 @@
 | Tested build and device | v917504 (1.7.0) AYN Odin 3 (Adreno 830, Android 15); system driver; AYN Thor (Adreno 740, Android 13), Turnip Gen8 V39 |
 | App package | `org.nx2a.atelieryumia` |
 
+The profile sets these for you (`android.tsv`); a player changes the pause menu ones in the game, and the env rows in the data pack's `env.txt`:
+
+| Row | What it does |
+|---|---|
+| `DM_AUDREN_CATCHUP_FRAMES=200` | catch-up frames (a frame rendered on the updating thread when nothing was rendered since the last update) only while fewer than this many frames have been … |
+
 Read the profile's porting log in the comment header of [`android.tsv`](android.tsv). Back to the [games list](../../../../README.md#games).
 <!-- end of the game facts -->
 
