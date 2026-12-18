@@ -4,6 +4,7 @@ from pathlib import Path
 
 REWRITER = Path(__file__).resolve().parents[1] / 'nxnative/dm/tools/patch_nso.py'
 sys.path.insert(0, str(REWRITER.parent))
+import nso_asm
 from nso_asm import B
 MB = 1 << 20
 
@@ -19,7 +20,7 @@ def load(pads):
     class Struct:   # put_branch's struct, writing to the sparse image
         pack_into = staticmethod(lambda fmt, im, at, w: im.w.__setitem__(at, w))
         unpack_from = staticmethod(struct.unpack_from)
-    scope = dict(struct=Struct, B=B, bisect=bisect, HUGE_TEXT=True, IMG=img, fdes=[], TEXT_END=0, DATA_BLOCKS=[])
+    scope = dict(struct=Struct, nso_asm=nso_asm, bisect=bisect, HUGE_TEXT=True, IMG=img, fdes=[], TEXT_END=0, DATA_BLOCKS=[])
     start, end = source.index('def padding_words():'), source.index('md_lite = Cs(')
     exec(compile(source[start:end], str(REWRITER), 'exec'), scope)
     scope['islands'] = scope['Islands'](sorted(pads))
