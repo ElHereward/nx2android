@@ -9,7 +9,7 @@
 | Title ID | `0100182014022000` |
 | Tested with nx2android | `v0.5.1` |
 | Tested build and device | v524288 AYN Odin3 (Adreno 830, Turnip 27.0.0-devel, Android 15) |
-| App package | `org.nx2a.t0100182014022000` |
+| App package | `org.nx2a.gtavicecity` |
 | Vulkan driver | Turnip: the port packs Mesa's Turnip driver when the porter finds it (`vulkan_driver turnip`) |
 
 Read the profile's porting log in the comment header of [`android.tsv`](android.tsv). Back to the [games list](../../../../README.md#games).
@@ -37,4 +37,5 @@ Read the profile's porting log in the comment header of [`android.tsv`](android.
 
 ## Quirks and known issues
 
+- Since nx2android's `dev` of 2026-12-18 the app is `org.nx2a.gtavicecity`, beside an earlier port's `org.nx2a.t0100182014022000`. Its saves do not move by themselves: **Export save** in the old app's pause menu, **Import save** in the new one, then uninstall the old app.
 - The thin neon lines on some buildings, such as the Malibu club, look broken and flicker. This was not compared with a Switch.
