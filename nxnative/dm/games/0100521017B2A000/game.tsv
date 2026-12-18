@@ -35,4 +35,4 @@ alias_writable	on
 # ---- Shader split ----
 # the decoded shader code archives: the engine's global shaders and the game's material shaders
 shader_groups	ShaderArchive-Global-=global ShaderArchive-=game
-shader_note	HARVESTELLA shaders (provisional profile)
+shader_note	HARVESTELLA shaders

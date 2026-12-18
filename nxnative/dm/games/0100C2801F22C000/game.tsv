@@ -32,4 +32,4 @@ sys_resource	0x1000000
 
 # ---- Shader split ----
 shader_groups	/Data/=data
-shader_note	Tales of Berseria Remastered shaders (provisional profile)
+shader_note	Tales of Berseria Remastered shaders
