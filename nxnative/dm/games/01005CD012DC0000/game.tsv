@@ -33,4 +33,4 @@ sys_resource	0x0
 
 # ---- Shader split ----
 shader_groups	/=romfs
-shader_note	Perky Little Things shaders (provisional profile)
+shader_note	Perky Little Things shaders
