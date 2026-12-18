@@ -115,7 +115,7 @@ class PortTab(QWidget):
                                        'labels=1 face buttons by their label (A is A, a Switch-layout controller), rumble=0 no rumble, overlay=0 no on-screen gamepad,\n'
                                        'fps=1 frame rate counter, docked=0 handheld mode. The app keeps the player\'s own choices made later in its pause menu.')
         self.driver = QLineEdit(); self.driver.setPlaceholderText('the device\'s own')   # porter port --vulkan-driver
-        self.driver.setToolTip('A Vulkan driver library (.so) to pack in the APK and use instead of the device\'s own,\n'
+        self.driver.setToolTip('A Vulkan driver library (.so), or a driver\'s folder whose meta.json names it, to pack in the APK and use instead of the device\'s own,\n'
                                'such as Mesa\'s Turnip for Adreno GPUs. Empty: the device\'s driver.\n'
                                'If the library does not load on the device, the app uses the device\'s driver.')
         self.shared_font = QLineEdit(); self.shared_font.setPlaceholderText('the device\'s Roboto')   # porter port --shared-font
@@ -148,7 +148,7 @@ class PortTab(QWidget):
         f.addRow('RomFS on the device', romfs); f.addRow('', self.romfs_push); sd_row = QWidget(); sr = QHBoxLayout(sd_row); sr.setContentsMargins(0, 0, 0, 0); sr.addWidget(self.romfs_sd); sr.addWidget(self.romfs_sd_warn); sr.addStretch(1)
         f.addRow('', sd_row)
         f.addRow('Package', self.package); f.addRow('versionCode offset', self.vercode); f.addRow('Extra address space', headroom)
-        f.addRow('Vulkan driver', path_row(self.driver, self.pick_driver))
+        f.addRow('Vulkan driver', path_row(self.driver, self.pick_driver, self.pick_driver_folder, 'Folder…'))
         f.addRow('Pause menu defaults', self.pause_settings)
         f.addRow('System font', path_row(self.shared_font, self.pick_shared_font))
         f.addRow('Mods', path_row(self.mods, self.pick_mod_file, self.pick_mod_folder, 'Folder…')); f.addRow('Picture aspect', aspect)
@@ -205,6 +205,10 @@ class PortTab(QWidget):
     def pick_driver(self):
         p = QFileDialog.getOpenFileName(self, 'Vulkan driver', self.driver.text() or str(Path.home()), 'Vulkan driver (*.so)')[0]
         if p: self.driver.setText(p)
+
+    def pick_driver_folder(self):   # a driver's folder, as driver packages ship it: porter takes the library its meta.json names (porter/driver.py library)
+        d = QFileDialog.getExistingDirectory(self, 'Vulkan driver folder (with meta.json)', self.driver.text() or str(Path.home()))
+        if d: self.driver.setText(d)
 
     def pick_shared_font(self):
         p = QFileDialog.getOpenFileName(self, 'System font', self.shared_font.text() or str(Path.home()), 'TrueType font (*.ttf)')[0]
