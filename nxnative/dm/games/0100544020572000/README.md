@@ -30,7 +30,7 @@ Read the profile's porting log in the comment header of [`android.tsv`](android.
 
 ## Options
 
-- Port with the language you want to read (`--language`, e.g. `de`). The game still starts its first launch in English: choose the text language on the options screen it shows then (Text Language), and it keeps it.
+- Port with the language you want to read (`--language`, e.g. `de`): the game starts in it. The text language can also be changed later in the game's options (Text Language).
 
 ## Quirks and known issues
 
