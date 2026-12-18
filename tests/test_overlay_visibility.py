@@ -49,7 +49,7 @@ static _Atomic int g_cust[2][2][OV_N][4];
 static _Atomic int g_set_rumble, g_set_fps, g_set_sr, g_set_labels, g_menu_tab, g_sv_st, g_set_zone, g_set_touch, g_set_display, g_fps_ver, g_stick_at[2][2], g_menu;
 static int layout, saves;
 int dm_menu_external_size_available(void) { return 0; }
-int dm_menu_audio_available(void) { return 0; }
+int dm_menu_audio_available(void) { return 0; }   // (dm_menu_mode_available: front_android.c's own, in the copied part)
 int dm_overlay_layout(void) { return layout; }
 float dm_overlay_scale(void) { return 1; }
 int dm_external_active(void) { return 0; }
