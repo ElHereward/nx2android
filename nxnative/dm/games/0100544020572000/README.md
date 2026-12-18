@@ -34,5 +34,4 @@ Read the profile's porting log in the comment header of [`android.tsv`](android.
 
 ## Quirks and known issues
 
-- The button icons in the game's text and menu hints are missing, e.g. "Press , , , and then". The menus and battles still work with the usual buttons.
 - Only the prologue was tested; later areas, synthesis and the DLC content were not.

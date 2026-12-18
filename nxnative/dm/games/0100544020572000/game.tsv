@@ -40,3 +40,8 @@ shader_note	Atelier Yumia: The Alchemist of Memories & the Envisioned Land shade
 # Its skinning shaders read texture buffers with 1D fetches the answer table gives no type for (the host's red line named 9 shaders on the way to the opening): read them as texture buffers, a 2D texture bound there as its row 0, as Ryza 2 DX
 android_fetch1d	buffer
 android_tbuf_2d_row	on
+# Its button icons (a 512x256 RGBA8 texture, NVN flags IMAGE, in a CPU-uncached pool) are written by the CPU straight into the pool after nvnTextureInitialize, in the GPU's
+# block-linear layout, with no flush and no WriteTexels: as a GPU-only image of zeros every <KEY_ASSIGN_...> icon in the text and the menu hints drew blank (memdump of the storage:
+# 179,988 nonzero bytes; texdump of the image: all zero). Uploaded from guest memory once written, as FINAL FANTASY TACTICS's UI textures
+tex_flush_upload	on
+tex_dirty_upload	on
