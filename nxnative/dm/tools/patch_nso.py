@@ -239,7 +239,9 @@ def site_br(ins, base, count):
     ops = []; hi, lo = dl >> 12, dl & 0xFFF
     while hi: h = min(hi, 0xFFF); ops.append(op(16, 16, h, 1)); hi -= h
     if lo: ops.append(op(16, 16, lo, 0))
-    assert len(ops) <= 12
+    if len(ops) > 12:   # a table more than 192 MB from the patch area (Minecraft main): the distance in x17, restored once more
+        assert dl < 1 << 32
+        ops = [0xD2800000 | (dl & 0xFFFF) << 5 | 17, 0xF2A00000 | (dl >> 16) << 5 | 17, (0x8B000000 if delta >= 0 else 0xCB000000) | 17 << 16 | 16 << 5 | 16, LDUR(17, 31, -24)]   # movz; movk lsl #16; add / sub x16, x16, x17
     for o in ops: emit(o)
     emit(BR(16))
     while here() < padbase: emit(NOP)
