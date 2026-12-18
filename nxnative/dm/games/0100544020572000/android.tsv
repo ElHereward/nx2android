@@ -1,7 +1,7 @@
 # Atelier Yumia: The Alchemist of Memories & the Envisioned Land on Android (keys in docs/ARCHITECTURE.md "Game profiles on Android")
 # Gust / Koei Tecmo's engine on NVN, SDK 18.3.2, update 1.7.0 (v917504) with its DLC; 27,518 shaders, all translated. game.tsv started as porter's provisional profile.
-# AYN Odin 3 (Snapdragon 8 Elite, Adreno 830, Android 15), system driver, 2026-12-18, a short session (about 25 minutes) driven by DM_CTL, ported with -l de: the first-launch
-# options (text language switched to Deutsch there), the prologue's movie, the first field, the tutorial battle, the autosave, a restart (the intro movie, the title, Weiter
+# AYN Odin 3 (Snapdragon 8 Elite, Adreno 830, Android 15), system driver, 2026-12-18, a short session (about 25 minutes) driven by DM_CTL, ported with -l de (a fresh install
+# starts in German; the first test build's English save had kept English): the first-launch options, the prologue's movie, the first field, the tutorial battle, the autosave, a restart (the intro movie, the title, Weiter
 # loads the save), the pause menu. 30 fps in 3D as on Switch (frame p50 33.4 ms, GPU p50 about 16 ms), footprint 1.2-1.7 GB, no crash.
 # Found on the way: nninitStartup's 60 GB address region (game.tsv mem_alias), the skinning shaders' untyped 1D fetches (game.tsv android_fetch1d / android_tbuf_2d_row).
 # Left: red lines for two shaders (d383f5ed4a9f79d9, b9cddf2137cc9b62) that get a compressed 2D texture in a texel buffer slot, a few CPU reads of buffer textures the GPU
