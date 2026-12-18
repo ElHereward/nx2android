@@ -27,8 +27,21 @@ static uint8_t *g_stack; static size_t g_stack_cap;
 int dm_guest_as_contains(uintptr_t a) { uintptr_t b = (uintptr_t)g_as; return g_as && a >= b && a - b < RESERVE; }
 
 static void *alias_windows_thread(void *arg);
+static void map_add(uint64_t b, uint64_t n, uint64_t src, uint32_t st);
 static void mem_init(void) {
     if (g_as) return;
+    if (g_is_arm32) {   // a 32-bit game: every region lies in the 4 GiB guest window (arm32.h)
+        g_stack = g_guest32_base + ARM32_STACK_START; g_stack_cap = ARM32_STACK_SIZE;
+        g_alias = g_guest32_base + ARM32_ALIAS_START; g_alias_cap = ARM32_ALIAS_SIZE;
+        g_heap  = g_guest32_base + ARM32_HEAP_START;  g_heap_cap  = ARM32_HEAP_SIZE;
+        if (!(g_alias_bits = calloc((g_alias_cap >> 18) + 1, sizeof *g_alias_bits))) die("alias region page bitmap calloc");
+        g_as = g_guest32_base;
+        // The main thread's stack lies at the start of the stack region (arm32_runtime_init), as in use: the SDK puts each new thread's stack at a random address of the region that
+        // MapMemory accepts, and one over the main stack overwrote it (Rune Factory 4 Special at its opening film, about 1 start in 5: a return to address 0)
+        map_add((uint64_t)(uintptr_t)g_stack, ARM32_MAIN_STACK, 0, 0x0B /*MappedMemory*/);
+        LOG("guest AS %p +4 GiB (32-bit)  heap %p alias %p stack %p", g_as, g_heap, g_alias, g_stack);
+        return;
+    }
 #if defined(__APPLE__)
     g_as = mmap(NULL, RESERVE, PROT_NONE, MAP_PRIVATE | MAP_ANON, -1, 0);
     if (g_as == MAP_FAILED) die("reserve guest AS");
@@ -349,7 +362,7 @@ uint64_t svc_dispatch(int num, uint64_t *regs, uint64_t orig_addr) {
         // 96 threads (pm_spec.cpp BaseApplicationThreads; a boost raises it to 256). Monster Train 2's Unity 2022.3 player creates a thread only when this is at least 1: the 0 it got here
         // left its main thread waiting at boot for a thread it never created (main+0x3e1ac4)
         case I_FreeThreadCount: { int thr_limit_used(void); int u = thr_limit_used(); v = u < 96 ? 96 - u : 0; break; }
-        case I_UserExcAddr: { static _Alignas(0x1000) uint8_t ctx[0x1000]; v = (uint64_t)ctx; break; }   // user exception context area: newer SDKs' SetDyingMessageRegion writes to +0x1c0 (0 would write through a null pointer)
+        case I_UserExcAddr: { static _Alignas(0x1000) uint8_t ctx[0x1000]; v = (uint64_t)ctx; if (g_is_arm32) { static uint32_t exc32; if (!exc32) exc32 = arm32_alloc_aux(0x1000, 0x1000); v = (uint64_t)(uintptr_t)arm32_ptr(exc32); } break; }   // user exception context area: newer SDKs' SetDyingMessageRegion writes to +0x1c0 (0 would write through a null pointer)
         default: v = 0; break;
         }
         regs[0] = 0; regs[1] = v; return 0;
