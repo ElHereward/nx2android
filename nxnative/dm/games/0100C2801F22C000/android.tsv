@@ -4,6 +4,13 @@
 # too, and the Asia profile's patches.py (the missed wake in Unity's render queue) applies to it by build ID.
 # AYN Thor and Odin 2 Mini (Snapdragon 8 Gen 2, Adreno 740) and AYN Odin 3 (Snapdragon 8 Elite, Adreno 830), Turnip
 # StevenMX V39 (patched): title, a new save and the first area; 60 fps on Odin 3, 30 fps on the Adreno 740 devices.
+# 2026-12-19, AYN Thor, German, handheld, the same driver: checked again from the files. All 127 cuts of the Asia profile go in by build ID and the opening's white
+# transition plays through. 11,531 of 11,531 Vulkan variants. Logos, the whole opening film, the title, the prologue up to the first room, walking, the menu, a new
+# save and loading it after a restart: no [RED] line, 30 fps (GPU 7-9 ms a frame, replay 2-4 ms, so --mt-replay brings nothing). Sound recorded (DM_AUDIO_DUMP,
+# six channels, the voices in the front pair): no repeated block, no clipping.
+# Found there: the sun shone through shadows in dashed lines on Turnip. The shadow map shader 963fd24765ae7c14 read its pixel quad with subgroup shuffles; fixed in
+# the translator (quad broadcasts, ShufflePass.cs). Qualcomm's own driver had no such lines, but most of the save point's blue light on the ground was missing (open).
+# Not played on 2026-12-19: a battle, anything after the first field, docked.
 status	playable
 tested	v262144 (1.0.5) AYN Thor and Odin 2 Mini (Adreno 740), AYN Odin 3 (Adreno 830); Turnip StevenMX V39 (patched)
 package	org.nx2a.talesofberseriaremastered
