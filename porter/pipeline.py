@@ -230,6 +230,10 @@ def unity_stack(tsv, markers):
     return grow_stack(tsv, max(0, UNITY_STACK - (int(m.group(1), 0) if m else 0x10000000)), 'as Horizon has, for Unity\'s bursts of threads with 8 and 16 MB stacks')
 
 
+def unity_files(marker):   # a profile's romfs_marker names a file only a Unity player has
+    return bool(re.match(r'Data/(StreamingAssets/|sharedassets\d|resources\.|globalgamemanagers|data(_\d+)?\.unity3d$|level\d|Managed/)', marker))
+
+
 def grow_stack(tsv, add, why):   # mem_stack and mem_reserve + add bytes, with a comment that says why
     lines = tsv.read_text(encoding='utf-8').splitlines()
     rows = {l.split('\t', 1)[0]: i for i, l in enumerate(lines) if '\t' in l and not l.startswith('#')}
@@ -492,6 +496,7 @@ class Port:
             say('[RED] provisional game profile: values guessed from the survey, the game may not start')
         elif not (d / 'game.tsv').is_file() or (g.dir / 'game.tsv').stat().st_mtime > (d / 'game.tsv').stat().st_mtime:   # the iOS profile as it is now
             nsp.rmtree(d); shutil.copytree(g.dir, d, ignore=shutil.ignore_patterns('patches.py', '__pycache__'))   # patches.py stays in dm/games, where patch_nso.py finds it
+            if unity_files(g.get('romfs_marker', '')) and (grown := unity_stack(d / 'game.tsv', {'Unity'})): say(f'Unity: stack region mem_stack {grown[0]:#x} → {grown[1]:#x}')
         if not (d / 'android.tsv').is_file():
             (d / 'android.tsv').write_text(f'# Written by porter for an experimental port: the game has not been brought up on Android\nstatus\texperimental\n'
                                           f'package\torg.nx2a.t{tid.lower()}\norientation\tlandscape\n', encoding='utf-8')
