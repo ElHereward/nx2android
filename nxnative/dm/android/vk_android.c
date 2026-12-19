@@ -930,9 +930,6 @@ static void *pw_main(void *arg) {
     }
     return NULL;
 }
-// DM_VK_GUEST_FLIP=1 (profile): the game's finished frames have their last row at the top, so a present turns them over (Muv-Luv REMASTERED: every pass agrees on it, menus drawn
-// straight into the frame and scenes composed through another image alike, so turning the viewports over instead leaves the scenes upside down)
-static int present_flip(void) { static int v = -1; if (v < 0) { const char *e = getenv("DM_VK_GUEST_FLIP"); v = e && *e == '1'; if (v) VGLOG("presents turn the frame over (DM_VK_GUEST_FLIP)"); } return v; }
 static void record_copy(vframe_t *f, vsc_t *sc, uint32_t idx) {
     VkCommandBufferBeginInfo bi = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, NULL, VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT, NULL};
     x_vkBeginCommandBuffer(f->cb, &bi);
@@ -944,12 +941,11 @@ static void record_copy(vframe_t *f, vsc_t *sc, uint32_t idx) {
          VK_QUEUE_FAMILY_IGNORED, VK_QUEUE_FAMILY_IGNORED, f->img, rr}};
     x_vkCmdPipelineBarrier(f->cb, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, NULL, 0, NULL, 2, pre);
     VkImageSubresourceLayers sl = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-    int flip = present_flip();
-    if (sc->base == VK_FORMAT_R8G8B8A8_UNORM && !flip) {
+    if (sc->base == VK_FORMAT_R8G8B8A8_UNORM) {
         VkImageCopy c = {sl, {0, 0, 0}, sl, {0, 0, 0}, {sc->w, sc->h, 1}};
         x_vkCmdCopyImage(f->cb, sc->img[idx], VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, f->img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &c);
     } else {
-        VkImageBlit b = {sl, {{0, flip ? (int32_t)sc->h : 0, 0}, {(int32_t)sc->w, flip ? 0 : (int32_t)sc->h, 1}}, sl, {{0, 0, 0}, {(int32_t)sc->w, (int32_t)sc->h, 1}}};
+        VkImageBlit b = {sl, {{0, 0, 0}, {(int32_t)sc->w, (int32_t)sc->h, 1}}, sl, {{0, 0, 0}, {(int32_t)sc->w, (int32_t)sc->h, 1}}};
         x_vkCmdBlitImage(f->cb, sc->img[idx], VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, f->img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &b, VK_FILTER_NEAREST);
     }
     // The buffer leaves in GENERAL, the layout the host keeps it in, and is released to the host's device (another VkDevice over the same memory)
