@@ -416,6 +416,10 @@ class Misc(unittest.TestCase):
             done = t.read_text(encoding='utf-8'); self.assertIsNone(pipeline.unity_stack(t, {'Unity'})); self.assertEqual(t.read_text(encoding='utf-8'), done)
         finally: shutil.rmtree(d.parent, ignore_errors=True); os.environ.pop('DM_GAMES_DIR', None)
 
+    def test_unity_files(self):   # the copy of an iOS profile: a Unity game by its romfs_marker, not any game with a Data folder
+        for m in ('Data/globalgamemanagers', 'Data/data.unity3d', 'Data/StreamingAssets/aa/settings.json', 'Data/sharedassets0.assets', 'Data/resources.resource'): self.assertTrue(pipeline.unity_files(m), m)
+        for m in ('', 'Data/NX/Movie/ending.mp4', 'Data/SharedSounds.pak', 'arc/data.trpfs', 'UI/cmn/movie/StaffCredits.mp4'): self.assertFalse(pipeline.unity_files(m), m)
+
     def test_mt_replay_option(self):   # --mt-replay: off unless given; the port's env rows then end with DM_VK_MT_REPLAY=1 (gfx_vk_dq.c)
         from porter import cli
         self.assertTrue(cli._parser().parse_args(['port', 'x', '--mt-replay']).mt_replay); self.assertFalse(cli._parser().parse_args(['port', 'x']).mt_replay)
