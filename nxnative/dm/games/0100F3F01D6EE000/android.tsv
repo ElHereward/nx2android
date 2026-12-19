@@ -1,0 +1,16 @@
+# Muv-Luv REMASTERED on Android (keys in docs/ARCHITECTURE.md "Game profiles on Android"). The "smash" / fz / ginger framework on SDK 16.2.6. It renders with Vulkan (107 vk* imports, 470 SPIR-V modules in main)
+# and imports nvnBootstrapLoader as well, for the NVN device its movie decoder wants; no NVN program, so no shader split and no translation.
+# - DM_VK_GUEST_FLIP: the game's finished frames have their last row at the top. Turning the viewports over instead puts the menus right and the pictures of the scenes, which go through another image, upside down.
+# AYN Thor (Snapdragon 8 Gen 2, Adreno 740, Android 13), update 1.1.12, English (the game has English and Japanese only), handheld, Turnip Gen8 V39-patched, 2026-12-19:
+# - the opening movie to its end with no key pressed; EXTRA: the prologue and the first scenes by hand and with Auto-Read; UNLIMITED: its first lines; the main menu, control panel and backlog.
+# - ten starts without a crash since the sound thread's fix (before it: one crash at 31 s, the game's small sound thread stack, hle_audren.c h_ars_Update); Home and back; a controller key event.
+# - Saving, and loading after the app was killed.
+# - 60 fps. Sound (DM_AUDREN_DUMP): 225 s of opening and menu, 100 s of voiced scene with no repeated block, gap or click; 0 underruns. DM_AUDREN_CATCHUP_FRAMES=200 changes nothing there.
+# Not played: the story past the first scenes, choices, the extras, docked mode, the touch gamepad; the system's Vulkan driver was not tried.
+status	playable
+tested	1.1.12 AYN Thor (Snapdragon 8 Gen 2, Adreno 740, Android 13)
+package	org.nx2a.muvluv
+orientation	landscape
+env	DM_VK_GUEST_FLIP=1
+readme_image	docs/images/muv-luv-remastered.jpg
+readme_tag	v0.5.1
