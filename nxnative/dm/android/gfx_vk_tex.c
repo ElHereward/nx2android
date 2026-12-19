@@ -513,8 +513,12 @@ static vkimg_t *vk_tex_(const tex_t *t) {
     // flags that do not change the storage's layout are not part of the key: on the Switch two textures over the same memory that differ only in them see the
     // same texels. Xenoblade Chronicles 3 renders its shadow maps and depth-stencil buffer through textures with COMPRESSIBLE and samples them through others with
     // IMAGE added; as separate images those were never written, the shadows were total and the stencil's material tags 0, and its lit scene black. IMAGE stays
-    // in the key for colour formats (it gives the image storage usage), not for depth and stencil, which cannot be storage images
-    k.d.flags &= NVN_TEXTURE_FLAGS_LINEAR | NVN_TEXTURE_FLAGS_SPARSE | NVN_TEXTURE_FLAGS_LINEAR_RENDER_TARGET | NVN_TEXTURE_FLAGS_MINIMAL_LAYOUT | (f->depth || f->stencil ? 0 : NVN_TEXTURE_FLAGS_IMAGE);
+    // in the key for colour formats (it gives the image storage usage), not for depth and stencil, which cannot be storage images — except with
+    // DM_VK_STORAGE_USAGE, whose img_new already gives every uncompressed colour image storage usage whatever its IMAGE flag says: then IMAGE no longer makes a
+    // difference, and a texture rendered into without it and a sampled texture over the same memory with it must share their image (Disgaea 7: the 1920x1080
+    // B10G11R11 scene target, flags 0x28, and its sampled texture, flags 0x2c; separate images left the sampled one never written and the scene black under the UI)
+    int colour_storage = storage_usage() && !f->compressed && !f->dec;   // img_new's storage_usage() condition for a colour image
+    k.d.flags &= NVN_TEXTURE_FLAGS_LINEAR | NVN_TEXTURE_FLAGS_SPARSE | NVN_TEXTURE_FLAGS_LINEAR_RENDER_TARGET | NVN_TEXTURE_FLAGS_MINIMAL_LAYOUT | (f->depth || f->stencil || colour_storage ? 0 : NVN_TEXTURE_FLAGS_IMAGE);
     int keyed = t->pool != NULL;
     // CPU-write marks affect uploads below, never storage identity. Packaged
     // initialization metadata may close a family but cannot split existing peers.
@@ -999,6 +1003,21 @@ void mtl_reg_tex(int tid, const tex_t *t, const view_t *v) {
     r->cur.ok = t != NULL; if (t) r->cur.t = *t; r->cur.has_v = v != NULL; if (v) r->cur.v = *v; r->cur.seq = seq;
     pthread_mutex_unlock(&g_rmu);
 }
+void mtl_clear_tex_range(int base, int n) {
+    if (n <= 0) return;
+    int start = base < 0 ? 0 : base;
+    pthread_mutex_lock(&g_rmu);
+    int end = base + n < g_ntreg ? base + n : g_ntreg;
+    int changed = 0;
+    for (int tid = start; tid < end; tid++) {
+        treg_t *r = &g_treg[tid];
+        if (r->old) { free(r->old); r->old = NULL; changed = 1; }
+        if (r->cur.ok || r->cur.has_v || r->cur.seq) changed = 1;
+        memset(&r->cur, 0, sizeof r->cur);
+    }
+    if (changed) g_tex_gen++;
+    pthread_mutex_unlock(&g_rmu);
+}
 void mtl_set_tex_pool_n(int n) { (void)n; }
 static __thread treg_ver t_treg;   // the version a lookup found, copied (the table may be rewritten or grow meanwhile)
 vkimg_t *vk_tex_by_id(int tid, const view_t **view_out, const tex_t **tex_out) {
@@ -1074,6 +1093,20 @@ void mtl_reg_samp(int sid, const samp_par *sp) {
         sreg_ver *o = g_sold + (size_t)sid * SREG_OLD;
         if (g_sreg_ok[sid]) { memmove(o + 1, o, sizeof *o * (SREG_OLD - 1)); o[0] = (sreg_ver){g_sreg[sid], g_sseq[sid]}; }
         g_sreg[sid] = *sp; g_sreg_ok[sid] = 1; g_samp[sid] = VK_NULL_HANDLE; g_sseq[sid] = __atomic_add_fetch(&g_sregs, 1, __ATOMIC_RELEASE); __atomic_fetch_add(&g_samp_gen, 1, __ATOMIC_RELEASE); }   // samplers are cached by parameters below
+    pthread_mutex_unlock(&g_rmu);
+}
+void mtl_clear_samp_range(int base, int n) {
+    if (n <= 0) return;
+    int start = base < 0 ? 0 : base;
+    pthread_mutex_lock(&g_rmu);
+    int end = base + n < g_nsreg ? base + n : g_nsreg;
+    int changed = 0;
+    for (int sid = start; sid < end; sid++) {
+        if (g_sreg_ok[sid] || g_sseq[sid]) changed = 1;
+        g_sreg_ok[sid] = 0; g_samp[sid] = VK_NULL_HANDLE; g_sseq[sid] = 0;
+        memset(g_sold + (size_t)sid * SREG_OLD, 0, SREG_OLD * sizeof *g_sold);
+    }
+    if (changed) __atomic_fetch_add(&g_samp_gen, 1, __ATOMIC_RELEASE);
     pthread_mutex_unlock(&g_rmu);
 }
 static nvn_hmap g_samp_cache = {.klen = sizeof(samp_par)};   // samp_par → VkSampler (VkSamplers are never destroyed: few distinct parameter sets)
