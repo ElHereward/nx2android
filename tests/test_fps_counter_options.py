@@ -31,6 +31,7 @@ int dm_ui_zh(void) { return 0; }
 int dm_menu_external_size_available(void) { return 0; }
 int dm_menu_audio_available(void) { return 1; }
 int dm_menu_mode_available(void) { return 1; }
+int dm_menu_rate_available(void) { return 0; }
 int dm_menu_btn_available(void) { return 1; }
 float dm_overlay_scale(void) { return 1; }
 int dm_overlay_off(int l, int c) { (void)l; (void)c; return 0; }
