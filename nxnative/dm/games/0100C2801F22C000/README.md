@@ -26,14 +26,16 @@ Read the profile's porting log in the comment header of [`android.tsv`](android.
 
 | Device | GPU | Vulkan driver | Game version | nx2android | Result |
 |---|---|---|---|---|---|
-| AYN Thor (Snapdragon 8 Gen 2, Android 13) | Adreno 740 | Turnip (StevenMX V39, patched) | 1.0.5 | `v0.5.1` | plays: the title, a new save, the first area (about 1 hour in all) |
+| AYN Thor (Snapdragon 8 Gen 2, Android 13) | Adreno 740 | Turnip (StevenMX V39, patched) | 1.0.5 | `v0.5.1` | plays: the opening, the prologue, the first field, menu, saving and loading; 30 fps (about 1 hour in all) |
 | AYN Odin 2 Mini (Snapdragon 8 Gen 2) | Adreno 740 | Turnip (StevenMX V39, patched) | 1.0.5 | `v0.5.1` | plays: the title, a new save, the first area |
 | AYN Odin 3 (Snapdragon 8 Elite) | Adreno 830 | Turnip (StevenMX V39, patched) | 1.0.5 | `v0.5.1` | plays: the title, a new save, the first area |
 
 ## Options
 
-- None: the default options work.
+- A Turnip driver (`--vulkan-driver`): every device above was tested with it. The other default options work; `--mt-replay` is not needed.
 
 ## Quirks and known issues
 
-- None known.
+- Ports made before 2026-12-19 show dashed lines of sunlight in large shadows with the Turnip driver. Port the game again to fix it; the saves stay.
+- With the device's own Qualcomm driver (Adreno 740), most of the save point's blue light on the ground is missing. Use Turnip.
+- The first start asks for the voice language (English or Japanese), and a new game for the license agreement.
