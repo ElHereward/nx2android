@@ -8,6 +8,9 @@
 #   clock); the GPU needs about 1 ms a frame. Battles at 30 hold p99 33.5 ms on screen.
 # - DM_SVC_SPIN=0: about 2% fewer cpu cycles at 30 (three pairs of 8 s: 3.21-3.24 against 3.29-3.34 billion).
 # - Sound goes through nn::audio AudioOut (record it with DM_AUDIO_DUMP): 572 s at 60 and 649 s mostly at 30 with no repeated blocks, 0 underruns.
+# - Loading a save aborted in the SDK in one start of the first release build (2026-12-19): no gap for a thread's stack in the 256 MB stack region; game.tsv has 2 GB now (mem_stack there).
+#   After it ten starts that load the quick save and 21 loads in a row from the game's own menu, no abort. The game makes thread-pool workers in each load and retires them when idle; the footprint
+#   went from 1.2 to 2.2 GB over those loads while the alias region stayed at 1.49 GB mapped (not followed further).
 # Not played: anything past the first streets of Narshe, docked mode, the touch gamepad; the system's Vulkan driver was not tried.
 status	playable
 tested	1.2.1 AYN Odin 3 (Snapdragon 8 Elite, Adreno 830, Android 15)

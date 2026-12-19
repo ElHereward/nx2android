@@ -24,9 +24,12 @@ zip_store	.bundle:.dat:.json:.png:.metallib
 # ---- Memory ----
 # NPDM: 16 MB of system resource (virtual address memory). With the 3.21 GB pool the SDK's StandardAllocator reserves 3.14 GB of address regions, which reached
 # alias +4.25 GB of nxnative's 4.38 GB alias region: an 8 GB region here (address space only, no memory).
-mem_reserve	0x228000000
+mem_reserve	0x298000000
 mem_alias	0x200000000
-mem_stack	0x10000000
+# a 2 GB stack region, as Horizon gives a 39-bit process (as 0100BD9004AB6000): loading a save adds threads with 8 and 16 MB stacks to the 39 there (98 MB in all), and nn::os::CreateThread
+# places each at a random address in the region (AddressSpaceAllocator::AllocateSpace, sdk+0x12d4b8, 512 tries); with 256 MB it found no gap in some runs and the SDK aborted
+# (MapAliasStack, sdk+0x12f914, from Unity's thread start at main+0x90ef4). The reserve grows by the same 1.75 GB
+mem_stack	0x80000000
 app_pool	0xCD500000
 # the NPDM declares 16 MB of system resource
 sys_resource	0x1000000
