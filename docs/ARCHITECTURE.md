@@ -479,7 +479,7 @@ Events: with `--progress json`, every line on stdout is one JSON object, the pro
 
 The pause menu fits its tab captions independently of the body text. Up to five actions fit between the tabs and Resume. Longer tabs scroll with the finger and reveal the selected row during controller navigation. The save picker keeps five entries per page.
 
-**Frame rate choice**: a game whose frame limit `hle_fpslock.c` writes (its `fps_locks.tsv`) and that steps by the time that really passed can offer 30 and 60 fps: `env DM_FPS_CHOICE=1` in its android.tsv gives the pause menu's Game tab a **Frame rate** row. It sets `DM_FPS_TARGET` while the game runs and is kept in `settings.txt` (`fps_target=`); the default is the profile's `pacing` (FINAL FANTASY RESONANCE: `fixed30`, so the governor is off at both rates).
+**Frame rate choice**: a game that steps by the time that really passed, and whose frame limit `hle_fpslock.c` writes (its `fps_locks.tsv`) or whose `game.tsv` has `fps_ceiling 30` (the choice of 60 lifts the ceiling, `dm_pacing.c`), can offer 30 and 60 fps: `env DM_FPS_CHOICE=1` in its android.tsv gives the pause menu's Game tab a **Frame rate** row. It sets `DM_FPS_TARGET` while the game runs and is kept in `settings.txt` (`fps_target=`); the default is the profile's `pacing` (FINAL FANTASY RESONANCE: `fixed30`, so the governor is off at both rates).
 
 **Operation mode lock**: a game that works in one operation mode only sets `env DM_OPMODE_LOCK=1` in its android.tsv (with `op_mode` in game.tsv for the mode): the mode stays as the profile and env.txt give it, `settings.txt` `docked=` is not taken over it, and the pause menu's Game tab has no **Mode** row (`front_android.c` `opmode_locked`, `overlay_layout.h` `ov_menu_item`).
 
