@@ -1,0 +1,65 @@
+# Status of this fork
+
+What the `dev` branch holds beyond the original project (shirai91/nx2android, `main` at f600f8e, version 0.5.0), for whoever works on it next. The rules are in [AGENTS.md](../AGENTS.md). State of 2026-12-20; check a detail against the code before you rely on it, and update this file with your change.
+
+## Ports made or finished here
+
+Each game's `android.tsv` header is its porting log, and its page is for players. "Not played" is what nobody has checked yet. Docked mode was not played either, except in GTA: Vice City; for a game marked "see its log" only the log says what was tried.
+
+| Game | Title ID | Tested on | Not played, notes |
+|---|---|---|---|
+| Atelier Sophie DX | 0100D8701421C000 | Thor | battles, gathering, walking in the town. English: the game has no German |
+| Atelier Yumia | 0100544020572000 | Odin 3, Thor | Thor tuning: see Lessons |
+| FINAL FANTASY VI | 0100AA001415E000 | Odin 3 | anything after the first streets of Narshe; the Thor. 30 / 60 fps choice |
+| Final Fantasy Resonance (1.0.2) | 0100606026F12000 | Thor; Odin 3 only started | later parts, DLC items. 30 / 60 fps choice. The profile existed, the update is new |
+| GTA: Vice City – The Definitive Edition | 0100182014022000 | Odin 3 | see its log |
+| HARVESTELLA | 0100521017B2A000 | Odin 3, Thor, Odin 2 Mini | see its log |
+| Minecraft (1.26.45) | 0100D71004694000 | Thor | Nether, End, big worlds, split screen, local play with a second console. Offline only |
+| Muv-Luv REMASTERED | 0100F3F01D6EE000 | Thor | later story, choices, extras. English. Not a Unity game |
+| Perky Little Things | 01005CD012DC0000 | Odin 3 | handheld only (`DM_OPMODE_LOCK`) |
+| Picross S+ (1.0.1, 8 DLC) | 0100D7B01AE58000 | Odin 3 | Mega, Clip and Color Picross, big puzzles; the Thor. 60 fps, no 30 fps choice. The profile existed, the device test is new |
+| Rune Factory 4 Special | 010051D00E3A4000 | Thor; Odin 3 only started | town, dungeons, DLC. The first 32-bit game. The first start without a save waits for a confirmation: that is the game |
+| Tales of Berseria Remastered (Western) | 0100C2801F22C000 | Odin 3, Thor, Odin 2 Mini | battles, anything past the first field. The Asia release (01003FD01F22E000) is another profile |
+| Urban Jungle | 0100304027592000 | Thor; Odin 3 only started | from the middle of chapter 2 on, the DLC's story, creative mode |
+| Wife Quest | 010082D014B98000 | Thor; Odin 3 only started | bosses, later areas |
+| Ys VIII: Lacrimosa of DANA | 01007F200B0C0000 | Odin 3 | see its log |
+
+Odin 3 = AYN Odin 3 (Adreno 830, Android 15), Thor = AYN Thor (Adreno 740, Android 13). Hades (0100535012974000) and fixes for Mega Man 11 and Atelier Ryza DX came in with other people's pull requests.
+
+## Core changes
+
+`git log --no-merges main..dev` has them all; the reasons are in the commit messages and in comments beside the code.
+
+- **32-bit games** run through code translated to 64-bit (ARCHITECTURE.md, 32-bit games). Use this way for any further one. The branches `worse/arm32-native`, `worse/rune-factory-4-native` and `worse/rune-factory-4-native-debug` keep the native way, which lost: a GPU hang in about 1 of 16 starts, the system driver only, no Odin 3.
+- **Vulkan games:** their calls go to the device's driver; a loader looked up by name; a game that also imports the NVN loader is recognised; NVN's window origin is kept off their frames.
+- **Rewriter:** code segments longer than a branch reaches, jump tables far from the patch area.
+- **Porter and GUI:** a checkout's own defaults (`porter.local.json`), a Vulkan driver given as a folder (`.drivers/`), fallback to English, Unreal version 11 paks with inline Oodle shaders, Falcom FAFULLFS packs, the 2 GB stack region for new Unity profiles (`pipeline.unity_stack`).
+- **Pause menu and overlay:** the Frame rate row (30 / 60 fps), the operation mode lock, frame time, power, time left and energy per frame in the counter.
+- **Sound:** `DM_AUDIO_AHEAD_MS`, the played sample count and lost buffer releases of an AudioOut, the renderer update on the big host stack.
+- **Shaders and Vulkan:** quad operations for a pixel quad's lanes, the alpha test reference as a push constant, RGBA4 in its real format, several fixes to texture pools and presents.
+- **Host:** thread handle races, file reads with options, the guest object map, socket event descriptors, cache storage limit.
+
+## Open
+
+- **Changed in `dev`, but the owner's installed apps are older builds:** Wife Quest, Urban Jungle, Tales of Berseria (Western) and Picross S+ need a port and an install to get the 2 GB stack region. The owner put this off on 2026-12-20: do not install unasked. The changes taken from the original projects on 2026-12-19 are in no installed app that was built before them either.
+- **The 2 GB stack region was set in 68 more Unity profiles without a test on a device.** It only adds address space; the alias and heap regions are unchanged. An iPhone can reserve less, so those profiles may fail in an iOS build. The 8 Unity profiles without an `android.tsv` keep 256 MB, and porter raises it in its Android copy.
+- **A port made before `e8111b7b`** (quad operations) whose fragment shaders shuffle inside a quad can show holes at edges on Turnip until it is ported again.
+- **Watts on battery were not measured** for any port. The owner put it off: do not start it unasked.
+
+## Lessons
+
+- **Abort while loading a save (Unity).** The log shows `Break#1 reason=0 Result=0` with `MapAliasStack` in the backtrace and no `[RED]` line. The SDK puts each thread's stack at a random address and gives up when it finds no gap; 256 MB is too little for Unity's 8 and 16 MB stacks. It is a matter of chance: five good loads proved nothing, so load a save about ten times, each after a fresh start. `/proc/<pid>/maps` also counts freed stacks; count live threads in `/proc/<pid>/task`.
+- **Sound.** `catch-up renders so far` growing by tens a second in log.txt means the game updates the renderer twice per event: the sound is stretched although there are 0 underruns. Record it with `DM_AUDREN_DUMP=<files>/aud.pcm` in the device's env.txt (works in release builds; a game whose log says `OpenAudioOut` needs `DM_AUDIO_DUMP` instead), then run `python devtools/audio_repeats.py <aud.pcm> <label>`: repeats must be about 0 %. Remove the row afterwards. For Koei Tecmo and Gust games try `env DM_AUDREN_CATCHUP_FRAMES=200`.
+- **Picture upside down or odd in the first seconds.** Take back-to-back screenshots from `am start` on. In Muv-Luv a flip of the whole picture hid the real cause, which the first logos gave away.
+- **30 or 60 fps.** A game that steps by real time gets the choice through `fps_locks.tsv`, or through `fps_ceiling 30` in `game.tsv` without it. Check that a walk covers the same distance at both rates. Also try `DM_SVC_SPIN=0` and, on Turnip, `DM_VK_FDZ=0`. Compare CPU cycles (`simpleperf stat`), not CPU time: at 30 fps the clock falls and the time rises.
+- **Power.** Figures taken while the device is plugged in show the charging, not the draw.
+- **Buttons.** With `labels=1` adb key events go by label: `KEYCODE_BUTTON_A` is the game's A.
+- **Atelier Yumia on the Thor:** 30 fps hold. Tried without gain: `DM_YIELD_BACKOFF`, `DM_VK_DEFER_CLEAR`, resolution and shadow patches (numbers in its `android.tsv`). The owner dropped a shader translation cache per shader for the porter: do not propose it again.
+
+## Check of the original projects
+
+Last done on 2026-12-19.
+
+- **nx2android** (`upstream/main` f600f8e, pull requests up to 837). Taken: 655, 758, 792, 793, 803, 806, 823, 824, 825, 832, 834. Left out: 831 (covered here already), 837 (Yumia Asia, conflicts with our profile), 802 (PowerVR), 795, 796, 797 and 836 (opt-in switches), 781 (SD card, conflicts), 170, 520, 577, 763 and 814 (big, conflicts).
+- **seedds/nxnative** (head e269d64a). It has diverged too far to merge, so fixes are ported by hand. Looked at by title only: commits since 2026-11-20, host fixes since 2026-10-29. Taken: AudioOut buffer release, thread handle races, ReadFile with options, the guest object map. Seen and left out: b2961806 (Unreal freed-block rings), cc63f3c5 (folder read errors). Its `dm/games/` has profiles for many more games: look there first for a new port.
+- **Next time:** `git fetch upstream`, pull requests after 837, nxnative commits after e269d64a. Run `git apply` from the repository's root: in a subfolder it skips paths silently and looks like success.
