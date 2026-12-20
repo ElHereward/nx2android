@@ -2,22 +2,40 @@
 
 Every coding agent reads this file: Codex, Hermes Agent and others load it by itself, and Claude Code through `CLAUDE.md`, which imports it. The skills in `.claude/skills/` (nx2android-dev, switch-android-port) hold the full guide; an agent that does not load them by itself reads the matching `SKILL.md` before such work. These rules hold in every session, with or without a skill, on Windows, macOS and Linux. Facts about one PC (its download folder, OS quirks, device) go in a git-ignored `CLAUDE.local.md` beside this file: Claude Code loads it by itself, and any other agent reads it at the start of a session if it exists. Nothing here depends on one PC.
 
+## This is a fork: what differs from the original project
+
+This checkout is the owner's fork of shirai91/nx2android. It goes its own way: its changes are not expected to be merged there. Where this section and an older rule (below, in `docs/` or in a skill) disagree, this section wins. [docs/FORK_STATUS.md](docs/FORK_STATUS.md) says what `dev` holds beyond the original, what each port was tested on, what is open, and what earlier sessions learned: read it before a port, a core change or a look at the original project.
+
+- **`dev` is the main branch.** It is always clean and holds every port with its profile, page, README entry and screenshot. Build and install from it. `main` only mirrors the original's `main` (`upstream/main`): never commit or merge own work into it, only fast-forward it, then merge it into `dev`.
+- **Branch from `dev`**, one branch per atomic change (a profile, a porter feature and a core fix are three), and merge it with `git merge --no-ff`. Keep the branch after the merge; never delete one, `worse/*` (the native 32-bit way, kept on purpose) included. Worktrees are still removed.
+- **Push, open a pull request or release only when the owner asks.** Push to `origin` (the fork), never to `upstream`. The release rules below are the original project's.
+- **Never delete a game dump** (NSP, NSZ, XCI, XCZ), in `.gamedump/` or anywhere else, whatever its link count: some are the only copy. A cleanup removes the build folders, APKs, data packs, test output and debug files, and keeps the dumps and any save backup.
+- **The owner's build defaults are in the git-ignored `porter.local.json`** (language, driver, label buttons, no rumble, overlay or menu button; docs/DEVELOPMENT_GUIDE.md, Your own defaults). A plain `python -m porter port <folder> -o <folder>` applies them, test builds too. Always pass `-o`: without it the output goes to the configured `out` folder. If the file is missing, ask the owner.
+- **On a device:** say in chat what you install before you do it; keep the saves; use `-s <serial>` on every adb command and never kill the adb server, because other sessions use the same device. Starting and stopping the game during a test needs no announcement. If input appears that you did not send, the owner is playing: stop pressing and only watch. Never change clocks, governors or fan settings, and never use `DM_GPU_TURBO`.
+- **Frame rate:** 30 fps by default and 60 fps switchable in the pause menu (`pacing fixed30`, `env DM_FPS_CHOICE=1`; docs/ARCHITECTURE.md, Frame rate choice). The goal is a cool, quiet handheld (about 3 W): a measured saving of 2-3 % is worth taking when picture and sound stay the same.
+- **Test the essentials, then stop:** repeated starts; every screen from the first second on (logos and disclaimer too); the intro played to its end once without a press; picture; recorded sound; input; save and load; a short stretch of real play. No soak tests unless asked. Say what was not played.
+- **Check the sound by recording it**; 0 underruns in the log does not mean it is right (docs/FORK_STATUS.md, Lessons).
+- **Unity games need a 2 GB stack region** (`mem_stack 0x80000000`, `mem_reserve` raised by the same amount). Every Unity profile for Android has it and porter gives it to new ones; check it when you write a profile by hand.
+- **Before a port, look at the original projects** (open pull requests of nx2android, recent fixes in seedds/nxnative) and name what fits; docs/FORK_STATUS.md says up to where this was done.
+- **Keep docs/FORK_STATUS.md true:** a finished port, a core change, a check of the original projects or a lesson goes into it in the same branch. This file holds rules only.
+- Answer the owner in the language they write (German), in plain words. The repository stays English. The fork is public: device serials, personal paths and private notes go only in `CLAUDE.local.md`.
+
 ## Game files go only in `.gamedump/`
 
 - Every port, test, check or bundle trial uses `.gamedump/<App>/` in the main checkout (git-ignored; `<App>` is the APK's name, e.g. `HadesII`), also from a worktree. Never make a game, bundle or player folder elsewhere on the PC, and never port into a session's scratchpad (under the system temp folder: `%TEMP%\claude\...`, `/tmp/claude-*/...`): a `C:\nx2a-test` folder once kept 263 GB, and old scratchpads 66 GB of ports and pass dumps, that nobody deleted.
-- Debug output too big for a few files (pass dumps, frame shots, screen recordings, a port's output) goes in `.gamedump/<App>/` beside the game, and is deleted with it or when the debugging ends.
+- Debug output too big for a few files (pass dumps, frame shots, screen recordings, a port's output) goes in `.gamedump/<App>/` beside the game, and is deleted when the debugging ends.
 - Fill it with hard links to the downloaded NSP / NSZ / XCI files (`ln`, no copy; `CLAUDE.local.md` names the download folder). A hard link needs the downloads and the repo on the same volume: if they are not, ask before you copy anything. Never write into the download folders; porter decompresses NSZ and XCZ itself.
-- Delete `.gamedump/<App>/` when the work is done (port committed, test app uninstalled). First check that each dump file has 2 or more links (Linux `stat -c '%h %n' <file>`, macOS `stat -f '%l %N' <file>`, Windows `fsutil hardlink list <file>`); a file with one link is the only copy, so ask first. Dumps and ports are large: never leave them behind.
+- When the work is done (port committed, test app uninstalled), delete everything in `.gamedump/<App>/` except the dump files (NSP, NSZ, XCI, XCZ) and save backups: ports and debug output are large, never leave them behind. Dump files stay, always.
 - Before ending a session that made a `.gamedump` folder or wrote more than 1 GB anywhere, say which folders are left and why.
 
 ## Worktrees
 
-- Always clean up a worktree after its branch is merged into main: remove the worktree and delete the merged branch (`git branch -d`). A session's own worktree goes when the session is archived; say so before ending the session.
+- Always clean up a worktree after its branch is merged into `dev`: remove the worktree and keep the branch. A session's own worktree goes when the session is archived; say so before ending the session.
 - `tools/` (the NDK, the .NET SDK, platform-tools and `prod.keys`) exists only in the main checkout. It is git-ignored, and porter's config points to it by absolute path, so a worktree needs no copy of it. Never make a symlink, junction or other link to it inside a worktree.
 - A link to `tools/` inside a worktree is the main checkout's real folder: a recursive delete of the worktree goes through it and deletes the real files. On 2026-10-31, removing a worktree in Fork deleted the NDK, the .NET SDK and `prod.keys` through a `tools` junction.
 - Before you remove a worktree (with git, Fork or any other tool), list its links and remove each link alone, then remove the worktree. Linux and macOS: `find <worktree> -type l`, then `rm <link>` (no `-r`, no trailing `/`). Windows: `Get-ChildItem -Force <worktree> -Recurse -Attributes ReparsePoint`, then `cmd /c rmdir <link>` (no `/s`). Each removes only the link.
 
-## Releases
+## Releases (the original project's; only when the owner asks for one)
 
 - Version `0.MINOR.PATCH` in `porter/__init__.py`: a release with only new games and bug fixes (a core `fix(...)` included) raises the patch; any other core change (a feature or a change in behaviour) raises the minor; the major stays 0 (docs/DEVELOPMENT_GUIDE.md, Releases and version numbers).
 - A release checks only the games it adds or fixes. Never port or test the older games again for a release, even after a core change; a break found later is fixed in a later patch release. Each game's page (`nxnative/dm/games/<title ID>/README.md`) shows one tag, the highest version it was tested on (the profile's `readme_tag`; `python docs/gen_tables.py` writes it there and the README.md Games list).
