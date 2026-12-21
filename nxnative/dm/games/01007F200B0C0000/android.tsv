@@ -4,8 +4,14 @@
 # the first fight (Tentacle of the Unknown), the opening movie, the beach. 30 fps in 3D (the game's own present interval 2), 60 fps in the title; p99 33.45 ms
 # on screen, GPU 8-13 ms, 0 audio underruns, footprint 1.8-1.9 GB, no [RED] line. Found on the way, besides the rows below: a texture without a tiled level
 # must report a sparse tile size of 0 (black screen), RGBA4 textures (the menu text), an empty job taken from the game's queue (patches.py)
+# AYN Thor (Snapdragon 8 Gen 2, Adreno 740, Android 13), Turnip Gen8 V39-patched, handheld, English (no German in the game), 2026-12-21: the logos and the opening movie (164 s) to their
+# ends with no key pressed, New Game, the ship's deck, the captain's quarters (no black blocks), the hall, autosave, load after the app was killed; from a save of the Odin 3 the first beach
+# and the fight there. 30 fps in 3D (p95 34 ms), 60 in the title. 20 of 20 starts of the release build. Sound recorded (DM_AUDREN_DUMP), 737 s of play and 268 s with the
+# movie: no gap, no repeated block above a peak of 59 of 32767. The log's catch-up renders grow by about 52 a second; DM_AUDREN_CATCHUP_FRAMES=200 stops them and gives the same samples, so it
+# is not set. Found there: the movies' picture thread slept for 71 minutes after a late frame (patches.py). Not played: the patrol and the first boss on the ship, anything past the first
+# beach fight, docked mode
 status	playable
-tested	v1 (1.05) AYN Odin 3 (Adreno 830, Android 15); system driver
+tested	v1 (1.05) AYN Odin 3 (Adreno 830, Android 15), system driver; AYN Thor (Adreno 740, Android 13), Turnip Gen8 V39-patched
 package	org.nx2a.ysviii
 orientation	landscape
 readme_image	docs/images/ys-viii-lacrimosa-of-dana.jpg
