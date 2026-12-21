@@ -23,7 +23,7 @@ This checkout is the owner's fork of shirai91/nx2android. It goes its own way: i
 ## Game files go only in `.gamedump/`
 
 - Every port, test, check or bundle trial uses `.gamedump/<App>/` in the main checkout (git-ignored; `<App>` is the APK's name, e.g. `HadesII`), also from a worktree. Never make a game, bundle or player folder elsewhere on the PC, and never port into a session's scratchpad (under the system temp folder: `%TEMP%\claude\...`, `/tmp/claude-*/...`): a `C:\nx2a-test` folder once kept 263 GB, and old scratchpads 66 GB of ports and pass dumps, that nobody deleted.
-- Debug output too big for a few files (pass dumps, frame shots, screen recordings, a port's output) goes in `.gamedump/<App>/` beside the game, and is deleted when the debugging ends.
+- Debug output too big for a few files (pass dumps, frame shots, screen recordings) goes in `.gamedump/<App>/` beside the game, and is deleted when the debugging ends.
 - Fill it with hard links to the downloaded NSP / NSZ / XCI files (`ln`, no copy; `CLAUDE.local.md` names the download folder). A hard link needs the downloads and the repo on the same volume: if they are not, ask before you copy anything. Never write into the download folders; porter decompresses NSZ and XCZ itself.
 - When the work is done (port committed, test app uninstalled), delete the build and survey folders, test output and debug output in `.gamedump/<App>/`: they are large. The dump files (NSP, NSZ, XCI, XCZ), the finished port (APK and data pack), mods and save backups stay, always.
 - Before ending a session that made a `.gamedump` folder or wrote more than 1 GB anywhere, say which folders are left and why.
