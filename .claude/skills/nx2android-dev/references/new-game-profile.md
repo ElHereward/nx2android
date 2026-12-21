@@ -83,4 +83,4 @@ When the game boots on the device:
 
 ## 5. Clean up
 
-Dumps and ports are large. Once the port is committed and the test app uninstalled, delete the build and survey folders and the debug output in `.gamedump/<App>/`. The dump files (NSP, NSZ, XCI, XCZ), the finished port (APK and data pack), mods and save backups are never deleted (AGENTS.md). Keep a folder that other work still uses, and say so. A test or check that is not a port ends the same way.
+Dumps and ports are large. Once the port is committed and the test app uninstalled, delete the build and survey folders and the debug output in `.gamedump/<App>/`. The dump files (NSP, NSZ, XCI, XCZ), mods and save backups are never deleted; a finished port (APK and data pack) stays while it is current and is deleted when a change in `dev` needs a new build of it (AGENTS.md). Keep a folder that other work still uses, and say so. A test or check that is not a port ends the same way.
