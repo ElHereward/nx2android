@@ -1,6 +1,6 @@
 # Status of this fork
 
-What the `dev` branch holds beyond the original project (shirai91/nx2android, `main` at f600f8e, version 0.5.0), for whoever works on it next. The rules are in [AGENTS.md](../AGENTS.md). State of 2026-12-20; check a detail against the code before you rely on it, and update this file with your change.
+What the `dev` branch holds beyond the original project (shirai91/nx2android, `main` at f600f8e, version 0.5.0), for whoever works on it next. The rules are in [AGENTS.md](../AGENTS.md). State of 2026-12-21; check a detail against the code before you rely on it, and update this file with your change.
 
 ## Ports made or finished here
 
@@ -10,6 +10,7 @@ Each game's `android.tsv` header is its porting log, and its page is for players
 |---|---|---|---|
 | Atelier Sophie DX | 0100D8701421C000 | Thor | battles, gathering, walking in the town. English: the game has no German |
 | Atelier Yumia | 0100544020572000 | Odin 3, Thor | Thor tuning: see Lessons |
+| Dōkyūsei: Bangin' Summer - Home Edition | 01008DB0202DA000 | Thor | the story past the first choice, ending movies, extras. English. OpenGL ES. 30 / 60 fps choice |
 | FINAL FANTASY VI | 0100AA001415E000 | Odin 3 | anything after the first streets of Narshe; the Thor. 30 / 60 fps choice |
 | Final Fantasy Resonance (1.0.2) | 0100606026F12000 | Thor; Odin 3 only started | later parts, DLC items. 30 / 60 fps choice. The profile existed, the update is new |
 | GTA: Vice City – The Definitive Edition | 0100182014022000 | Odin 3 | see its log |
@@ -35,13 +36,14 @@ Odin 3 = AYN Odin 3 (Adreno 830, Android 15), Thor = AYN Thor (Adreno 740, Andro
 - **Rewriter:** code segments longer than a branch reaches, jump tables far from the patch area.
 - **Porter and GUI:** a checkout's own defaults (`porter.local.json`), a Vulkan driver given as a folder (`.drivers/`), fallback to English, Unreal version 11 paks with inline Oodle shaders, Falcom FAFULLFS packs, the 2 GB stack region for new Unity profiles (`pipeline.unity_stack`).
 - **Pause menu and overlay:** the Frame rate row (30 / 60 fps), the operation mode lock, frame time, power, time left and energy per frame in the counter.
-- **Sound:** `DM_AUDIO_AHEAD_MS`, the played sample count and lost buffer releases of an AudioOut, the renderer update on the big host stack, a stuck Android output replaced after sleep (all silent outputs close their streams before one is opened again).
+- **Sound:** `DM_AUDIO_AHEAD_MS`, the played sample count and lost buffer releases of an AudioOut, the renderer update on the big host stack, a stuck Android output replaced after sleep (all silent outputs close their streams before one is opened again), a renderer event the game destroyed told from live memory.
+- **OpenGL ES games:** the 30 fps ceiling holds them too, and the frame graph judges them (and Vulkan games) by their own rate.
 - **Shaders and Vulkan:** quad operations for a pixel quad's lanes, the alpha test reference as a push constant, RGBA4 in its real format, several fixes to texture pools and presents.
-- **Host:** thread handle races, file reads with options, the guest object map, socket event descriptors, cache storage limit.
+- **Host:** thread handle races, file reads with options, the guest object map, socket event descriptors, cache storage limit, an empty text after a cancelled software keyboard.
 
 ## Open
 
-- **Changed in `dev`, but the owner's installed apps are older builds:** Wife Quest, Urban Jungle, Tales of Berseria (Western) and Picross S+ need a port and an install to get the 2 GB stack region. The owner put this off on 2026-12-20: do not install unasked. The changes taken from the original projects on 2026-12-19 are in no installed app that was built before them either. The same goes for the fix of 2026-12-21 for sound that stays away after a long sleep: every installed port needs a new build to get it.
+- **Changed in `dev`, but the owner's installed apps are older builds:** Wife Quest, Urban Jungle, Tales of Berseria (Western) and Picross S+ need a port and an install to get the 2 GB stack region. The owner put this off on 2026-12-20: do not install unasked. The changes taken from the original projects on 2026-12-19 are in no installed app that was built before them either. The same goes for the fix of 2026-12-21 for sound that stays away after a long sleep: every installed port needs a new build to get it. So do the core fixes found with Dōkyūsei on 2026-12-21 (renderer event, cancelled keyboard, 30 fps ceiling for OpenGL ES).
 - **The 2 GB stack region was set in 68 more Unity profiles without a test on a device.** It only adds address space; the alias and heap regions are unchanged. An iPhone can reserve less, so those profiles may fail in an iOS build. The 8 Unity profiles without an `android.tsv` keep 256 MB, and porter raises it in its Android copy.
 - **A port made before `e8111b7b`** (quad operations) whose fragment shaders shuffle inside a quad can show holes at edges on Turnip until it is ported again.
 - **Watts on battery were not measured** for any port. The owner put it off: do not start it unasked.
@@ -51,6 +53,8 @@ Odin 3 = AYN Odin 3 (Adreno 830, Android 15), Thor = AYN Thor (Adreno 740, Andro
 - **Abort while loading a save (Unity).** The log shows `Break#1 reason=0 Result=0` with `MapAliasStack` in the backtrace and no `[RED]` line. The SDK puts each thread's stack at a random address and gives up when it finds no gap; 256 MB is too little for Unity's 8 and 16 MB stacks. It is a matter of chance: five good loads proved nothing, so load a save about ten times, each after a fresh start. `/proc/<pid>/maps` also counts freed stacks; count live threads in `/proc/<pid>/task`.
 - **Sound.** `catch-up renders so far` growing by tens a second in log.txt means the game updates the renderer twice per event: the sound is stretched although there are 0 underruns. Record it with `DM_AUDREN_DUMP=<files>/aud.pcm` in the device's env.txt (works in release builds; a game whose log says `OpenAudioOut` needs `DM_AUDIO_DUMP` instead), then run `python devtools/audio_repeats.py <aud.pcm> <label>`: repeats must be about 0 %. Remove the row afterwards. For Koei Tecmo and Gust games try `env DM_AUDREN_CATCHUP_FRAMES=200`.
 - **No sound after waking the device** (Rune Factory: Guardians of Azuma, Odin 3, 21 hours asleep). `has not called back` and `AudioUnit restarted` in turn every 2 s: Android's shared low-latency output was stuck, and outputs restarted one by one kept it open for each other. `adb shell dumpsys media.aaudio` (endpoints, open and close counts) and `dumpsys media.metrics` (each stream's life, long after logcat has lost it) show it. Tested on the Odin 3 with Final Fantasy Resonance (two outputs) with callbacks held back by a test switch and with 80 s of sleep; why the output got stuck is not known, and a sleep of many hours was not repeated.
+- **Count the starts in the release build.** Dōkyūsei's debug build started 12 of 12 times, the release build died in 6 of 22: the crash hung on leftover memory, which differs between the two. Start the final app about 20 times and look for a missing process; `dumpsys activity exit-info <package>` shows `EXIT_SELF` with status 134 (abort) or 139 (SIGSEGV).
+- **Two screens (Thor):** `adb shell input` goes to the focused display; use `input -d 0 ...`. A short key event can be missed by a game at 30 fps: hold keys with `DM_CTL` in a debug build.
 - **Picture upside down or odd in the first seconds.** Take back-to-back screenshots from `am start` on. In Muv-Luv a flip of the whole picture hid the real cause, which the first logos gave away.
 - **30 or 60 fps.** A game that steps by real time gets the choice through `fps_locks.tsv`, or through `fps_ceiling 30` in `game.tsv` without it. Check that a walk covers the same distance at both rates. Also try `DM_SVC_SPIN=0` and, on Turnip, `DM_VK_FDZ=0`. Compare CPU cycles (`simpleperf stat`), not CPU time: at 30 fps the clock falls and the time rises.
 - **Power.** Figures taken while the device is plugged in show the charging, not the draw.
@@ -63,4 +67,5 @@ Last done on 2026-12-19.
 
 - **nx2android** (`upstream/main` f600f8e, pull requests up to 837). Taken: 655, 758, 792, 793, 803, 806, 823, 824, 825, 832, 834. Left out: 831 (covered here already), 837 (Yumia Asia, conflicts with our profile), 802 (PowerVR), 795, 796, 797 and 836 (opt-in switches), 781 (SD card, conflicts), 170, 520, 577, 763 and 814 (big, conflicts).
 - **seedds/nxnative** (head e269d64a). It has diverged too far to merge, so fixes are ported by hand. Looked at by title only: commits since 2026-11-20, host fixes since 2026-10-29. Taken: AudioOut buffer release, thread handle races, ReadFile with options, the guest object map. Seen and left out: b2961806 (Unreal freed-block rings), cc63f3c5 (folder read errors). Its `dm/games/` has profiles for many more games: look there first for a new port.
-- **Next time:** `git fetch upstream`, pull requests after 837, nxnative commits after e269d64a. Run `git apply` from the repository's root: in a subfolder it skips paths silently and looks like success.
+- **2026-12-21, for Dōkyūsei, by title only:** nxnative has no profile for it; nothing taken. New pull requests: 838 (Project DIVA Mega Mix, experimental), 839 (Xenoblade Chronicles 3 at 60 fps).
+- **Next time:** `git fetch upstream`, pull requests after 839, nxnative commits after e269d64a. Run `git apply` from the repository's root: in a subfolder it skips paths silently and looks like success.
