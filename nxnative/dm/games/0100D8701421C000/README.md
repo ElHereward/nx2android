@@ -15,7 +15,9 @@ The profile sets these for you (`android.tsv`); a player changes the pause menu 
 
 | Row | What it does |
 |---|---|
+| `pacing fixed30` | frame pacing preset: DM_FPS_TARGET=30, DM_ADAPTIVE_FPS=0 |
 | `DM_AUDREN_CATCHUP_FRAMES=200` | catch-up frames (a frame rendered on the updating thread when nothing was rendered since the last update) only while fewer than this many frames have been … |
+| `DM_FPS_CHOICE=1` | 1 = the pause menu's Game tab has a Frame rate row, 30 or 60 fps, which sets DM_FPS_TARGET while the game runs (settings.txt fps_target=) |
 
 Read the profile's porting log in the comment header of [`android.tsv`](android.tsv). Back to the [games list](../../../../README.md#games).
 <!-- end of the game facts -->
@@ -26,7 +28,8 @@ Read the profile's porting log in the comment header of [`android.tsv`](android.
 
 ## Frame rate
 
-- 30 fps (the game's own rate) in 3D and 60 fps in the menus on the AYN Thor, with single late frames at scene changes. The GPU needs about 10 ms a frame outdoors.
+- 30 fps by default, the game's own rate in 3D (its menus ran at 60 on the Switch). The pause menu's Game tab has a **Frame rate** row for 60 fps everywhere. The game runs at the same speed at both.
+- On the AYN Thor both rates hold in the atelier, with single late frames at scene changes; 30 fps needs 29% fewer CPU cycles than 60. The GPU needs about 10 ms a frame outdoors, where 60 fps was not tried.
 
 ## Tested devices
 
