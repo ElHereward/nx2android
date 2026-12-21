@@ -65,10 +65,15 @@ Odin 3 = AYN Odin 3 (Adreno 830, Android 15), Thor = AYN Thor (Adreno 740, Andro
 
 ## Check of the original projects
 
-Last done on 2026-12-19.
+Last done on 2026-12-21.
 
 - **nx2android** (`upstream/main` f600f8e, pull requests up to 837). Taken: 655, 758, 792, 793, 803, 806, 823, 824, 825, 832, 834. Left out: 831 (covered here already), 837 (Yumia Asia, conflicts with our profile), 802 (PowerVR), 795, 796, 797 and 836 (opt-in switches), 781 (SD card, conflicts), 170, 520, 577, 763 and 814 (big, conflicts).
 - **seedds/nxnative** (head e269d64a). It has diverged too far to merge, so fixes are ported by hand. Looked at by title only: commits since 2026-11-20, host fixes since 2026-10-29. Taken: AudioOut buffer release, thread handle races, ReadFile with options, the guest object map. Seen and left out: b2961806 (Unreal freed-block rings), cc63f3c5 (folder read errors). Its `dm/games/` has profiles for many more games: look there first for a new port.
 - **2026-12-21, for Dōkyūsei, by title only:** nxnative has no profile for it; nothing taken. New pull requests: 838 (Project DIVA Mega Mix, experimental), 839 (Xenoblade Chronicles 3 at 60 fps).
 - **2026-12-21, for Ys VIII, by title only:** its own pull requests (827, 830) are in `dev`; no newer change for it; nxnative commits up to 26f4b039 seen by title, none taken.
-- **Next time:** `git fetch upstream`, pull requests after 839, nxnative commits after 26f4b039. Run `git apply` from the repository's root: in a subfolder it skips paths silently and looks like success.
+- **2026-12-21, general check:** `upstream/main` is still f600f8e, the newest release v0.5.0. nxnative e269d64a..26f4b039 (79 commits): titles all seen, 24 commit messages and three diffs read; nothing taken or tested yet. Worth porting by hand, best first:
+  - be4196e5, only its `hle_os.c` / `hle_thread.c` part: a loop that times its own yields keeps clock ticks in x19-x28, so `thr_yield` takes it for progress and never backs off. Our `thr_yield` has the same gap. Found on an Unreal 4 game (`RHIThread`, about 3 W of CPU less on a Mac): measure on an Unreal game here first.
+  - 532a7945: skip H.264 NAL types 10 and 11 (`android/movie_avc.c` `au_add` skips only 9). ffb899c0: AAC configuration under `esds` and HE-AAC (`hle_movie.c` reads only `csd-0`).
+  - 8bd608fa (oldest swap chain image) does not fit: `nvnWindowSetNumActiveTextures` is ignored here. 5eb15eaa (store-first exclusive loops) and 67f11afa (shop service offline) only when a game needs them. Most of the rest is Metal.
+  - Pull requests: 839's `fix(vk)` part (missing shaders captured past 256) is small and useful for new ports; 796 / 836 (stick dead zone) are opt-in. 838 is a game profile. Its Atelier Sophie DX profile (a5e24b8) runs the 3D at 60 fps without a code patch (`present_interval display`, `fps_target 60`; the game steps by real time), so our port could offer the 30 / 60 fps choice. Other new profiles: Atelier Firis DX, GOD EATER 3, FATAL FRAME II, The Last Remnant, Tomb Raider IV-VI.
+- **Next time:** `git fetch upstream`, pull requests after 839, nxnative commits after 26f4b039, nxnative pull requests after 4293. Run `git apply` from the repository's root: in a subfolder it skips paths silently and looks like success.
