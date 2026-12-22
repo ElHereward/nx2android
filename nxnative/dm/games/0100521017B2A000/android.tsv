@@ -9,10 +9,17 @@
 # multiplied by was overwritten with zeros (a linear texture sharing a page with CPU-written data: gfx_vk_tex.c lin_copy, DM_VK_LIN_HASH). Fixed, the land is drawn.
 # The game holds itself to 30 fps (GPU 24 ms at 660 MHz); with --fps60 (FPSLocker-Warehouse) the farm holds 60 (GPU 13.5 ms, 300 of 300 frames on time)
 # and the first town steps down to 40 (frame p50 25 ms, GPU 13 ms). DM_FPS_PIN=30 live: 41 % GPU busy at 660 MHz.
+# 2026-12-22, AYN Thor (same driver), the save of day 12 on the farm: 30 fps by default, 60 in the pause menu. The engine's limits alone left it at 30, because the game asks for present
+# interval 2: game.tsv has present_interval display and a ceiling. A 1.5 s walk ends at the same spot at both rates. CPU cycles over 4 s: 7.99 G at 30, 13.2 G at 60 (39% less at 30);
+# 60 reaches about 56 fps there, held by the GPU (17.2 ms). --mt-replay costs more than it gives at 30: 9.75 G with it, 8.00 G without (18% less), frame time p50 33.4 / p95 36 ms in both.
+# The map's land is drawn here too. Sound recorded (DM_AUDIO_DUMP, 6 channels, 35 s): no repeated block. The house, sleeping (which saves), a restart and loading that save.
 # First start: draws are left out while Turnip builds their pipelines (65,180 up to present 600, textures black for a moment); with the app's record, 176.
 status	playable
 tested	v131072 (1.0.2) AYN Thor and Odin 2 Mini (Adreno 740), AYN Odin 3 (Adreno 830); Turnip StevenMX V39 (patched)
 package	org.nx2a.harvestella
 orientation	landscape
+# 30 fps by default, 60 in the pause menu (game.tsv: present_interval, fps_ceiling; fps_locks.tsv sets the engine's own limits to the choice)
+pacing	fixed30
+env	DM_FPS_CHOICE=1
 readme_image	docs/images/harvestella.jpg
 readme_tag	v0.5.1
