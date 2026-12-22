@@ -98,6 +98,11 @@ for sh in GL_SRC:
     body = ', '.join(f'{w:#010x}' for w in _st.unpack(f'<{n}I', words))
     hdr.write_text(f'// generated from dm/android/shaders/{sh.name} by build.py (glslc)\nstatic const uint32_t {sh.stem}_{sh.suffix[1:]}_spv[] = {{{body}}};\n')
 
+# the file picker's class (dm/android/save_picker.dex, devtools/make_save_picker.py), embedded for save_picker_android.c
+_dex = (DM / 'android/save_picker.dex').read_bytes(); _dexh = gen / a.game / 'save_picker_dex.h'
+_text = '// generated from dm/android/save_picker.dex by build.py\nstatic const unsigned char save_picker_dex[] = {' + ','.join(map(str, _dex)) + '};\n'
+if not _dexh.exists() or _dexh.read_text(encoding='utf-8') != _text: _dexh.write_text(_text, encoding='utf-8', newline='\n')
+
 # The signatures of the host's functions for 32-bit games (host/hle_arm32.c): generated from the HLE and NVN sources, written only when they change
 _br = gen / 'arm32_bridges_gen.h'; _brt = gen / 'arm32_bridges_gen.tmp'
 subprocess.run([sys.executable, str(DM / 'tools/gen_arm32_bridges.py'), str(_brt)], check=True)
