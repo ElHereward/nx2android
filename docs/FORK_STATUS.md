@@ -12,6 +12,7 @@ Each game's `android.tsv` header is its porting log, and its page is for players
 | Atelier Yumia | 0100544020572000 | Odin 3, Thor | Thor tuning: see Lessons |
 | Dōkyūsei: Bangin' Summer - Home Edition | 01008DB0202DA000 | Thor | the story past the first choice, ending movies, extras. English. OpenGL ES. 30 / 60 fps choice |
 | FINAL FANTASY VI | 0100AA001415E000 | Odin 3 | anything after the first streets of Narshe; the Thor. 30 / 60 fps choice |
+| FINAL FANTASY X/X-2 HD Remaster (2 DLC) | 0100BC300CB48000 | Thor | saving and loading, battles, FFX-2, Eternal Calm, Last Mission. 30 fps, the game asks for it. The data pack is 29 GB |
 | Final Fantasy Resonance (1.0.2) | 0100606026F12000 | Thor; Odin 3 only started | later parts, DLC items. 30 / 60 fps choice. The profile existed, the update is new |
 | GTA: Vice City – The Definitive Edition | 0100182014022000 | Odin 3 | see its log |
 | HARVESTELLA | 0100521017B2A000 | Odin 3, Thor, Odin 2 Mini | see its log |
@@ -20,7 +21,9 @@ Each game's `android.tsv` header is its porting log, and its page is for players
 | Minecraft (1.26.45) | 0100D71004694000 | Thor | Nether, End, big worlds, split screen, local play with a second console. Offline only |
 | Muv-Luv REMASTERED | 0100F3F01D6EE000 | Thor | later story, choices, extras beyond the CG gallery. English. Not a Unity game. Needs `DM_MOVIE_ASYNC=1` for a smooth opening |
 | Perky Little Things | 01005CD012DC0000 | Odin 3 | handheld only (`DM_OPMODE_LOCK`) |
+| Phoenix Wright: Ace Attorney Trilogy (1.1.0) | 0100CB000A142000 | Thor | past the first case's lobby, the other cases. 60 fps only: it steps per frame |
 | Picross S+ (1.0.1, 8 DLC) | 0100D7B01AE58000 | Odin 3 | Mega, Clip and Color Picross, big puzzles; the Thor. 60 fps, no 30 fps choice. The profile existed, the device test is new |
+| PowerWash Simulator (1.11.0, 3 DLC) | 0100926016012000 | Thor | later jobs, the DLC, online play. 30 / 60 fps choice |
 | Rune Factory 4 Special | 010051D00E3A4000 | Thor; Odin 3 only started | town, dungeons, DLC. The first 32-bit game. The first start without a save waits for a confirmation: that is the game |
 | Tales of Berseria Remastered (Western) | 0100C2801F22C000 | Odin 3, Thor, Odin 2 Mini | battles, anything past the first field. The Asia release (01003FD01F22E000) is another profile |
 | Urban Jungle | 0100304027592000 | Thor; Odin 3 only started | from the middle of chapter 2 on, the DLC's story, creative mode |
@@ -41,6 +44,9 @@ Odin 3 = AYN Odin 3 (Adreno 830, Android 15), Thor = AYN Thor (Adreno 740, Andro
 - **Sound:** `DM_AUDIO_AHEAD_MS`, the played sample count and lost buffer releases of an AudioOut, the renderer update on the big host stack, a stuck Android output replaced after sleep (all silent outputs close their streams before one is opened again), a renderer event the game destroyed told from live memory.
 - **OpenGL ES games:** the 30 fps ceiling holds them too, and the frame graph judges them (and Vulkan games) by their own rate.
 - **Shaders and Vulkan:** quad operations for a pixel quad's lanes, the alpha test reference as a push constant, RGBA4 in its real format, several fixes to texture pools and presents, a uniform row read whole when a pixel shader picks its component at run time (`spv_uniform_component.py`; Turnip got it wrong).
+- **Frame limits in game memory:** a `fps_locks.tsv` row can follow one more pointer, a singleton's instance (optional last column; PowerWash Simulator).
+- **Many game modules (NRO):** module tables sized by the game's list instead of a fixed limit (FFX/X-2 has 1,432), each module's pristine copy taken on its first load, NRO headers left out of the rewrite. From nxnative 3e77816c and 184847c5.
+- **Shaders in Virtuos VBF archives** (`gfx/tools/vbf.py`, Phyre effects), and NVN bindings kept per queue, so a second program in one process does not draw with the first one's.
 - **Host:** thread handle races, file reads with options, the guest object map, socket event descriptors, cache storage limit, an empty text after a cancelled software keyboard, launch parameters for a program ported without its launcher (`DM_LAUNCH_PARAMS`), a sleep in loops that wait by the clock (`DM_TICK_NAP`).
 
 ## Open
@@ -52,7 +58,6 @@ Odin 3 = AYN Odin 3 (Adreno 830, Android 15), Thor = AYN Thor (Adreno 740, Andro
   - `test/upstream-2026-12-21` and `test/yield-harvestella` hold it with live test switches (`DM_YIELD_TICKS`, `DM_SPIN_NAP`): only for testing, never merge them.
 - **HE-AAC movie sound and AAC settings under `esds`** (in `dev` since 2026-12-22) have unit tests only; no game here has such a movie. The stick dead zone (`DM_STICK_DEADZONE`, off by default) was not tried with a real stick.
 - **Atelier Sophie DX on the Odin 3** is a build without the 30 / 60 fps choice. It needs a port and an install; ask first.
-- **The host test `t_nro` does not link** (`hle_vk_import` missing in the test).
 - **Changed in `dev`, but the owner's installed apps are older builds:** Wife Quest, Urban Jungle, Tales of Berseria (Western) and Picross S+ need a port and an install to get the 2 GB stack region. The owner put this off on 2026-12-20: do not install unasked. The changes taken from the original projects on 2026-12-19 are in no installed app that was built before them either. The same goes for the fix of 2026-12-21 for sound that stays away after a long sleep: every installed port needs a new build to get it. So do the core fixes found with Dōkyūsei on 2026-12-21 (renderer event, cancelled keyboard, 30 fps ceiling for OpenGL ES).
 - **Ys VIII on the Odin 3** is a build without the movie fix of 2026-12-21: a movie can stand still at its end there too. It needs a port and an install; ask first.
 - **The 2 GB stack region was set in 68 more Unity profiles without a test on a device.** It only adds address space; the alias and heap regions are unchanged. An iPhone can reserve less, so those profiles may fail in an iOS build. The 8 Unity profiles without an `android.tsv` keep 256 MB, and porter raises it in its Android copy.
@@ -74,6 +79,8 @@ Odin 3 = AYN Odin 3 (Adreno 830, Android 15), Thor = AYN Thor (Adreno 740, Andro
 - **30 or 60 fps.** A game that steps by real time gets the choice through `fps_locks.tsv`, or through `fps_ceiling 30` in `game.tsv` without it. Check that a walk covers the same distance at both rates. Also try `DM_SVC_SPIN=0` and, on Turnip, `DM_VK_FDZ=0`. Compare CPU cycles (`simpleperf stat`), not CPU time: at 30 fps the clock falls and the time rises.
 - **Turnip or the system driver, per frame** (Thor, 2026-12-22, same scene and clock, three alternating runs each, 10 s; GPU cycles from kgsl `gpu_clock_stats`, CPU cycles from simpleperf): Turnip needs less everywhere that is played. LUNAR 1 2.1 against 2.6 M GPU cycles a frame, LUNAR 2 2.0 against 2.4, Atelier Sophie's title scene 2.5 against 2.7, and there 20 against 25 M CPU cycles. Only a full-screen movie was cheaper with the system driver (0.6 against 0.7 M). Stay with Turnip.
 - **A core at full load in a simple scene:** `simpleperf report --sort tid,symbol` with `__kernel_clock_gettime` on top means the game waits by reading the clock: `DM_TICK_NAP=100` (LUNAR 2: 69 % less CPU). Check the display times with `dumpsys SurfaceFlinger --latency`.
+- **A black picture while the game runs and draws:** the CPU wrote uncompressed textures straight into a cached memory pool. `DM_VK_TRACE_PASS=0` shows `packaged layout 0, gpu-written 0` for the drawn texture and the log 0 texture uploads: `env DM_NVN_CPU_TEX2D_FIRST_USE=1` (FFX/X-2).
+- **Dead 0.6 s after the start with `AllocateAddressRegion … refused`:** the alias region is too small. A Unity 2020 game with a 3.2 GB pool needs 8 GB (`mem_alias 0x200000000`, `mem_reserve` raised by the same amount; PowerWash Simulator).
 - **Power.** Figures taken while the device is plugged in show the charging, not the draw.
 - **Buttons.** With `labels=1` adb key events go by label: `KEYCODE_BUTTON_A` is the game's A.
 - **`--mt-replay` costs CPU:** HARVESTELLA at 30 fps on the Thor needs 9.75 G cycles in 4 s with it and 8.00 G without (18 % less), at the same frame times. Leave it off unless the replay is what holds the frame rate.
