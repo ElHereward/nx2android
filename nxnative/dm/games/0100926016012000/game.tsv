@@ -23,8 +23,9 @@ zip_store	.bundle:.dat:.json:.png:.unity3d:.metallib
 # ---- Memory ----
 # the NPDM declares 16 MB of system resource (virtual address memory) and main sets a heap: a 5 GB block with a large alias region; the heap check sizes the heap region from the heap the game asks for
 # a 2 GB stack region, as Horizon has, for Unity's bursts of threads with 8 and 16 MB stacks
-mem_reserve	0x1b0000000
-mem_alias	0x118000000
+# 8 GB of alias region (address space only, no memory): the SDK's allocator reserves 3.14 GB in one piece, and the 4.38 GB region was full 0.6 s after the start
+mem_reserve	0x298000000
+mem_alias	0x200000000
 mem_stack	0x80000000
 app_pool	0xCD500000
 # the NPDM declares 16 MB of system resource
