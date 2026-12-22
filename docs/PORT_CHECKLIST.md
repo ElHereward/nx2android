@@ -117,7 +117,6 @@ Left out because they have an official Android release: Unpacking (ported here a
 - [x] Octopath Traveler 0 · `01005270232F2000`
 - [x] Octopath Traveler II · `0100A3501946E000` · 60 fps with 1.1.1
 - [x] OCTOPATH TRAVELER · `010057D006492000` · plays; saving and a battle checked
-- [x] Phoenix Wright: Ace Attorney Trilogy · `0100CB000A142000`
 - [x] ŌKAMI HD · `0100276009872000`
 - [x] Ori and the Will of the Wisps · `01008DD013200000` · experimental; startup lock fix unavailable
 - [x] Paper Mario: The Origami King · `0100A3900C3E2000`
@@ -126,6 +125,7 @@ Left out because they have an official Android release: Unpacking (ported here a
 - [x] Perky Little Things · `01005CD012DC0000`
 - [ ] Persona 4 Golden · `010062B01525C000` · upstream profile
 - [ ] Persona 5 Royal · `01005CA01580E000` · upstream profile
+- [x] Phoenix Wright: Ace Attorney Trilogy · `0100CB000A142000`
 - [x] Pic-a-Pix Deluxe · `01005F900416E000`
 - [x] Pic-a-Pix Pieces · `010065500C980000`
 - [x] Picross Juufuutei Raden's Guide for Pixel Museum · `01003D2020ABA000`
