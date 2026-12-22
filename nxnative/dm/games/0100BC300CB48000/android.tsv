@@ -1,0 +1,4 @@
+# FINAL FANTASY X/X-2 HD Remaster on Android (keys in docs/ARCHITECTURE.md "Game profiles on Android"). Virtuos PhyreEngine and FMOD on SDK 5.4.0. The profile is seedds/nxnative's.
+status	experimental
+package	org.nx2a.finalfantasyx
+orientation	landscape
