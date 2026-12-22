@@ -1,0 +1,4 @@
+# PowerWash Simulator on Android (keys in docs/ARCHITECTURE.md "Game profiles on Android"). Unity 2020.3.48f1 IL2CPP with FMOD on SDK 16.2.0, NVN; subsdk0 is NintendoSDK_movie. 113,616 shaders, all translated.
+status	experimental
+package	org.nx2a.powerwashsimulator
+orientation	landscape
