@@ -42,9 +42,9 @@ int main(int argc, char **argv) {
     assert(argc == 2);   // a scratch file in the test's own folder (tmpfile() on MinGW with msvcrt makes it in the drive's root)
     // four tabs, nine logical rows each (fixed 5-row viewport with scroll); the Counter tab: the nine rows (FPS, frame time, SOC, BAT, power, time left, energy per frame, driver, graph)
     // the Style tab: the four choices then blanks
-    assert(OVM_TABS == 4 && OVM_PER_TAB == 10 && OVM_ROWS == 12);
-    assert(ov_menu_item(0, 0) == OVM_TAB && ov_menu_item(3, 11) == OVM_RESUME);
-    assert(ov_menu_item(1, 1) == OVM_FPS && ov_menu_item(0, 2) == OVM_TOUCH && ov_menu_item(0, 3) == OVM_MENU_BTN && ov_menu_item(0, 6) == OVM_ZONE && ov_menu_item(0, 9) == OVM_AUDIO && ov_menu_item(1, 4) == OVM_DISPLAY && ov_menu_item(1, 5) == OVM_MODE && ov_menu_item(1, 6) == OVM_EXPORT && ov_menu_item(1, 7) == OVM_IMPORT && ov_menu_item(1, 8) == OVM_DELETE && ov_menu_item(1, 9) == -1 && ov_menu_item(1, 10) == -1);
+    assert(OVM_TABS == 4 && OVM_PER_TAB == 11 && OVM_ROWS == 13);
+    assert(ov_menu_item(0, 0) == OVM_TAB && ov_menu_item(3, 12) == OVM_RESUME);
+    assert(ov_menu_item(1, 1) == OVM_FPS && ov_menu_item(0, 2) == OVM_TOUCH && ov_menu_item(0, 3) == OVM_MENU_BTN && ov_menu_item(0, 6) == OVM_ZONE && ov_menu_item(0, 9) == OVM_AUDIO && ov_menu_item(1, 4) == OVM_DISPLAY && ov_menu_item(1, 5) == OVM_MODE && ov_menu_item(1, 6) == OVM_EXPORT && ov_menu_item(1, 7) == OVM_IMPORT && ov_menu_item(1, 8) == OVM_DELETE && ov_menu_item(1, 9) == OVM_SYNC && ov_menu_item(1, 10) == -1 && ov_menu_item(1, 11) == -1);
     const int counter[9] = {OVM_ROW_FPS, OVM_ROW_FT, OVM_ROW_SOC, OVM_ROW_BAT, OVM_ROW_PWR, OVM_ROW_TIME, OVM_ROW_EPF, OVM_ROW_DRV, OVM_ROW_GRAPH}, style[5] = {OVM_POS, OVM_COLOUR, OVM_OUTLINE, OVM_SIZE, -1};
     for (int r = 0; r < 9; r++) assert(ov_menu_item(2, r + 1) == counter[r]);
     for (int r = 0; r < 5; r++) assert(ov_menu_item(3, r + 1) == style[r]);
