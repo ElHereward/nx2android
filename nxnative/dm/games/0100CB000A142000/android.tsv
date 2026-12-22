@@ -1,0 +1,6 @@
+# Phoenix Wright: Ace Attorney Trilogy on Android (keys in docs/ARCHITECTURE.md "Game profiles on Android"). Unity 2017.4.8f1 IL2CPP with FMOD on SDK 5.5.0; subsdk0 is NintendoSDK_movie. The profile is seedds/nxnative's.
+status	experimental
+package	org.nx2a.phoenixwright
+orientation	landscape
+pacing	fixed30
+env	DM_FPS_CHOICE=1
