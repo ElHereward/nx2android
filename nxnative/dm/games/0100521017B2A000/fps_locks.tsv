@@ -1,0 +1,8 @@
+# Engine frame limits kept in game memory that the host raises to the frame-rate target (nxnative/dm/host/hle_fpslock.c; dm/games/game.py puts these rows in the
+# profile header as DM_GAME_FPS_LOCKS). Each row runs only on its main build. ptr_off: a pointer at main + ptr_off to the object holding the field (0: the field is at
+# main + field); kind: FPS_F32, VSYNCS_I32, MS_F32, SEC_F32, FPS_I32; copies: consecutive copies of the value; ptr2: a second pointer at that object + ptr2 (0 = none).
+#	build	what	ptr_off	field	kind	copies	ptr2
+# HARVESTELLA 1.0.2: two Unreal console variables (a frame time in ms, 33.33, and t.MaxFPS, 30), each with the game thread's copy and the render thread's behind one pointer.
+# Addresses from the FPSLocker-Warehouse config of this build (masagrator and contributors, v4, patches/0100521017B2A000/249EAB9BF046C5EA.yaml)
+249eab9bf046c5eaa81b647f5ac8b91f	Unreal frame time	0x7b279e8	0x0	MS_F32	2	0
+249eab9bf046c5eaa81b647f5ac8b91f	Unreal t.MaxFPS	0x7b555e8	0x0	FPS_F32	2	0

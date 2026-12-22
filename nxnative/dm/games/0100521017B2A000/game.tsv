@@ -32,6 +32,12 @@ sys_resource	0x5000000
 # UE commits and releases its virtual memory in small steps; on Android the kernel then reaches its 65,530 mappings (SVC 0x2C fails with ENOMEM): keep the alias region writable whole (hle_svc.c)
 alias_writable	on
 
+# ---- Presentation ----
+# The game asks for present interval 2 (30 fps) whatever its engine limits say, but steps by the time that really passed: presents follow the display, and a ceiling holds them at 30
+# until the pause menu chooses 60 (android.tsv), which also raises the engine's limits (fps_locks.tsv)
+present_interval	display
+fps_ceiling	30
+
 # ---- Shader split ----
 # the decoded shader code archives: the engine's global shaders and the game's material shaders
 shader_groups	ShaderArchive-Global-=global ShaderArchive-=game
