@@ -16,7 +16,7 @@ Each game's `android.tsv` header is its porting log, and its page is for players
 | GTA: Vice City – The Definitive Edition | 0100182014022000 | Odin 3 | see its log |
 | HARVESTELLA | 0100521017B2A000 | Odin 3, Thor, Odin 2 Mini | see its log |
 | Minecraft (1.26.45) | 0100D71004694000 | Thor | Nether, End, big worlds, split screen, local play with a second console. Offline only |
-| Muv-Luv REMASTERED | 0100F3F01D6EE000 | Thor | later story, choices, extras. English. Not a Unity game |
+| Muv-Luv REMASTERED | 0100F3F01D6EE000 | Thor | later story, choices, extras beyond the CG gallery. English. Not a Unity game. Needs `DM_MOVIE_ASYNC=1` for a smooth opening |
 | Perky Little Things | 01005CD012DC0000 | Odin 3 | handheld only (`DM_OPMODE_LOCK`) |
 | Picross S+ (1.0.1, 8 DLC) | 0100D7B01AE58000 | Odin 3 | Mega, Clip and Color Picross, big puzzles; the Thor. 60 fps, no 30 fps choice. The profile existed, the device test is new |
 | Rune Factory 4 Special | 010051D00E3A4000 | Thor; Odin 3 only started | town, dungeons, DLC. The first 32-bit game. The first start without a save waits for a confirmation: that is the game |
@@ -65,6 +65,7 @@ Odin 3 = AYN Odin 3 (Adreno 830, Android 15), Thor = AYN Thor (Adreno 740, Andro
 - **Count the starts in the release build.** Dōkyūsei's debug build started 12 of 12 times, the release build died in 6 of 22: the crash hung on leftover memory, which differs between the two. Start the final app about 20 times and look for a missing process; `dumpsys activity exit-info <package>` shows `EXIT_SELF` with status 134 (abort) or 139 (SIGSEGV).
 - **A movie stands still at its end, and skipping it then gives a black screen** (Ys VIII, Thor): the player's picture thread slept for 33 ms less the time its work took, as an unsigned number, so one frame over 33 ms (the decoder emptied at the end of a movie, about 35 ms) meant 71 minutes. A skipped logo hides it: let the logos play out too. `DM_MOVIE_TRACE=1` shows the last call; in a debug build `kill -ABRT` makes the host log every guest thread with its backtrace and what it waits for, which tells a deadlock from a sleep.
 - **Two screens (Thor):** `adb shell input` goes to the focused display; use `input -d 0 ...`. A short key event can be missed by a game at 30 fps: hold keys with `DM_CTL` in a debug build.
+- **A movie plays, but jerks.** Screenshots do not show it. Run it with `DM_MOVIE_TRACE=1` and count `GetOutputBuffer` against `ReleaseOutputBufferIndex`: fewer means the game throws pictures away because they come late. `DM_MOVIE_ASYNC=1` took Muv-Luv from 185 to 1,020 of 1,020 pictures. Measure with nothing else going on: an install beside it costs pictures and sound.
 - **Picture upside down or odd in the first seconds.** Take back-to-back screenshots from `am start` on. In Muv-Luv a flip of the whole picture hid the real cause, which the first logos gave away.
 - **30 or 60 fps.** A game that steps by real time gets the choice through `fps_locks.tsv`, or through `fps_ceiling 30` in `game.tsv` without it. Check that a walk covers the same distance at both rates. Also try `DM_SVC_SPIN=0` and, on Turnip, `DM_VK_FDZ=0`. Compare CPU cycles (`simpleperf stat`), not CPU time: at 30 fps the clock falls and the time rises.
 - **Power.** Figures taken while the device is plugged in show the charging, not the draw.
