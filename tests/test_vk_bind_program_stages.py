@@ -19,6 +19,7 @@ class VkBindProgramStagesTests(unittest.TestCase):
             '#include <assert.h>\n'
             '#include <stdint.h>\n'
             '#include <string.h>\n'
+            '#include "nvn_hmap.h"\n'
             'typedef struct { uint64_t key; int stage; } vkshader_t;\n'
             'typedef struct { unsigned n; uint64_t keys[6]; } prog_t;\n'
             'typedef struct { const prog_t *prog; int stages; } p_bind_program;\n'
@@ -94,6 +95,10 @@ class VkBindProgramStagesTests(unittest.TestCase):
             '    bind_program(&(p_bind_program){&p_vs1, 0x1f});\n'
             '    bind_program(&(p_bind_program){&p_empty, 0x1f});\n'
             '    assert(S.sh[0] == NULL && S.prog_ok == 0);\n'
+            '    /* Every missing shader is captured once, past 256 of them too. */\n'
+            '    int before = g_missing_calls;\n'
+            '    for (int pass = 0; pass < 2; pass++) for (uint64_t k = 1000; k < 1600; k++) { const prog_t p = {1, {k}}; bind_program(&(p_bind_program){&p, 0x1f}); }\n'
+            '    assert(g_missing_calls - before == 600);\n'
             '    return 0;\n'
             '}\n'
         )
@@ -101,7 +106,7 @@ class VkBindProgramStagesTests(unittest.TestCase):
             c_path = Path(d) / 'test.c'
             exe = Path(d) / ('test.exe' if sys.platform == 'win32' else 'test')
             c_path.write_text(code, encoding='utf-8')
-            subprocess.run(['cc', '-std=c11', '-O1', '-Wall', '-Wextra', '-Werror', str(c_path), '-o', str(exe)],
+            subprocess.run(['cc', '-std=c11', '-O1', '-Wall', '-Wextra', '-Werror', '-Wno-unused-function', f'-I{csrc.REPO / "nxnative/dm/gfx/nvn"}', str(c_path), '-o', str(exe)],
                            check=True, capture_output=True, text=True)
             r = subprocess.run([str(exe)], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr)
