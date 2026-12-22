@@ -31,6 +31,11 @@ app_pool	0xCD500000
 # the NPDM declares 16 MB of system resource
 sys_resource	0x1000000
 
+# ---- Frame rate ----
+# the game asks for present interval 2 (30 fps); shown at the display's rate with a 30 fps ceiling, the pause menu's choice of 60 works (android.tsv DM_FPS_CHOICE)
+fps_ceiling	30
+present_interval	display
+
 # ---- Shader split ----
 shader_groups	/Data/=data
 shader_note	PowerWash Simulator shaders

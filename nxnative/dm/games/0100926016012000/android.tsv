@@ -2,3 +2,5 @@
 status	experimental
 package	org.nx2a.powerwashsimulator
 orientation	landscape
+pacing	fixed30
+env	DM_FPS_CHOICE=1
