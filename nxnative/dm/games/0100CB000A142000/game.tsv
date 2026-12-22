@@ -31,8 +31,7 @@ app_pool	0xCD500000
 sys_resource	0x0
 
 # ---- Graphics ----
-# 30 or 60 fps from the pause menu (android.tsv DM_FPS_CHOICE)
-fps_ceiling	30
+# no fps_ceiling: the game counts frames, not time (android.tsv, pacing)
 # The game sets near = 0 at startup. Build pipeline bases for that depth mode.
 depth_mode	zero
 
