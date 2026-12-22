@@ -1,6 +1,6 @@
 # Status of this fork
 
-What the `dev` branch holds beyond the original project (shirai91/nx2android, `main` at f600f8e, version 0.5.0), for whoever works on it next. The rules are in [AGENTS.md](../AGENTS.md). State of 2026-12-21; check a detail against the code before you rely on it, and update this file with your change.
+What the `dev` branch holds beyond the original project (shirai91/nx2android, `main` at f600f8e, version 0.5.0), for whoever works on it next. The rules are in [AGENTS.md](../AGENTS.md). State of 2026-12-22; check a detail against the code before you rely on it, and update this file with your change.
 
 ## Ports made or finished here
 
@@ -15,6 +15,8 @@ Each game's `android.tsv` header is its porting log, and its page is for players
 | Final Fantasy Resonance (1.0.2) | 0100606026F12000 | Thor; Odin 3 only started | later parts, DLC items. 30 / 60 fps choice. The profile existed, the update is new |
 | GTA: Vice City – The Definitive Edition | 0100182014022000 | Odin 3 | see its log |
 | HARVESTELLA | 0100521017B2A000 | Odin 3, Thor, Odin 2 Mini | see its log |
+| LUNAR: Silver Star Story (Remastered Collection) | 0100DCD01E9EE001 | Thor | towns, battles, the overworld. Port with `--program 1`. 60 fps only: it steps per frame |
+| LUNAR 2: Eternal Blue (Remastered Collection) | 0100DCD01E9EE002 | Thor | battles, the overworld. Port with `--program 2`. 60 fps only, taken over from the first game |
 | Minecraft (1.26.45) | 0100D71004694000 | Thor | Nether, End, big worlds, split screen, local play with a second console. Offline only |
 | Muv-Luv REMASTERED | 0100F3F01D6EE000 | Thor | later story, choices, extras beyond the CG gallery. English. Not a Unity game. Needs `DM_MOVIE_ASYNC=1` for a smooth opening |
 | Perky Little Things | 01005CD012DC0000 | Odin 3 | handheld only (`DM_OPMODE_LOCK`) |
@@ -34,12 +36,12 @@ Odin 3 = AYN Odin 3 (Adreno 830, Android 15), Thor = AYN Thor (Adreno 740, Andro
 - **32-bit games** run through code translated to 64-bit (ARCHITECTURE.md, 32-bit games). Use this way for any further one. The branches `worse/arm32-native`, `worse/rune-factory-4-native` and `worse/rune-factory-4-native-debug` keep the native way, which lost: a GPU hang in about 1 of 16 starts, the system driver only, no Odin 3.
 - **Vulkan games:** their calls go to the device's driver; a loader looked up by name; a game that also imports the NVN loader is recognised; NVN's window origin is kept off their frames.
 - **Rewriter:** code segments longer than a branch reaches, jump tables far from the patch area.
-- **Porter and GUI:** a checkout's own defaults (`porter.local.json`), a Vulkan driver given as a folder (`.drivers/`), fallback to English, Unreal version 11 paks with inline Oodle shaders, Falcom FAFULLFS packs, the 2 GB stack region for new Unity profiles (`pipeline.unity_stack`).
+- **Porter and GUI:** a checkout's own defaults (`porter.local.json`), a Vulkan driver given as a folder (`.drivers/`), fallback to English, Unreal version 11 paks with inline Oodle shaders, Falcom FAFULLFS packs, the 2 GB stack region for new Unity profiles (`pipeline.unity_stack`), `--icon` for an app's own icon.
 - **Pause menu and overlay:** the Frame rate row (30 / 60 fps), the operation mode lock, frame time, power, time left and energy per frame in the counter.
 - **Sound:** `DM_AUDIO_AHEAD_MS`, the played sample count and lost buffer releases of an AudioOut, the renderer update on the big host stack, a stuck Android output replaced after sleep (all silent outputs close their streams before one is opened again), a renderer event the game destroyed told from live memory.
 - **OpenGL ES games:** the 30 fps ceiling holds them too, and the frame graph judges them (and Vulkan games) by their own rate.
-- **Shaders and Vulkan:** quad operations for a pixel quad's lanes, the alpha test reference as a push constant, RGBA4 in its real format, several fixes to texture pools and presents.
-- **Host:** thread handle races, file reads with options, the guest object map, socket event descriptors, cache storage limit, an empty text after a cancelled software keyboard.
+- **Shaders and Vulkan:** quad operations for a pixel quad's lanes, the alpha test reference as a push constant, RGBA4 in its real format, several fixes to texture pools and presents, a uniform row read whole when a pixel shader picks its component at run time (`spv_uniform_component.py`; Turnip got it wrong).
+- **Host:** thread handle races, file reads with options, the guest object map, socket event descriptors, cache storage limit, an empty text after a cancelled software keyboard, launch parameters for a program ported without its launcher (`DM_LAUNCH_PARAMS`), a sleep in loops that wait by the clock (`DM_TICK_NAP`).
 
 ## Open
 
@@ -55,6 +57,7 @@ Odin 3 = AYN Odin 3 (Adreno 830, Android 15), Thor = AYN Thor (Adreno 740, Andro
 - **Ys VIII on the Odin 3** is a build without the movie fix of 2026-12-21: a movie can stand still at its end there too. It needs a port and an install; ask first.
 - **The 2 GB stack region was set in 68 more Unity profiles without a test on a device.** It only adds address space; the alias and heap regions are unchanged. An iPhone can reserve less, so those profiles may fail in an iOS build. The 8 Unity profiles without an `android.tsv` keep 256 MB, and porter raises it in its Android copy.
 - **A port made before `e8111b7b`** (quad operations) whose fragment shaders shuffle inside a quad can show holes at edges on Turnip until it is ported again.
+- **A port made before `64252c3f`** (a uniform row read whole) can show cut up, flickering text on Turnip until it is ported again. The pattern is in Atelier Sophie, Tales of Berseria, Rune Factory 4 and both LUNAR games; it was seen to go wrong only in LUNAR 2.
 - **Watts on battery were not measured** for any port. The owner put it off: do not start it unasked.
 
 ## Lessons
@@ -67,7 +70,10 @@ Odin 3 = AYN Odin 3 (Adreno 830, Android 15), Thor = AYN Thor (Adreno 740, Andro
 - **Two screens (Thor):** `adb shell input` goes to the focused display; use `input -d 0 ...`. A short key event can be missed by a game at 30 fps: hold keys with `DM_CTL` in a debug build.
 - **A movie plays, but jerks.** Screenshots do not show it. Run it with `DM_MOVIE_TRACE=1` and count `GetOutputBuffer` against `ReleaseOutputBufferIndex`: fewer means the game throws pictures away because they come late. `DM_MOVIE_ASYNC=1` took Muv-Luv from 185 to 1,020 of 1,020 pictures. Measure with nothing else going on: an install beside it costs pictures and sound.
 - **Picture upside down or odd in the first seconds.** Take back-to-back screenshots from `am start` on. In Muv-Luv a flip of the whole picture hid the real cause, which the first logos gave away.
+- **Text or a detail flickers on Turnip only.** Run it once with the system driver (take `DM_VK_DRIVER` out of env.txt): clean there means the driver compiles a shader otherwise. In LUNAR 2 it was `table[row][component]` with a run-time component; fix such a thing in the shader tools, for every game.
 - **30 or 60 fps.** A game that steps by real time gets the choice through `fps_locks.tsv`, or through `fps_ceiling 30` in `game.tsv` without it. Check that a walk covers the same distance at both rates. Also try `DM_SVC_SPIN=0` and, on Turnip, `DM_VK_FDZ=0`. Compare CPU cycles (`simpleperf stat`), not CPU time: at 30 fps the clock falls and the time rises.
+- **Turnip or the system driver, per frame** (Thor, 2026-12-22, same scene and clock, three alternating runs each, 10 s; GPU cycles from kgsl `gpu_clock_stats`, CPU cycles from simpleperf): Turnip needs less everywhere that is played. LUNAR 1 2.1 against 2.6 M GPU cycles a frame, LUNAR 2 2.0 against 2.4, Atelier Sophie's title scene 2.5 against 2.7, and there 20 against 25 M CPU cycles. Only a full-screen movie was cheaper with the system driver (0.6 against 0.7 M). Stay with Turnip.
+- **A core at full load in a simple scene:** `simpleperf report --sort tid,symbol` with `__kernel_clock_gettime` on top means the game waits by reading the clock: `DM_TICK_NAP=100` (LUNAR 2: 69 % less CPU). Check the display times with `dumpsys SurfaceFlinger --latency`.
 - **Power.** Figures taken while the device is plugged in show the charging, not the draw.
 - **Buttons.** With `labels=1` adb key events go by label: `KEYCODE_BUTTON_A` is the game's A.
 - **`--mt-replay` costs CPU:** HARVESTELLA at 30 fps on the Thor needs 9.75 G cycles in 4 s with it and 8.00 G without (18 % less), at the same frame times. Leave it off unless the replay is what holds the frame rate.
