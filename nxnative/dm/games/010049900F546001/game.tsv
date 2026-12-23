@@ -1,0 +1,38 @@
+# Game profile of Super Mario 64 (program 1 of Super Mario 3D All-Stars, 010049900F546000; program 0 is the launcher), update 1.1.4, SDK 10.8.1. The values are nxnative's
+# Nintendo's N64 layer: the game's MIPS code recompiled ahead of time to arm64 in an NRO (rom/Stardust_JP/05_UNSMJ3.002.nro, loaded with nn::ro), the rest through a JIT plugin
+# (nro/EmuSystemJITPlugin.nro, run by the host's nn::jit, hle_jit.c). Renders with Vulkan (dm/android/vk_android.c)
+# Format: see dm/games/README.md
+
+# ---- Identity ----
+title_id	010049900F546001
+program_id	010049900F546001
+
+# ---- App ----
+name	Super Mario 64 (3D All-Stars)
+ipa	SuperMario64.ipa
+app_category	public.app-category.games
+# the camera is on the right stick
+pad_layout	full
+
+# ---- Versions ----
+build	v393216	1.1.4	main=e96321640d68646035496a0a1f082422	sdk=a847ad19684f06ea3628f1a0671c07c8
+package	v393216
+shader_versions	v393216
+
+# ---- Files ----
+# not loaded, main takes nothing from them the host does not supply: subsdk0 (NintendoSDK_Vulkan), subsdk1 (NintendoSDK_OpenGL), subsdk2 (GLSLC)
+modules	main sdk
+romfs_marker	rom/Stardust_JP/01_UNSMJ3.002.bin
+zip_store	.cpio:.nro:.pcb:.metallib
+
+# ---- Memory ----
+# main sets a heap of at most the pool − 64 MB − 520 MB of bss (counted as used memory), then cuts it into fixed heaps: with a smaller pool the last size goes negative and the boot crashes
+mem_reserve	0x100000000
+mem_alias	0x10000000
+mem_stack	0x10000000
+app_pool	0xCD500000
+sys_resource	0x0
+
+# ---- Shader split ----
+shader_groups	/Message/=message /rom/=rom /nro/=nro /.nrr/=nrr
+shader_note	Super Mario 64 has no NVN shaders (its SPIR-V shaders go through the Vulkan layer)

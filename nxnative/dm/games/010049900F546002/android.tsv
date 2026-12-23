@@ -1,0 +1,16 @@
+# Super Mario Sunshine (Super Mario 3D All-Stars) on Android (keys in docs/ARCHITECTURE.md "Game profiles on Android"): program 2 of 010049900F546000, port with --program 2
+# The first game here on NERD's Hagi: the GameCube code recompiled to arm64 in an LZ4-packed NRO. Steps per frame at 30 fps as on the Switch: no choice of 60.
+# 2026-12-23, only started (AYN Odin 3, AYN Thor): the logos and the intro film up to the welcome on Isle Delfino are right, no red line in the log. Nothing was played, no save made, the sound not checked by ear
+status	boots
+tested	1.1.4 AYN Odin 3 (Snapdragon 8 Elite, Adreno 830, Android 15), AYN Thor (Snapdragon 8 Gen 2, Adreno 740, Android 13)
+package	org.nx2a.supermariosunshine
+orientation	landscape
+vulkan_driver	turnip
+pacing	fixed30
+readme_image	docs/images/super-mario-sunshine.jpg
+readme_tag	v0.5.1
+# The collection's launcher starts each game with 16 bytes, the language code and two volumes; without them the game exits at boot
+env	DM_LAUNCH_PARAMS=bin:lang8,f32=0.5,f32=1
+# The main thread waits for Hagi's GPU decoder thread by polling an event and yielding, most of each 33 ms frame: naps from 0.2 ms on (the default is 2 ms) instead of a spinning core.
+# Intro film on the AYN Thor, CPU of the whole app: 155 % of a core without naps, 99 % with the default, 77 % so
+env	DM_YIELD_BACKOFF=250:200

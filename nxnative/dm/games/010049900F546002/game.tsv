@@ -1,0 +1,38 @@
+# Game profile of Super Mario Sunshine (program 2 of Super Mario 3D All-Stars, 010049900F546000; program 0 is the launcher), update 1.1.4, SDK 9.5.1. From nxnative's
+# NERD's Hagi layer: the GameCube's PowerPC code recompiled ahead of time to arm64 in an LZ4-packed NRO (data/gekko/MarioSunshine/nx/MarioSunshine.nrolz, dm/tools/nro_collect.py, loaded with
+# nn::ro). Renders with Vulkan (dm/android/vk_android.c)
+# Format: see dm/games/README.md
+
+# ---- Identity ----
+title_id	010049900F546002
+program_id	010049900F546002
+
+# ---- App ----
+name	Super Mario Sunshine (3D All-Stars)
+ipa	SuperMarioSunshine.ipa
+app_category	public.app-category.games
+pad_layout	full
+
+# ---- Versions ----
+build	v393216	1.1.4	main=b21e3733e11d6fcf1a8d57ce51bef4a5	subsdk0=3b1090649ca17ee83e29f43600b63be5	sdk=cdb385c299fdba2786299ea08a86ca25
+package	v393216
+shader_versions	v393216
+
+# ---- Files ----
+# subsdk0 is the movie library; not loaded, main takes nothing from them the host does not supply: subsdk1 (NintendoSDK_OpenGL), subsdk2 (NintendoSDK_Vulkan)
+modules	main subsdk0 sdk
+romfs_marker	MarioSunshine/Super_Mario_Sunshine_Stardust-trimmed.gcm
+zip_store	.cache:.gcm:.har:.mp4:.nrolz:.png:.metallib
+
+# ---- Memory ----
+# Hagi reserves a 4 GB + 2 MB address region that maps the GameCube's memory 1:1 and a second one of 1 GB for its coroutine stacks, so the alias region has 8 GB (the Switch's is 64 GB).
+# main sets a heap of the pool − 64 MB; the NPDM declares 8 MB of system resource
+mem_reserve	0x270000000
+mem_alias	0x200000000
+mem_stack	0x10000000
+app_pool	0x50000000
+sys_resource	0x800000
+
+# ---- Shader split ----
+shader_groups	/data/=data /MarioSunshine/=mariosunshine /.nrr/=nrr
+shader_note	Super Mario Sunshine has no NVN shaders (its SPIR-V shaders go through the Vulkan layer)
