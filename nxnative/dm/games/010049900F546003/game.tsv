@@ -1,0 +1,37 @@
+# Game profile of Super Mario Galaxy (program 3 of Super Mario 3D All-Stars, 010049900F546000; program 0 is the launcher), update 1.1.4, SDK 9.5.1. A 32-bit game (AArch32): its code
+# is translated to 64-bit ahead of time (dm/tools/arm32_xlate.c). NERD's Hagi layer around the Wii game's code, rebuilt as 32-bit ARM in main. Renders with Vulkan (dm/android/vk_android.c, vk32_android.c)
+# Format: see dm/games/README.md
+
+# ---- Identity ----
+title_id	010049900F546003
+program_id	010049900F546003
+arch	32
+
+# ---- App ----
+name	Super Mario Galaxy (3D All-Stars)
+ipa	SuperMarioGalaxy.ipa
+app_category	public.app-category.games
+pad_layout	full
+
+# ---- Versions ----
+build	v393216	1.1.4	main=1f1cb275438e7b0fc6bb2b3ccc7edc77	subsdk0=87513fab3620601795556b0b894b73ed	sdk=1b311275604e09eb7edb18727a97e51c
+package	v393216
+shader_versions	v393216
+
+# ---- Files ----
+# subsdk0 is the movie library; not loaded, main takes nothing from them the host does not supply: subsdk1 (NintendoSDK_OpenGL), subsdk2 (PCM), subsdk3 (GLSLC), subsdk4 (NintendoSDK_Vulkan)
+modules	main subsdk0 sdk
+romfs_marker	data/database/pip/pipelineDB.pip
+zip_store	.arc:.ast:.aw:.har:.mp4:.png:.szs:.thp:.zst:.metallib
+
+# ---- Memory ----
+# the regions lie in the 4 GiB guest window (host/arm32.h), whatever these say; what the pool leaves of it takes the memory the game maps through Vulkan (vk32_android.c)
+mem_reserve	0x100000000
+mem_alias	0x10000000
+mem_stack	0x10000000
+app_pool	0x80000000
+sys_resource	0x0
+
+# ---- Shader split ----
+shader_groups	/AudioRes/=audio /data/=data /ObjectData/=objectdata /=romfs
+shader_note	Super Mario Galaxy has no NVN shaders (its SPIR-V shaders go through the Vulkan layer)

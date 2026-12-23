@@ -39,7 +39,7 @@ Read the profile's porting log in the comment header of [`android.tsv`](android.
 
 ## Options
 
-- Port program 1 of the collection, with a name of its own: `python -m porter port <game folder> --program 1 --app-name "Super Mario 64" --icon <picture>` (without the two every game of the collection has the same name and icon). Super Mario Sunshine is program 2: an app of its own. Super Mario Galaxy (program 3) and the collection's start menu with the music player (program 0) have no profile.
+- Port program 1 of the collection, with a name of its own: `python -m porter port <game folder> --program 1 --app-name "Super Mario 64" --icon <picture>` (without the two every game of the collection has the same name and icon). Super Mario Sunshine is program 2: an app of its own. Super Mario Galaxy is program 3: an app of its own. The collection's start menu with the music player (program 0) has no profile.
 - `--language` sets the language the collection's start menu would pass to the game.
 
 ## Quirks and known issues
