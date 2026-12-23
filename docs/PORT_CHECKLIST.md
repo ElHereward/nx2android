@@ -124,7 +124,6 @@ Left out because they have an official Android release: Unpacking (ported here a
 - [x] Octopath Traveler 0 · `01005270232F2000`
 - [x] Octopath Traveler II · `0100A3501946E000` · 60 fps with 1.1.1
 - [x] OCTOPATH TRAVELER · `010057D006492000` · plays; saving and a battle checked
-- [x] Tetris Effect: Connected · `0100DE501433A000`
 - [x] ŌKAMI HD · `0100276009872000`
 - [x] Ori and the Will of the Wisps · `01008DD013200000` · experimental; startup lock fix unavailable
 - [x] Paper Mario: The Origami King · `0100A3900C3E2000`
@@ -214,6 +213,7 @@ Left out because they have an official Android release: Unpacking (ported here a
 - [x] Tales of Berseria Remastered (Western release) · `0100C2801F22C000`
 - [x] Tales of Eternia Remastered · `010006E0230AC000`
 - [x] Terminator 2D: NO FATE · `0100B51020B68000`
+- [x] Tetris Effect: Connected · `0100DE501433A000`
 - [x] The Binding of Isaac: Afterbirth+ · `010021C000B6A000`
 - [x] The Great Ace Attorney Chronicles (Chinese release) · `0100D7F00FAAA000` · profile here
 - [ ] The Great Ace Attorney Chronicles · `010036E00FB20000` · profile here
