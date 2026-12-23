@@ -85,13 +85,14 @@ def scan(job):
     return out
 
 
-# Online SDKs the host never loads, by what the module exports, whatever the game: Epic Online Services (Hades and Hades II load rom:/nro/EOSSDK-Switch-Shipping.nro; Hades' main
+# Online SDKs the host does not load unless the profile has `online_sdk 1`, by what the module exports: Epic Online Services (Hades and Hades II load rom:/nro/EOSSDK-Switch-Shipping.nro; Hades' main
 # imports only EOS Auth, Connect and PlayerDataStorage, Epic-account cross-save the host cannot serve). Running it would at best fail its login, at worst wait on time-outs or contact
 # Epic's servers with a console identity the host makes up; refused, the game plays offline with local saves, as before the host loaded NROs
 ONLINE_SDKS = {'EOS_Platform_Create': 'Epic Online Services SDK'}
 
 
 def online_sdk(body):   # the online SDK an NRO is (by its exports), or None
+    if os.environ.get('NX2A_ALLOW_ONLINE_SDK') == '1': return None   # the profile's `online_sdk 1` (build_ipa_from_nsp.collect_nros)
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import nso_syms
     try: names = {n for n, defined, _ in nso_syms.dynsyms(body) if defined}

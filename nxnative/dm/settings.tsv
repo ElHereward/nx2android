@@ -200,6 +200,7 @@ DM_NVN_XV	str		debug,ios	?	nvn_mtl.m
 DM_NVN_ZBLOCK	str		debug,ios	?	nvn_mtl.m	DM_NVN_ZBLOCK=<folder>: also the raw storage of the first such texture of each format and size (up to 16), zb_<serial>.bin (unmapped pages as 0)
 DM_NVN_ZSKIP	str		debug,ios	?	nvn_mtl.m	
 DM_OE_SCRIPT	str		debug	?	hle_oe.c	
+DM_ONLINE_SDK	bool	0	profile	start	hle_ro.c	1 = load the game's online SDK NRO (Epic Online Services), which the pack holds only with `online_sdk 1` in game.tsv; the network stays off for it. For a game that calls into it without a check for a failed load (Tetris Effect: Connected)
 DM_OODLE_JOB	str		debug	?	hle_oodle.c	
 DM_OODLE_JOB_BNSH	bool		debug	?	hle_oodle.c	
 DM_OODLE_SERVE	str		debug	?	hle_oodle.c	
