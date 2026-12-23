@@ -17,9 +17,14 @@
 # attacks checked, no black or flashing areas (2026-12-10). A large-monster hunt is not checked yet: status experimental.
 # With both translator fixes (Y700, 2026-12-14, docked): the merchant street and bridge spots seen from 18 camera angles, no holes, no black or flashing
 # areas; 60 fps in the village, frame work p50 16.6 / p90 17.1 ms, 0 late frames. The Shrine Ruins were not entered again with these fixes.
+# AYN Thor (Adreno 740, Android 13) and AYN Odin 3 (Adreno 830, Android 15), 2026-12-23, Turnip v27.0.0-R4-patched, handheld, 251 DLC: started, new save data made, the language
+# chosen, up to the notice about statistics; the frame limit went from 60 to 30. The title, play and 60 fps were not checked there.
 status	experimental
 tested	v2228224 Lenovo Legion Y700 TB322FC (Snapdragon 8 Elite, Adreno 830, Android 16)
 package	org.nx2a.mhrise
 orientation	landscape
+# 30 fps by default (as on the Switch), 60 in the pause menu: RE Engine steps by the time that really passed, and fps_locks.tsv writes its frame limit for the chosen rate
+pacing	fixed30
+env	DM_FPS_CHOICE=1
 readme_image	docs/images/monster-hunter-rise.jpg
 readme_tag	v0.5.1
