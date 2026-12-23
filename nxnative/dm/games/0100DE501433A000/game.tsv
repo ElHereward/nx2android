@@ -1,0 +1,47 @@
+# Tetris® Effect: Connected, Unreal Engine 4.27 (pak v11, IoStore), SDK 13.3.2, updates 2.0.2 (v1179648) and 2.0.2.2 (v1310720): the same shaders in both
+# The pak's AES key is built in code from two 16-byte literals (uepak.code_keys finds it); the shaders are inline in the IoStore export bundles (uepak inline_archive).
+# online_sdk 1: the game needs Epic Online Services (rom:/nro/EOSSDK-Switch-Shipping.nro) loaded: without it the game calls a null online interface about 7 s in and crashes.
+# From pull request 430 of the original project; the memory values are those 2.0.2 was tested with
+
+# ---- Identity ----
+title_id	0100DE501433A000
+program_id	0100DE501433A000
+
+# ---- App ----
+name	Tetris® Effect: Connected
+ipa	TetrisEffectConnected.ipa
+app_category	public.app-category.games
+
+# ---- Versions ----
+build	v1179648	2.0.2	main=95c56ff872c4f6d85ef97724dcd0b6e9	subsdk0=a8cb97803f7f442a3b6cce1c7cd4ee4a	sdk=357efc198e728cb5d55265aff304f03c
+build	v1310720	2.0.2.2	main=8838095f4f659f63cb45a00e62dfb887	subsdk0=a8cb97803f7f442a3b6cce1c7cd4ee4a	sdk=357efc198e728cb5d55265aff304f03c
+package	v1179648
+shader_versions	v1179648
+
+# ---- Online SDK ----
+online_sdk	1
+
+# ---- Files ----
+# every module main imports from
+modules	main subsdk0 sdk
+romfs_marker	TetrisEffect/Content/Paks/TetrisEffect-Switch.pak
+zip_store	.mp4:.nro:.pak:.ucas:.metallib
+
+# ---- Memory ----
+# Unreal reserves a 62 GB address region at boot and its FMallocBinned3 takes 37 GB of it; with less reserve than this the heap's cap was 0
+mem_reserve	0x12A8000000
+mem_alias	0x1208000000
+mem_stack	0x10000000
+app_pool	0xCD500000
+# the NPDM declares 80 MB of system resource
+sys_resource	0x5000000
+
+# ---- Shader split ----
+# the decoded shader code archives: the engine's global shaders and the game's material shaders
+shader_groups	ShaderArchive-Global-=global ShaderArchive-=game
+shader_note	Tetris® Effect: Connected shaders
+
+# ---- Frame rate ----
+# presents follow the display with a 30 fps ceiling, the default; the pause menu's choice of 60 lifts it (android.tsv DM_FPS_CHOICE)
+present_interval	display
+fps_ceiling	30
