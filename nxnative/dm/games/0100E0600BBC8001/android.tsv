@@ -1,0 +1,14 @@
+# GRANDIA (HD Collection) on Android (keys in docs/ARCHITECTURE.md "Game profiles on Android"): program 1 of GRANDIA HD Collection (0100E0600BBC8000), port with --program 1. The base title's update holds both games.
+# The second 32-bit game here: AArch32 code, SDK 7.3.2, translated ahead of time. Own engine (the PlayStation game's code), NVN, 10 shaders in files of their own; films as mp4 through nn::movie.
+# The collection's launcher passes two 32-bit numbers, the text language and the voices (0 English, 1 Japanese); without them the texts are English. DM_LAUNCH_PARAMS gives the app's language.
+# 2026-12-23, AYN Odin 3 (Adreno 830, Android 15) and AYN Thor (Adreno 740, Android 13), German, Turnip v27.0.0-R4-patch: only started, the Game Arts and ESP logos and the title menu, no [RED] line; on the Odin 3 also 40 s of the opening film.
+# pacing fixed60: the game steps once per frame. Held at 30 fps its logos take 34 s, at 60 fps 21 s, so neither a 30 fps choice nor the governor's steps fit.
+# Not played: everything after the title menu, saves, the film to its end; the sound was not recorded.
+status	boots
+tested	1.01.19 AYN Odin 3 (Snapdragon 8 Elite, Adreno 830, Android 15), AYN Thor (Snapdragon 8 Gen 2, Adreno 740, Android 13)
+package	org.nx2a.grandia1
+orientation	landscape
+pacing	fixed60
+env	DM_LAUNCH_PARAMS=u32:lang:en=0/ja=1/fr=2/de=3,0
+readme_image	docs/images/grandia.jpg
+readme_tag	v0.5.1
