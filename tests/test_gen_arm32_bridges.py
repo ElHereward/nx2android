@@ -39,6 +39,11 @@ class GenArm32BridgesTest(unittest.TestCase):
             ['Z', 'l'],
         )
 
+    def test_event_out_pointer_is_a_guest_address(self):
+        m = '_ZN2nn3web17OfflineWebSession5StartEPPNS_2os15SystemEventTypeERKNS0_22ShowOfflineHtmlPageArgE'
+        self.assertEqual(gb.classify_param('void **ev', m, 1), 'G')
+        self.assertEqual(gb.classify_param('void **out', '_ZN2nn2vi18OpenDefaultDisplayEPPNS0_7DisplayE', 0), 'Q')
+
     def test_sret_u64_struct_returns(self):
         self.assertEqual(gb.classify_ret('uint64_t', '_ZN2nn2oe18GetDesiredLanguageEv'), 'R')
         self.assertEqual(gb.classify_ret('uint64_t', '_ZN2nn8settings12LanguageCode4MakeENS0_8LanguageE'), 'R')
