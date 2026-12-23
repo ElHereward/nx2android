@@ -95,6 +95,15 @@ How the zips are laid out: [ARCHITECTURE.md](ARCHITECTURE.md#saves). An app port
 
 After a change to `SavePicker.java` run `python devtools/make_save_picker.py` (a JDK and an Android SDK) and commit the `save_picker.dex` it makes: builds embed that file, so a port needs neither.
 
+### Logs from the device
+
+```
+python -m porter devices --details
+python -m porter logs work/logs --package org.nx2a.celeste
+```
+
+`porter logs` copies what an app left on the device to say what went wrong: its log and the one of the start before, its switches and settings, and its own crash reports. It only reads, and takes no game file, save or shader. `porter devices --details` says what each device is: model, chip, GPU, Android version, processor formats, free storage. Both print the device's serial or paths; look before you post them.
+
 ### Vulkan driver
 
 `porter driver` changes the Vulkan driver of a port already on the device, without the game's files: the app's APK is rebuilt with the library and installed over it (the saves stay), and its `env.txt` names it. The app must have been ported with `--vulkan-driver` once (that build carries libadrenotools, which loads the driver):
