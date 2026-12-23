@@ -1,0 +1,13 @@
+# Super Mario 64 (Super Mario 3D All-Stars) on Android (keys in docs/ARCHITECTURE.md "Game profiles on Android"): program 1 of 010049900F546000, port with --program 1
+# The first game here with nn::jit: the N64 code its precompiled NRO lacks is translated at run time by the game's own JIT plugin (host/hle_jit.c). Steps per frame at 30 fps as on the Switch: no choice of 60.
+# 2026-12-23, only started (AYN Odin 3, AYN Thor): the logo, the title with Mario's face and the demo with Bowser are right, no red line in the log. Nothing was played, no save made, the sound not checked by ear
+status	boots
+tested	1.1.4 AYN Odin 3 (Snapdragon 8 Elite, Adreno 830, Android 15), AYN Thor (Snapdragon 8 Gen 2, Adreno 740, Android 13)
+package	org.nx2a.supermario64
+orientation	landscape
+vulkan_driver	turnip
+pacing	fixed30
+readme_image	docs/images/super-mario-64.jpg
+readme_tag	v0.5.1
+# The collection's launcher starts each game with 16 bytes, the language code and two volumes; without them the game exits at boot
+env	DM_LAUNCH_PARAMS=bin:lang8,f32=1.12,f32=2.24
