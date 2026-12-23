@@ -21,6 +21,13 @@ int main(void) {
     assert(launch_param_next("-R", 0) == 0);                                         // one entry: always that one
     memset(big, 'a', sizeof big - 1); big[sizeof big - 1] = 0;
     assert(launch_param_at(big, 0, t) && strlen(t) == LAUNCH_PARAM_MAX - 1);         // cut to the buffer
+    unsigned char b[8]; const char *g = "u32:lang:en=0/ja=1/fr=2/de=3,0";
+    #define IS(n, x, y) (launch_param_bytes(g, n, b, sizeof b) == 8 && b[0] == (x) && b[4] == (y) && !(b[1] | b[2] | b[3] | b[5] | b[6] | b[7]))
+    assert(IS("de", 3, 0) && IS("de-DE", 3, 0) && IS("fr-CA", 2, 0) && IS("ja", 1, 0));
+    assert(IS("es", 0, 0) && IS("d", 0, 0) && IS("", 0, 0) && IS(NULL, 0, 0));       // no number for the language: the first
+    assert(!launch_param_bytes(g, "de", b, 7));                                      // does not fit
+    g = "u32:0x10,7"; assert(IS("de", 16, 7));
+    assert(launch_param_bytes("-R", "de", b, 8) == 3 && !memcmp(b, "-R", 3) && !launch_param_bytes("-R", "de", b, 2));
     return 0;
 }
 '''
