@@ -1,0 +1,14 @@
+# Tetris® Effect: Connected on Android (keys in docs/ARCHITECTURE.md "Game profiles on Android"). Unreal Engine 4.27 with Wwise on SDK 13.3.2, NVN; 12,063 shaders, all translated.
+# 2026-12-24, AYN Thor (Adreno 740, Android 13) and AYN Odin 3 (Adreno 830, Android 15), German, Turnip v27.0.0-R4-patch: update 2.0.2, only started, up to the photosensitivity notice of the first
+# start, no [RED] line. The author of pull request 430 of the original project played the first levels of 2.0.2.2 at 60 fps on an AYN Thor.
+# Not played here: everything after the notice (the licence agreement, the title, a level), saves; the sound was not recorded. The 30 fps default is not yet checked in a level.
+status	boots
+tested	2.0.2 AYN Odin 3 (Snapdragon 8 Elite, Adreno 830, Android 15), AYN Thor (Snapdragon 8 Gen 2, Adreno 740, Android 13)
+package	org.nx2a.tetriseffectconnected
+readme_image	docs/images/tetris-effect-connected.jpg
+readme_tag	v0.5.1
+orientation	landscape
+pacing	fixed30
+env	DM_FPS_CHOICE=1
+# The game calls into Epic Online Services without a check for a failed load (game.tsv online_sdk); the network stays off for it
+env	DM_ONLINE_SDK=1
