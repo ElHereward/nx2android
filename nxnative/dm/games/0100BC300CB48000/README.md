@@ -33,6 +33,7 @@ Read the profile's porting log in the comment header of [`android.tsv`](android.
 | Device | GPU | Vulkan driver | Game version | nx2android | Result |
 |---|---|---|---|---|---|
 | AYN Thor (Android 13) | Adreno 740 | Mesa Turnip Gen8 V39-patched (`--vulkan-driver`) | 1.0.0 | `v0.5.1` | The collection menu, FINAL FANTASY X's opening scene to its end, a new game up to the first walk in Zanarkand, with German text. Saving, battles, FINAL FANTASY X-2, Eternal Calm and Last Mission were not played |
+| AYN Odin 3 (Android 15) | Adreno 830 | Mesa Turnip v27.0.0-R4-patch (`--vulkan-driver`) | 1.0.0 | `v0.5.1` | Only started: the logo and the collection menu are right |
 
 ## Options
 

@@ -2,11 +2,11 @@
 # Falcom's engine on SDK 21, NVN; modules main, subsdk0, sdk; update 1.0.8 (v458752), 98 DLC (licences only); 6,602 shaders. The profile began as pull request 411 of the original project
 # (update 1.0.7, AYN Odin 3, played for many hours there), whose core parts are in this repository: the texture builder's storage getters, android_discard and SPIRV. Left out of it: the
 # menu's Resolution and Detail distance rows. Five shaders differ between 1.0.7 and 1.0.8, the patched culling shader is the same.
-# 2026-12-23, AYN Thor (Adreno 740, Android 13), German, Turnip v27.0.0-R4-patch: only started, from the first logo to the title menu, no [RED] line.
+# 2026-12-23, AYN Thor (Adreno 740, Android 13) and AYN Odin 3 (Adreno 830, Android 15), German, Turnip v27.0.0-R4-patch: only started, from the first logo to the title menu, no [RED] line.
 # 30 and 60 fps on the Thor: Falcom's logo film takes 8.5 and 8.3 s, so it runs by the time that really passed.
 # Not played: everything after the title menu, so no 3D scene was seen with this build (the culling patch, the integer outputs and the demotions act only there); saves; films; sound.
 status	boots
-tested	1.0.8 AYN Thor (Snapdragon 8 Gen 2, Adreno 740, Android 13)
+tested	1.0.8 AYN Thor (Snapdragon 8 Gen 2, Adreno 740, Android 13), AYN Odin 3 (Snapdragon 8 Elite, Adreno 830, Android 15)
 package	org.nx2a.trailsinthesky1st
 orientation	landscape
 pacing	fixed30

@@ -8,7 +8,7 @@
 | Status | **boots** |
 | Title ID | `01002C9022770000` |
 | Tested with nx2android | `v0.5.1` |
-| Tested build and device | 1.0.8 AYN Thor (Snapdragon 8 Gen 2, Adreno 740, Android 13) |
+| Tested build and device | 1.0.8 AYN Thor (Snapdragon 8 Gen 2, Adreno 740, Android 13), AYN Odin 3 (Snapdragon 8 Elite, Adreno 830, Android 15) |
 | App package | `org.nx2a.trailsinthesky1st` |
 
 The profile sets these for you (`android.tsv`); a player changes the pause menu ones in the game, and the env rows in the data pack's `env.txt`:
@@ -35,6 +35,7 @@ Read the profile's porting log in the comment header of [`android.tsv`](android.
 | Device | GPU | Vulkan driver | Game version | nx2android | Result |
 |---|---|---|---|---|---|
 | AYN Thor (Android 13) | Adreno 740 | Mesa Turnip v27.0.0-R4-patch (`--vulkan-driver`) | 1.0.8 | `v0.5.1` | Only started: the logos and the title menu are right |
+| AYN Odin 3 (Android 15) | Adreno 830 | Mesa Turnip v27.0.0-R4-patch (`--vulkan-driver`) | 1.0.8 | `v0.5.1` | Only started: the logos and the title menu are right |
 
 ## Options
 

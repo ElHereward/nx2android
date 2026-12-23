@@ -13,12 +13,12 @@ Each game's `android.tsv` header is its porting log, and its page is for players
 | Atelier Yumia | 0100544020572000 | Odin 3, Thor | Thor tuning: see Lessons |
 | Dōkyūsei: Bangin' Summer - Home Edition | 01008DB0202DA000 | Thor | the story past the first choice, ending movies, extras. English. OpenGL ES. 30 / 60 fps choice |
 | FINAL FANTASY VI | 0100AA001415E000 | Odin 3 | anything after the first streets of Narshe; the Thor. 30 / 60 fps choice |
-| FINAL FANTASY X/X-2 HD Remaster (2 DLC) | 0100BC300CB48000 | Thor | saving and loading, battles, FFX-2, Eternal Calm, Last Mission. 30 fps, the game asks for it. The data pack is 29 GB |
+| FINAL FANTASY X/X-2 HD Remaster (2 DLC) | 0100BC300CB48000 | Thor; Odin 3 only started | saving and loading, battles, FFX-2, Eternal Calm, Last Mission. 30 fps, the game asks for it. The data pack is 29 GB |
 | Final Fantasy Resonance (1.0.2) | 0100606026F12000 | Thor; Odin 3 only started | later parts, DLC items. 30 / 60 fps choice. The profile existed, the update is new |
 | GTA: Vice City – The Definitive Edition | 0100182014022000 | Odin 3 | see its log |
 | HARVESTELLA | 0100521017B2A000 | Odin 3, Thor, Odin 2 Mini | see its log |
-| LUNAR: Silver Star Story (Remastered Collection) | 0100DCD01E9EE001 | Thor | towns, battles, the overworld. Port with `--program 1`. 60 fps only: it steps per frame |
-| LUNAR 2: Eternal Blue (Remastered Collection) | 0100DCD01E9EE002 | Thor | battles, the overworld. Port with `--program 2`. 60 fps only, taken over from the first game |
+| LUNAR: Silver Star Story (Remastered Collection) | 0100DCD01E9EE001 | Thor; Odin 3 only started | towns, battles, the overworld. Port with `--program 1`. 60 fps only: it steps per frame |
+| LUNAR 2: Eternal Blue (Remastered Collection) | 0100DCD01E9EE002 | Thor; Odin 3 only started | battles, the overworld. Port with `--program 2`. 60 fps only, taken over from the first game |
 | Minecraft (1.26.45) | 0100D71004694000 | Thor | Nether, End, big worlds, split screen, local play with a second console. Offline only |
 | Monster Hunter Rise (16.0.2, 251 DLC) | 0100B04011742000 | Thor, Odin 3 only started | everything after the choice of language: the data consent page is the player's to answer. 30 / 60 fps choice. The profile existed, the 30 fps default is new |
 | Muv-Luv REMASTERED | 0100F3F01D6EE000 | Thor | later story, choices, extras beyond the CG gallery. English. Not a Unity game. Needs `DM_MOVIE_ASYNC=1` for a smooth opening |
@@ -29,6 +29,7 @@ Each game's `android.tsv` header is its porting log, and its page is for players
 | Rune Factory: Guardians of Azuma (1.1.4, 6 DLC) | 01003AF0200B0000 | Thor | a save slot (none that early), battles, farming, a night's sleep of the device. 30 / 60 fps choice. The profile existed; the fork's changes: no `DM_GPU_TURBO`, `tex_dyn_slots`, `alias_writable` |
 | Rune Factory 4 Special | 010051D00E3A4000 | Thor; Odin 3 only started | town, dungeons, DLC. The first 32-bit game. The first start without a save waits for a confirmation: that is the game |
 | Tales of Berseria Remastered (Western) | 0100C2801F22C000 | Odin 3, Thor, Odin 2 Mini | battles, anything past the first field. The Asia release (01003FD01F22E000) is another profile |
+| Trails in the Sky 1st Chapter (1.0.8, 98 DLC) | 01002C9022770000 | Thor, Odin 3, both only started | everything after the title menu: no 3D scene was seen yet, and the profile's shader fixes act only there. 30 / 60 fps choice. Began as the original's pull request 411 |
 | Urban Jungle | 0100304027592000 | Thor; Odin 3 only started | from the middle of chapter 2 on, the DLC's story, creative mode |
 | Wife Quest | 010082D014B98000 | Thor; Odin 3 only started | bosses, later areas |
 | Ys VIII: Lacrimosa of DANA | 01007F200B0C0000 | Odin 3, Thor | the boss on the ship (Thor), anything past the first beach. English: the game has no German |
@@ -54,6 +55,7 @@ Odin 3 = AYN Odin 3 (Adreno 830, Android 15), Thor = AYN Thor (Adreno 740, Andro
 - **Frame limits in game memory:** a `fps_locks.tsv` row can follow one more pointer, a singleton's instance (optional last column; PowerWash Simulator).
 - **Many game modules (NRO):** module tables sized by the game's list instead of a fixed limit (FFX/X-2 has 1,432), each module's pristine copy taken on its first load, NRO headers left out of the rewrite. From nxnative 3e77816c and 184847c5.
 - **Shaders in Virtuos VBF archives** (`gfx/tools/vbf.py`, Phyre effects), and NVN bindings kept per queue, so a second program in one process does not draw with the first one's.
+- **Shader fixes a profile asks for** (2026-12-23, ARCHITECTURE.md, `android_discard` and `SPIRV`): discards as demotions, and a patch of one translated shader that finds its sites by structure. With them a texture builder's storage getters. From the original's closed pull requests 411 and 649, for Trails in the Sky 1st Chapter; built and started, their effect in a 3D scene not seen yet.
 - **Host:** thread handle races, file reads with options, the guest object map, socket event descriptors, cache storage limit, an empty text after a cancelled software keyboard, launch parameters for a program ported without its launcher (`DM_LAUNCH_PARAMS`), a sleep in loops that wait by the clock (`DM_TICK_NAP`).
 
 ## Open
@@ -116,4 +118,5 @@ Last done on 2026-12-21.
   - Pull requests: 839's `fix(vk)` part (missing shaders captured past 256) is small and useful for new ports; 796 / 836 (stick dead zone) are opt-in. 838 is a game profile. nxnative's Atelier Sophie DX profile (a5e24b8) runs the 3D at 60 fps without a code patch (`present_interval display`, `fps_target 60`; the game steps by real time), so our port could offer the 30 / 60 fps choice. Other new profiles: Atelier Firis DX, GOD EATER 3, FATAL FRAME II, The Last Remnant, Tomb Raider IV-VI.
 - **Taken from that check on 2026-12-22**, one branch each: 532a7945 (`fix/avc-end-nal`), ffb899c0 (`fix/aac-esds-sbr`), 839's shader part (`fix/vk-missing-shader-cap`), 836 (`feat/stick-deadzone`), the 30 / 60 fps choice for Atelier Sophie DX (`feat/sophie-fps-choice`). Tested in Atelier Sophie DX on the Thor: the intro to its end without a press, its sound equal to the file's, the opening, the atelier, 30 and 60 fps, 20 of 20 starts of the release build. be4196e5 waits under Open.
 - **2026-12-22, for Rune Factory: Guardians of Azuma, by title only:** `upstream/main` moved to e7414de3 (46 commits): what fits was here already; new there and not taken: e7414de3 (higher frame rate tried again after a step down), 22899581 (an Exit game button), fcc133e8 (amiibo), new profiles. nxnative to 6002891e: its profile for this game (UE 5.4.4) gave `tex_dyn_slots`.
+- **2026-12-23, for FINAL FANTASY X/X-2, LUNAR and Trails in the Sky 1st Chapter, by title only:** `upstream/main` is 101 commits past `dev`; nothing there for the three but our own pull requests (827 and 875 merged; 884, 885, 886 open). Taken for Trails: the closed 411 (this game, update 1.0.7) and 649 (its sequel, whose structural patch replaces 411's, which today's translator output no longer fits). Left out of 411: the menu's Resolution and Detail distance rows.
 - **Next time:** `git fetch upstream`, pull requests after 839, nxnative commits after 26f4b039, nxnative pull requests after 4293. Run `git apply` from the repository's root: in a subfolder it skips paths silently and looks like success.
