@@ -28,6 +28,10 @@ int main(void) {
     assert(!launch_param_bytes(g, "de", b, 7));                                      // does not fit
     g = "u32:0x10,7"; assert(IS("de", 16, 7));
     assert(launch_param_bytes("-R", "de", b, 8) == 3 && !memcmp(b, "-R", 3) && !launch_param_bytes("-R", "de", b, 2));
+    g = "bin:lang8,f32=1.12,f32=2.24"; unsigned char c[16]; float f[2];
+    assert(launch_param_bytes(g, "de", c, 16) == 16 && !memcmp(c, "de\0\0\0\0\0\0", 8)); memcpy(f, c + 8, 8); assert(f[0] == 1.12f && f[1] == 2.24f);
+    assert(launch_param_bytes(g, "zh-Hans", c, 16) == 16 && !memcmp(c, "zh-Hans", 8) && launch_param_bytes(g, NULL, c, 16) == 16 && !memcmp(c, "en", 3));
+    assert(!launch_param_bytes(g, "de", c, 15) && !launch_param_bytes(g, "de", c, 7));
     return 0;
 }
 '''
