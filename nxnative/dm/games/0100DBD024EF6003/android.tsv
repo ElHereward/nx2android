@@ -1,0 +1,14 @@
+# BLUE REFLECTION RAY (BLUE REFLECTION Quartet) on Android (keys in docs/ARCHITECTURE.md "Game profiles on Android"): program 3 of 0100DBD024EF6000, port with --program 3. Gust's engine on SDK 20.5.14, NVN; 1,946 shaders. Based on the profile of seedds/nxnative
+# 2026-12-24, AYN Thor (Adreno 740, Android 13) and AYN Odin 3 (Adreno 830, Android 15), Turnip v27.0.0-R4-patch: the collection 1.0.0, only started, up to the title screen, no [RED] line. Not played: everything
+# after the title, saves; the sound was not recorded. The game has English text and no German.
+status	boots
+tested	1.0.0 AYN Odin 3 (Snapdragon 8 Elite, Adreno 830, Android 15), AYN Thor (Snapdragon 8 Gen 2, Adreno 740, Android 13)
+package	org.nx2a.bluereflectionray
+readme_image	docs/images/blue-reflection-ray.jpg
+readme_tag	v0.5.1
+orientation	landscape
+# presents follow the display, 30 fps by default with the choice of 60 (game.tsv present_interval, fps_ceiling)
+pacing	fixed30
+env	DM_FPS_CHOICE=1
+# the sound falls behind for up to this many frames before it skips, as in Atelier Sophie (the same engine)
+env	DM_AUDREN_CATCHUP_FRAMES=200

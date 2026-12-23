@@ -1,0 +1,15 @@
+# BLUE REFLECTION (BLUE REFLECTION Quartet) on Android (keys in docs/ARCHITECTURE.md "Game profiles on Android"): program 5 of 0100DBD024EF6000, port with --program 5. Gust's engine on SDK 20.5.14, NVN; 1,470 shaders. Based on the profile of seedds/nxnative
+# 2026-12-24, AYN Thor (Adreno 740, Android 13) and AYN Odin 3 (Adreno 830, Android 15), Turnip v27.0.0-R4-patch: the collection 1.0.0, only started, up to the title screen, no [RED] line. Not played: everything
+# after the title, saves; the sound was not recorded. The game has English text and no German.
+# Its light propagation compute shaders ask for the size of an image alone: translated as 2D they crashed Turnip's compiler at the start (InstEmitTexture.cs, EmitTxq)
+status	boots
+tested	1.0.0 AYN Odin 3 (Snapdragon 8 Elite, Adreno 830, Android 15), AYN Thor (Snapdragon 8 Gen 2, Adreno 740, Android 13)
+package	org.nx2a.bluereflection
+readme_image	docs/images/blue-reflection.jpg
+readme_tag	v0.5.1
+orientation	landscape
+# presents follow the display, 30 fps by default with the choice of 60 (game.tsv present_interval, fps_ceiling)
+pacing	fixed30
+env	DM_FPS_CHOICE=1
+# the sound falls behind for up to this many frames before it skips, as in Atelier Sophie (the same engine)
+env	DM_AUDREN_CATCHUP_FRAMES=200
