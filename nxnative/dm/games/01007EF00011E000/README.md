@@ -36,7 +36,7 @@ Read the profile's porting log in the comment header of [`android.tsv`](android.
 
 ## Frame rate
 
-The game runs at 30 fps on Switch.
+The game runs at 30 fps on Switch. This fork starts it at 30; the pause menu's Game tab (**Frame rate**) switches to 60 and back while it runs, at the right speed in both. The reports below are at 60.
 
 - Samsung Galaxy S25 Ultra: 60 fps in the open world and shrines. The busiest villages and heaviest spots drop to 30 fps once the phone warms up, and hold 60 while it is cool.
 - AYN Odin 3: 60 fps at 1920x1080, at 61-69 °C. Its fan keeps it at 60 longer than a phone.
@@ -55,9 +55,9 @@ V13 is shirai91/nx2android main at `f451c14` with #655 and #656. The Odin 3's re
 ## Options
 
 - Tested with the Turnip Vulkan driver: port with it (`--vulkan-driver`).
-- The profile sets `DM_GPU_TURBO=need`: the GPU goes to its highest clock only while the game is held below 60 fps (the phone runs hot at it, 67-76 °C). `DM_GPU_TURBO=1` in env.txt keeps it on all the time, `DM_GPU_TURBO=0` turns it off.
+- This fork leaves out `DM_GPU_TURBO=need`, which the reports below had: it holds the GPU at its highest clock while the game is below 60 fps (the phone runs hot at it, 67-76 °C).
 - The profile sets `DM_PIN_REPLAY=need`: the replay thread moves to the fastest cores only while it takes over 9 ms a frame. `DM_PIN_REPLAY=prime` in env.txt keeps it there.
-- Snapdragon 7-series devices (Adreno 810 and similar): `DM_FPS_TARGET=30` in env.txt holds the game at 30 fps (the profile targets 60 itself, so the porter's 60 fps option does not change it), and super resolution off in the pause menu's Game tab. `DM_RENDER_SCALE=0.75` (the 3D view at three quarters of its size) is untested on these devices.
+- Snapdragon 7-series devices (Adreno 810 and similar): keep 30 fps, and super resolution off in the pause menu's Game tab. `DM_RENDER_SCALE=0.75` (the 3D view at three quarters of its size) is untested on these devices.
 
 ## Quirks and known issues
 
