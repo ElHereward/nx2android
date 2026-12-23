@@ -46,6 +46,8 @@ Read the profile's porting log in the comment header of [`android.tsv`](android.
 |---|---|---|---|---|---|
 | AYN Thor | Adreno 740 | Turnip V39 (StevenMX, patched) | 1.1.4 | `v0.5.1` | plays: the title, character creation, the opening, the first steps in Spring Village; 30 fps Handheld |
 | AYN Odin 2 | Adreno 740 | Turnip v26.0.0_R8 by K11MCH1 (`--vulkan-driver`) | 1.1.4 | `v0.5.0` | plays: the title, character creation, a new save, Spring Village, combat; 30 fps Handheld and Docked in Spring Village at the 30 fps setting |
+| AYN Thor (Android 13) | Adreno 740 | Mesa Turnip v27.0.0-R4-patch (`--vulkan-driver`) | 1.1.4 | `v0.5.1` | Only started: the logos and the title menu are right |
+| AYN Odin 3 (Android 15) | Adreno 830 | Mesa Turnip v27.0.0-R4-patch (`--vulkan-driver`) | 1.1.4 | `v0.5.1` | Only started: the logos and the autosave notice are right |
 
 ## Options
 

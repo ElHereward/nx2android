@@ -40,6 +40,8 @@ Read the profile's porting log in the comment header of [`android.tsv`](android.
 |---|---|---|---|---|---|
 | AYN Odin 2 (Android 13) | Adreno 740 | Mesa Turnip KIMCHI v26.0.0_R8 (`--vulkan-driver`) | 1.2.0 (v65536) | `v0.5.0` | plays: the title, the prologue, saving and loading, battles, Kurken Island's town, the main menu; no graphical or audio glitches |
 | AYN Thor (Android 13) | Adreno 740 | Turnip (`libvulkan.ad07xx.so`, `--vulkan-driver`) | 1.2.0 (v65536) | `v0.5.0` | the sound stretched until `DM_AUDREN_CATCHUP_FRAMES=200` (issue #805); with it, the audio plays normally (tested by the issue's reporter) |
+| AYN Thor (Android 13) | Adreno 740 | Mesa Turnip v27.0.0-R4-patch (`--vulkan-driver`) | 1.2.0 (v65536) | `v0.5.1` | Only started: the logos and the start of the opening film are right |
+| AYN Odin 3 (Android 15) | Adreno 830 | Mesa Turnip v27.0.0-R4-patch (`--vulkan-driver`) | 1.2.0 (v65536) | `v0.5.1` | Only started: the logos and the start of the opening film are right |
 
 ## Options
 

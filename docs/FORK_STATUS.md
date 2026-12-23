@@ -9,13 +9,15 @@ Each game's `android.tsv` header is its porting log, and its page is for players
 | Game | Title ID | Tested on | Not played, notes |
 |---|---|---|---|
 | Animal Crossing: New Horizons (3.0.3, 3 DLC) | 01006F8002326000 | Thor, Odin 3 only started | everything after the first talk at the Nook Inc. counter. 30 fps. The profile existed |
-| Atelier Sophie DX | 0100D8701421C000 | Thor | battles, gathering, walking in the town. English: the game has no German |
+| Atelier Sophie DX | 0100D8701421C000 | Thor; Odin 3 only started | battles, gathering, walking in the town. English: the game has no German |
 | Atelier Yumia | 0100544020572000 | Odin 3, Thor | Thor tuning: see Lessons |
 | Dōkyūsei: Bangin' Summer - Home Edition | 01008DB0202DA000 | Thor | the story past the first choice, ending movies, extras. English. OpenGL ES. 30 / 60 fps choice |
 | FINAL FANTASY VI | 0100AA001415E000 | Odin 3 | anything after the first streets of Narshe; the Thor. 30 / 60 fps choice |
 | FINAL FANTASY X/X-2 HD Remaster (2 DLC) | 0100BC300CB48000 | Thor; Odin 3 only started | saving and loading, battles, FFX-2, Eternal Calm, Last Mission. 30 fps, the game asks for it. The data pack is 29 GB |
 | Final Fantasy Resonance (1.0.2) | 0100606026F12000 | Thor; Odin 3 only started | later parts, DLC items. 30 / 60 fps choice. The profile existed, the update is new |
-| GTA: Vice City – The Definitive Edition | 0100182014022000 | Odin 3 | see its log |
+| GTA: Vice City – The Definitive Edition | 0100182014022000 | Odin 3; Thor only started | see its log. A new install stops at Rockstar's terms page: the player's to answer |
+| GRANDIA (HD Collection, 1.01.19) | 0100E0600BBC8001 | Thor, Odin 3, both only started | everything after the title menu. Port with `--program 1`. The second 32-bit game. 60 fps only: it steps per frame |
+| GRANDIA II (HD Collection, 1.01.19) | 0100E0600BBC8002 | Thor, Odin 3, both only started | everything after the first 40 s of a new game. Port with `--program 2`. 30 / 60 fps choice |
 | HARVESTELLA | 0100521017B2A000 | Odin 3, Thor, Odin 2 Mini | see its log |
 | LUNAR: Silver Star Story (Remastered Collection) | 0100DCD01E9EE001 | Thor; Odin 3 only started | towns, battles, the overworld. Port with `--program 1`. 60 fps only: it steps per frame |
 | LUNAR 2: Eternal Blue (Remastered Collection) | 0100DCD01E9EE002 | Thor; Odin 3 only started | battles, the overworld. Port with `--program 2`. 60 fps only, taken over from the first game |
@@ -26,7 +28,7 @@ Each game's `android.tsv` header is its porting log, and its page is for players
 | Phoenix Wright: Ace Attorney Trilogy (1.1.0) | 0100CB000A142000 | Thor | past the first case's lobby, the other cases. 60 fps only: it steps per frame |
 | Picross S+ (1.0.1, 8 DLC) | 0100D7B01AE58000 | Odin 3; Thor only started | Mega, Clip and Color Picross, big puzzles. 60 fps, no 30 fps choice. The profile existed, the device test is new |
 | PowerWash Simulator (1.11.0, 3 DLC) | 0100926016012000 | Thor | later jobs, the DLC, online play. 30 / 60 fps choice |
-| Rune Factory: Guardians of Azuma (1.1.4, 6 DLC) | 01003AF0200B0000 | Thor | a save slot (none that early), battles, farming, a night's sleep of the device. 30 / 60 fps choice. The profile existed; the fork's changes: no `DM_GPU_TURBO`, `tex_dyn_slots`, `alias_writable` |
+| Rune Factory: Guardians of Azuma (1.1.4, 6 DLC) | 01003AF0200B0000 | Thor; Odin 3 only started | a save slot (none that early), battles, farming, a night's sleep of the device. 30 / 60 fps choice. The profile existed; the fork's changes: no `DM_GPU_TURBO`, `tex_dyn_slots`, `alias_writable` |
 | Rune Factory 4 Special | 010051D00E3A4000 | Thor; Odin 3 only started | town, dungeons, DLC. The first 32-bit game. The first start without a save waits for a confirmation: that is the game |
 | Tales of Berseria Remastered (Western) | 0100C2801F22C000 | Odin 3, Thor, Odin 2 Mini | battles, anything past the first field. The Asia release (01003FD01F22E000) is another profile |
 | Trails in the Sky 1st Chapter (1.0.8, 98 DLC) | 01002C9022770000 | Thor, Odin 3, both only started | everything after the title menu: no 3D scene was seen yet, and the profile's shader fixes act only there. 30 / 60 fps choice. Began as the original's pull request 411 |
@@ -34,7 +36,7 @@ Each game's `android.tsv` header is its porting log, and its page is for players
 | Wife Quest | 010082D014B98000 | Thor; Odin 3 only started | bosses, later areas |
 | Ys VIII: Lacrimosa of DANA | 01007F200B0C0000 | Odin 3, Thor | the boss on the ship (Thor), anything past the first beach. English: the game has no German |
 
-Odin 3 = AYN Odin 3 (Adreno 830, Android 15), Thor = AYN Thor (Adreno 740, Android 13). Hades (0100535012974000) and fixes for Mega Man 11 and Atelier Ryza DX came in with other people's pull requests; the fork's change to Hades is 30 fps by default with the choice of 60 (played on the Odin 3 up to the first fight and the House of Hades).
+Odin 3 = AYN Odin 3 (Adreno 830, Android 15), Thor = AYN Thor (Adreno 740, Android 13). Hades (0100535012974000) and fixes for Mega Man 11 and Atelier Ryza DX (started on both devices on 2026-12-23) came in with other people's pull requests; the fork's change to Hades is 30 fps by default with the choice of 60 (played on the Odin 3 up to the first fight and the House of Hades).
 
 ## Core changes
 
@@ -56,7 +58,8 @@ Odin 3 = AYN Odin 3 (Adreno 830, Android 15), Thor = AYN Thor (Adreno 740, Andro
 - **Many game modules (NRO):** module tables sized by the game's list instead of a fixed limit (FFX/X-2 has 1,432), each module's pristine copy taken on its first load, NRO headers left out of the rewrite. From nxnative 3e77816c and 184847c5.
 - **Shaders in Virtuos VBF archives** (`gfx/tools/vbf.py`, Phyre effects), and NVN bindings kept per queue, so a second program in one process does not draw with the first one's.
 - **Shader fixes a profile asks for** (2026-12-23, ARCHITECTURE.md, `android_discard` and `SPIRV`): discards as demotions, and a patch of one translated shader that finds its sites by structure. With them a texture builder's storage getters. From the original's closed pull requests 411 and 649, for Trails in the Sky 1st Chapter; built and started, their effect in a 3D scene not seen yet.
-- **Host:** thread handle races, file reads with options, the guest object map, socket event descriptors, cache storage limit, an empty text after a cancelled software keyboard, launch parameters for a program ported without its launcher (`DM_LAUNCH_PARAMS`), a sleep in loops that wait by the clock (`DM_TICK_NAP`).
+- **Shader files that hold one stage** (`shader_split.py` `sized_sections`, 2026-12-23), as GRANDIA HD Collection keeps them.
+- **Host:** thread handle races, file reads with options, the guest object map, socket event descriptors, cache storage limit, an empty text after a cancelled software keyboard, launch parameters for a program ported without its launcher (`DM_LAUNCH_PARAMS`: text, or 32-bit numbers with the app's language among them), a sleep in loops that wait by the clock (`DM_TICK_NAP`).
 
 ## Open
 
@@ -66,7 +69,6 @@ Odin 3 = AYN Odin 3 (Adreno 830, Android 15), Thor = AYN Thor (Adreno 740, Andro
   - HARVESTELLA (Unreal 4, like the game it was found on), Thor, debug build, on the farm: 11.87 G cycles in 5 s with it, 11.92 G without, three pairs; its counter stayed at 0 and the busiest thread yields about 5 times a second. A debug build prints each thread's yields for the ctl.txt line `yields`. Merge the branch when a game shows the gain.
   - `test/upstream-2026-12-21` and `test/yield-harvestella` hold it with live test switches (`DM_YIELD_TICKS`, `DM_SPIN_NAP`): only for testing, never merge them.
 - **HE-AAC movie sound and AAC settings under `esds`** (in `dev` since 2026-12-22) have unit tests only; no game here has such a movie. The stick dead zone (`DM_STICK_DEADZONE`, off by default) was not tried with a real stick.
-- **Atelier Sophie DX on the Odin 3** is a build without the 30 / 60 fps choice. It needs a port and an install; ask first.
 - **Changed in `dev`, but the owner's installed apps are older builds:** Wife Quest, Urban Jungle, Tales of Berseria (Western) and Picross S+ need a port and an install to get the 2 GB stack region. The owner put this off on 2026-12-20: do not install unasked. The changes taken from the original projects on 2026-12-19 are in no installed app that was built before them either. The same goes for the fix of 2026-12-21 for sound that stays away after a long sleep: every installed port needs a new build to get it. So do the core fixes found with Dōkyūsei on 2026-12-21 (renderer event, cancelled keyboard, 30 fps ceiling for OpenGL ES).
 - **The save menu of 2026-12-22 (file picker, zip, delete, sync folder)** is only in apps built since: of the installed ones, Final Fantasy Resonance on the Thor. The others need `python -m porter host` or, when that refuses because the rewriter changed, a new port; ask first. Not tried on the Odin 3 (Android 15), and neither was a network or cloud place.
 - **Ys VIII on the Odin 3** is a build without the movie fix of 2026-12-21: a movie can stand still at its end there too. It needs a port and an install; ask first.
@@ -93,6 +95,7 @@ Odin 3 = AYN Odin 3 (Adreno 830, Android 15), Thor = AYN Thor (Adreno 740, Andro
 - **Fewer GPU cycles are not always fewer watts.** Turnip without GMEM (`TU_DEBUG=sysmem`) takes 8 % fewer GPU cycles in HARVESTELLA on the Thor (314 against 341 M a second), but on battery the device draws the same (4.38 against 4.40 W, 36 alternating pairs, difference -0.08 to +0.05 W). Judge such a switch by watts, on battery: at the USB input the same setting measured twice differed by 0.26 W. A game that saves by itself moves the scene: copy the save afresh before each start.
 - **A core at full load in a simple scene:** `simpleperf report --sort tid,symbol` with `__kernel_clock_gettime` on top means the game waits by reading the clock: `DM_TICK_NAP=100` (LUNAR 2: 69 % less CPU). Check the display times with `dumpsys SurfaceFlinger --latency`.
 - **A black picture while the game runs and draws:** the CPU wrote uncompressed textures straight into a cached memory pool. `DM_VK_TRACE_PASS=0` shows `packaged layout 0, gpu-written 0` for the drawn texture and the log 0 texture uploads: `env DM_NVN_CPU_TEX2D_FIRST_USE=1` (FFX/X-2).
+- **A collection's game starts in English although the app is German:** its launcher may pass the language. Read what the launcher (program 0) hands to `nn::oe::ExecuteProgram`, and put it in `DM_LAUNCH_PARAMS` (GRANDIA HD Collection).
 - **Dead 0.6 s after the start with `AllocateAddressRegion … refused`:** the alias region is too small. A Unity 2020 game with a 3.2 GB pool needs 8 GB (`mem_alias 0x200000000`, `mem_reserve` raised by the same amount; PowerWash Simulator).
 - **An install that crawls while the cable is fast:** look at how many files one folder holds. On the Odin 3 (Android 15, kernel 6.6) a new file in the app's folder costs 0.4 ms at 1,000 files, 9 ms at 8,000 and 77 ms at 42,000; the Thor (kernel 5.15) does not slow down. tar, `touch` and several writers at once make no difference, `/data/local/tmp` is not affected, and opening files that are there stays fast.
 - **Power.** Figures taken while the device is plugged in show the charging, not the draw.
@@ -119,4 +122,5 @@ Last done on 2026-12-21.
 - **Taken from that check on 2026-12-22**, one branch each: 532a7945 (`fix/avc-end-nal`), ffb899c0 (`fix/aac-esds-sbr`), 839's shader part (`fix/vk-missing-shader-cap`), 836 (`feat/stick-deadzone`), the 30 / 60 fps choice for Atelier Sophie DX (`feat/sophie-fps-choice`). Tested in Atelier Sophie DX on the Thor: the intro to its end without a press, its sound equal to the file's, the opening, the atelier, 30 and 60 fps, 20 of 20 starts of the release build. be4196e5 waits under Open.
 - **2026-12-22, for Rune Factory: Guardians of Azuma, by title only:** `upstream/main` moved to e7414de3 (46 commits): what fits was here already; new there and not taken: e7414de3 (higher frame rate tried again after a step down), 22899581 (an Exit game button), fcc133e8 (amiibo), new profiles. nxnative to 6002891e: its profile for this game (UE 5.4.4) gave `tex_dyn_slots`.
 - **2026-12-23, for FINAL FANTASY X/X-2, LUNAR and Trails in the Sky 1st Chapter, by title only:** `upstream/main` is 101 commits past `dev`; nothing there for the three but our own pull requests (827 and 875 merged; 884, 885, 886 open). Taken for Trails: the closed 411 (this game, update 1.0.7) and 649 (its sequel, whose structural patch replaces 411's, which today's translator output no longer fits). Left out of 411: the menu's Resolution and Detail distance rows.
+- **2026-12-23, for GRANDIA HD Collection, GTA: Vice City, Rune Factory: Guardians of Azuma and Atelier Sophie, Yumia and Ryza, by title only:** nothing for GRANDIA in either project; for the others what fits is in `dev` or is our own open pull request (880, 888). Nothing taken.
 - **Next time:** `git fetch upstream`, pull requests after 839, nxnative commits after 26f4b039, nxnative pull requests after 4293. Run `git apply` from the repository's root: in a subfolder it skips paths silently and looks like success.

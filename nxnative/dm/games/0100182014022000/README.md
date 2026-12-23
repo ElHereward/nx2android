@@ -29,6 +29,8 @@ Read the profile's porting log in the comment header of [`android.tsv`](android.
 | Device | GPU | Vulkan driver | Game version | nx2android | Result |
 |---|---|---|---|---|---|
 | AYN Odin3 | Adreno 830 | Turnip 27.0.0-devel (git-2648b2059f) | 1.0.8 | `v0.5.1` | plays: a new game, the intro, the hotel, a loaded save, driving through the city (runs of up to 14 minutes) |
+| AYN Thor (Android 13) | Adreno 740 | Mesa Turnip v27.0.0-R4-patch (`--vulkan-driver`) | 1.0.8 | `v0.5.1` | Only started: up to Rockstar's terms page, which is the player's to answer |
+| AYN Odin 3 (Android 15) | Adreno 830 | Mesa Turnip v27.0.0-R4-patch (`--vulkan-driver`) | 1.0.8 | `v0.5.1` | Only started: the logos |
 
 ## Options
 
