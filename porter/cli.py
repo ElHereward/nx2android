@@ -82,6 +82,7 @@ def _parser():
     ins.add_argument('--device', default=''); ins.add_argument('--replace-signer', action='store_true'); ins.add_argument('--progress', default='auto', choices=('auto', 'bar', 'lines', 'json', 'off'))
     _romfs_at(ins)
     dv = sub.add_parser('devices', help='the devices adb sees'); dv.add_argument('--json', action='store_true')
+    dv.add_argument('--details', action='store_true', help='also ask each ready device what it is: model, chip, GPU, Android version, processor formats, free storage')
     t = sub.add_parser('tools', help='list, or download, the missing tools (Android NDK, .NET SDK, platform-tools) from Google and Microsoft')
     t.add_argument('--download', action='store_true', help='download and unpack them into the nx2android folder (you accept their licenses)')
     t.add_argument('--only', default='', help='these instead of the missing ones: ndk, dotnet, adb (comma-separated)'); t.add_argument('--json', action='store_true')
@@ -99,6 +100,10 @@ def _parser():
     for x in (sa, sl, se, si):
         x.add_argument('--device', default='', help='adb serial (default: the configured device, else the only one)'); x.add_argument('--json', action='store_true')
         if x is not sa: x.add_argument('--package', default='', help='the app (default: the only ported game installed)')
+    lg = sub.add_parser('logs', help="a port's logs from the device into a folder here: the app's log and the one before, its switches and settings, its crash reports (read only)")
+    lg.add_argument('dest', nargs='?', default='.', help='the folder to put them in (default: here); files of the same names there are replaced')
+    lg.add_argument('--package', default='', help='the app (default: the only ported game installed)')
+    lg.add_argument('--device', default='', help='adb serial (default: the configured device, else the only one)'); lg.add_argument('--json', action='store_true')
     dr = sub.add_parser('driver', help='another Vulkan driver for a port on the device, without the game files: its APK is rebuilt with the library and signed again (the saves stay)')
     drg = dr.add_mutually_exclusive_group(required=True)
     drg.add_argument('library', nargs='?', help='the driver library (.so, such as Mesa\'s Turnip) or its folder (meta.json); the app must have been ported with --vulkan-driver once')
@@ -217,8 +222,15 @@ def cmd_devices(a):
     if not exe: print('adb not found', file=sys.stderr); return 1
     try: rows = Adb(exe).devices()
     except AdbError as e: print(e, file=sys.stderr); return 1
-    if a.json: _print_json([{'serial': s, 'state': st, 'info': d} for s, st, d in rows]); return 0
-    for s, st, d in rows: print(f'{s}\t{st}\t{d}')
+    out = [{'serial': s, 'state': st, 'info': d} for s, st, d in rows]
+    if a.details:
+        from porter import devlogs
+        for r in out:
+            if r['state'] != 'device': continue
+            try: r['details'] = devlogs.details(Adb(exe, r['serial']))
+            except AdbError as e: r['error'] = str(e)
+    if a.json: _print_json(out); return 0
+    for r in out: print(f'{r["serial"]}\t{r["state"]}\t{r["info"]}' + ''.join(f'\n  {k:12} {" ".join(v) if isinstance(v, list) else "?" if v is None else v}' for k, v in r.get('details', {}).items()) + (f'\n  {r["error"]}' if r.get('error') else ''))
     if not rows: print('no device')
     return 0
 
@@ -280,6 +292,23 @@ def cmd_saves(a):
     return 0
 
 
+def cmd_logs(a):
+    import contextlib
+    from porter import config, devlogs, saves, toolchain
+    from porter.adb import AdbError
+    from porter.upstream import BuildError
+    try:
+        with contextlib.redirect_stdout(sys.stderr if a.json else sys.stdout):
+            cfg = config.load(); adb = saves.connect(toolchain.find_adb(cfg), a.device or cfg.get('device'))
+            pkg = saves.pick_app(adb, a.package); out = {'package': pkg, 'folder': str(Path(a.dest).resolve()), 'files': devlogs.fetch(adb, pkg, Path(a.dest))}
+    except (BuildError, AdbError) as e:
+        if a.json: _print_json({'error': str(e)})
+        else: print(e, file=sys.stderr)
+        return 1
+    if a.json: _print_json(out)
+    return 0
+
+
 def cmd_driver(a):   # porter driver and porter host: the installed APK rebuilt without the game files
     import contextlib
     from porter import config, driver, host, paths, saves, toolchain
@@ -305,4 +334,4 @@ def cmd_driver(a):   # porter driver and porter host: the installed APK rebuilt 
 def main(argv):
     if hasattr(sys.stdout, 'reconfigure'): sys.stdout.reconfigure(encoding='utf-8', errors='replace')   # game names and progress bars on a Windows console
     a = _parser().parse_args(argv)
-    return {'doctor': cmd_doctor, 'profiles': cmd_profiles, 'inspect': cmd_inspect, 'port': cmd_port, 'install': cmd_install, 'devices': cmd_devices, 'tools': cmd_tools, 'config': cmd_config, 'saves': cmd_saves, 'driver': cmd_driver, 'host': cmd_driver}[a.cmd](a)
+    return {'doctor': cmd_doctor, 'profiles': cmd_profiles, 'inspect': cmd_inspect, 'port': cmd_port, 'install': cmd_install, 'devices': cmd_devices, 'tools': cmd_tools, 'config': cmd_config, 'saves': cmd_saves, 'logs': cmd_logs, 'driver': cmd_driver, 'host': cmd_driver}[a.cmd](a)
