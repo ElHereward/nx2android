@@ -1,0 +1,16 @@
+# Super Mario Galaxy (Super Mario 3D All-Stars) on Android (keys in docs/ARCHITECTURE.md "Game profiles on Android"): program 3 of 010049900F546000, port with --program 3
+# The first 32-bit game here that draws with Vulkan. It needs Turnip: only a driver with VK_EXT_map_memory_placed can put mapped memory where a 32-bit game reaches it
+status	boots
+package	org.nx2a.supermariogalaxy
+orientation	landscape
+tested	1.1.4 AYN Odin 3 (Snapdragon 8 Elite, Adreno 830, Android 15), AYN Thor (Snapdragon 8 Gen 2, Adreno 740, Android 13)
+vulkan_driver	turnip
+readme_image	docs/images/super-mario-galaxy-3d-all-stars.jpg
+readme_tag	v0.5.1
+# Steps once per frame at 60 fps, as on the Switch: at 30 fps everything runs at half speed, so there is no 30 fps choice
+pacing	fixed60
+# The collection's launcher starts each game with 16 bytes, the language code and two volumes
+env	DM_LAUNCH_PARAMS=bin:lang8,f32=0.35,f32=0.7
+# A thread of the game polls and yields, 51,000 times a second at the title in many short waits: naps from 0.02 ms on (the default is 2 ms).
+# CPU of the whole app at the title on the AYN Thor: 101 % of a core with 0.2 ms, 97 % so
+env	DM_YIELD_BACKOFF=250:20
