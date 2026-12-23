@@ -37,6 +37,8 @@ Read the profile's porting log in the comment header of [`android.tsv`](android.
 | Device | GPU | Vulkan driver | Game version | nx2android | Result |
 |---|---|---|---|---|---|
 | Lenovo Legion Y700 TB322FC (Snapdragon 8 Elite, Adreno 830, Android 16) | Adreno 830 | not recorded | 3.0.3 (v2228224) | `v0.4.0` | playable |
+| AYN Thor (Android 13) | Adreno 740 | Turnip (StevenMX v27.0.0-R4, patched) | 3.0.3 with 3 DLC | `v0.5.1` | starts, up to the first talk at the Nook Inc. counter, in German; play not checked |
+| AYN Odin 3 (Android 15) | Adreno 830 | Turnip (StevenMX v27.0.0-R4, patched) | 3.0.3 with 3 DLC | `v0.5.1` | as on the Thor |
 
 ## Options
 

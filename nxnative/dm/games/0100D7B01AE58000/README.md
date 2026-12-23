@@ -35,6 +35,7 @@ Read the profile's porting log in the comment header of [`android.tsv`](android.
 |---|---|---|---|---|---|
 | Retroid Pocket 6 (Adreno 740, Android 13); PurpleVK-public git-62ac221a33 | Adreno 740 | PurpleVK | 1.0.1 (v65536) | `v0.4.0` | playable |
 | AYN Odin 3 | Adreno 830 | Turnip Gen8 V39-patched | 1.0.1 (v65536), all 8 DLC | `v0.5.1` | playable |
+| AYN Thor (Android 13) | Adreno 740 | Turnip (StevenMX v27.0.0-R4, patched) | 1.0.1 (v65536), all 8 DLC | `v0.5.1` | starts and shows the menu with an existing save; no puzzle played in this test |
 
 Tested on the Retroid Pocket 6 with PurpleVK.
 
