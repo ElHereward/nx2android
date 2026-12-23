@@ -213,7 +213,7 @@ Left out because they have an official Android release: Unpacking (ported here a
 - [x] The World Ends with You -Final Remix- · `0100C1500B82E000`
 - [x] Tomodachi Life: Living the Dream · `010051F0207B2000`
 - [x] Toy Story 3 Complete Edition · `01001DC025BC4000` · Galaxy S23 Ultra; shaders in Octane zips, skinned characters need the USCALED vertex fetch fix
-- [x] Trails in the Sky 1st Chapter · `01002C9022770000` · AYN Thor / Turnip; only started, up to the title menu
+- [x] Trails in the Sky 1st Chapter · `01002C9022770000` · AYN Thor, AYN Odin 3 / Turnip; only started, up to the title menu
 - [x] Trials of Mana (Korean release) · `0100E2D00FE90000`
 - [x] Ultimate Custom Night · `010033500E444000`
 - [x] Ultra Kaiju Monster Rancher · `01008E0019388000` · AYN Odin 2 / Turnip; tested through the tutorials and battles
