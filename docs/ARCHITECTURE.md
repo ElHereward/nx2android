@@ -3,7 +3,7 @@
 nx2android turns a player's own Switch game files into an Android app. The player picks the game's folder, clicks **Port**, and gets an APK plus the game's data, which the tool can install on a connected device. Every game the tool supports is a **game profile**; everything all games share is the **core**.
 
 ```
-gui/  (PySide6 desktop app)
+gui/  (PySide6 desktop app; gui/mac/ + mac-app/: the native Mac app)
   │  runs `python -m porter port … --progress json`, draws the JSON events
   ▼
 porter/  (headless port pipeline, also a CLI)
@@ -24,7 +24,7 @@ nxnative/  (our fork of seedds/nxnative + the Android port)
 | **Core, Android runtime** | `nxnative/dm/android/` | Vulkan replay backend (`gfx_vk_*`), the OpenGL ES layer for GL games (`gl_android.c`: the device's EGL and GLES driver), the NativeActivity front end (on-screen gamepad, pause menu, settings, the save manager's export and import, text entry with a controller keyboard or an opt-in Android IME, haptics, shaking the device as shaking the controller, audio, performance hints), the NDK build (`build.py`), the APK writer (`apk/mkapk.py`), the Vulkan shader bundle (`tools/shader_vk.py` makes it; `tools/dmsv.py` holds its format, writes it with each shader's SPIR-V zstd-compressed, and converts a bundle between version 1 and 2; `gfx_vk_shader.c` decompresses a shader when it is first made, with zstd's decompressor in `dm/third_party/zstd`), the profile's Android header (`tools/android_profile.py`), the gamepad's layouts (`overlay_default.tsv`: tablet and phone) and its themes (`themes/`: a sprite pack per design, and `themes.tsv`, the table of which game wears which; `themes/README.md`). | Code that depends on a game: no title IDs, game names or per-game branches in code (comments may name the game a rule was found with, as upstream's do). A game that needs something different gets a profile key. |
 | **Game profile** | `nxnative/dm/games/<title ID>/` | Data only: `game.tsv` (upstream keys), shader tables, `patches.py` (per-build rewriter cuts), per-build host rows (`fps_locks.tsv`: engine frame limits in game memory, `hle_fpslock.c`; `ue_malloc.tsv`: Unreal's allocator on a host zone, `hle_uemalloc.c`; `dm/games/game.py` writes them into the profile header), and `android.tsv` (Android keys, below). | Code paths; and the core holds no per-build rows (`tests/arch_rules.py`: no main build ID in core code). |
 | **Port pipeline** | `porter/` | The stages that turn game files into the APK and data pack; the toolchain check; the profile registry; installing over adb. Runs headless. | UI. |
-| **GUI** | `gui/` | Screens over `porter`: setup check, game folder, profile status, options, progress, install. | Pipeline logic: everything it does, the CLI does too. |
+| **GUI** | `gui/`; `gui/mac/` with `mac-app/` | Screens over `porter`: setup check, game folder, profile status, options, progress, install. The Mac app is SwiftUI windows (`mac-app/`) over a Python backend (`gui/mac/`), which runs `python -m porter` too ([MAC_APP_GUIDE.md](MAC_APP_GUIDE.md)). | Pipeline logic: everything it does, the CLI does too. |
 | **Distribution** | `packaging/` | The player's bundle (`build_bundle.py`, PyInstaller): one executable that is the GUI and the Python the pipeline runs the engine's tools with (`nx2android.py`), the committed `nxnative/` beside it, the install guide (`INSTALL.md`); on Linux also an AppImage of the same bundle (`build_appimage.py`), whose engine runs from a copy in the user folder (`porter/paths.py`). | Pipeline logic or toolchains. |
 | **Dev tools** | `devtools/` | Scripts for bringing up a game on a connected device (pushing files, screen recording, soak tests, pass traces), a merged system font for Chinese or Korean text (`make_shared_font.py`), and the shader corpus (`shader_corpus.py`: which games' shaders a translator change touches). The device comes from `devtools/device.json` or `NX2A_DEVICE`. | Anything the port needs. |
 
@@ -517,7 +517,8 @@ nx2android/
   docs/ARCHITECTURE.md   this file
   docs/gen_tables.py     README.md's games list, each game page's facts block and docs/PORT_CHECKLIST.md's ticks, made from the profiles
   porter/                port pipeline (python -m porter)
-  gui/                   desktop app (python -m gui)
+  gui/                   desktop app (python -m gui); gui/mac/: the Mac app's backend and its build (python -m gui.mac)
+  mac-app/               the Mac app's windows (SwiftUI); test/ is only in its test copy
   devtools/              device bring-up scripts
   packaging/             the player's bundle: build_bundle.py, build_bootloader.py, nx2android.spec, nx2android.py, INSTALL.md
   tests/                 unit tests (python -m unittest discover tests); arch_rules.py checks this file's layer rules

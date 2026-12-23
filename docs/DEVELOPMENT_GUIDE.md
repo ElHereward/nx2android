@@ -26,7 +26,9 @@ The app:
 python -m gui
 ```
 
-Check the **Setup** tab, choose the game's folder (the base game NSP, XCI, NSZ or XCZ, its update and DLC) on the **Port** tab, and click **Port**.
+On a Mac there is also a native app, for this computer only: `python -m gui.mac` compiles it to `dist/nx2android.app` when a source changed and opens it (needs `xcode-select --install`, no Xcode). It shows the games in `.gamedump/`, ports and installs them, and handles icons, options, saves, engine and driver: [MAC_APP_GUIDE.md](MAC_APP_GUIDE.md).
+
+In the desktop app, check the **Setup** tab, choose the game's folder (the base game NSP, XCI, NSZ or XCZ, its update and DLC) on the **Port** tab, and click **Port**.
 
 The base game, its update and the DLC may be separate files, or one merged dump (a rebuilt card, "(1G+1U)"): porter reads every title a dump carries from its tickets and
 content-meta headers and takes the update and the DLC from the same file (nx_extract picks the NCAs from the dump's content metas). As with a separate update file, the update
@@ -134,7 +136,7 @@ It refuses when the game's code on the device was rewritten with other rewriter 
 ## Layout
 
 - `porter/`: the port pipeline (`python -m porter`).
-- `gui/`: the desktop app (`python -m gui`).
+- `gui/`: the desktop app (`python -m gui`); `gui/mac/` and `mac-app/`: the Mac app (`python -m gui.mac`).
 - `nxnative/`: our fork of nxnative (see [nxnative](#nxnative)), with the Android runtime in `nxnative/dm/android/` and the game profiles in `nxnative/dm/games/`.
 - `packaging/`: the player's bundle (`python packaging/build_bundle.py`).
 - `devtools/`: scripts for bringing up a game on a connected device (`devtools/device.json` names the device: `{"serial": "...", "package": "..."}`).
@@ -282,6 +284,9 @@ escapes diagnostic text, and preserves structured errors, unsupported-title
 results and list callers. Process callbacks run once and release the process.
 These tests need no game files, keys, devices or browser, and do not identify the
 cause of a particular player's inspection failure.
+
+`test_mac_backend` checks the Mac app's backend with a stand-in for porter. The windows
+are checked by hand with a test copy ([MAC_APP_GUIDE.md](MAC_APP_GUIDE.md#testing)).
 
 `test_descriptor_hash` exercises the Vulkan descriptor-content cache (`g_setc`)
 with owned static keys, including every buffer, image and texel-view field.
