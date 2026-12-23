@@ -16,6 +16,8 @@ The profile sets these for you (`android.tsv`); a player changes the pause menu 
 
 | Row | What it does |
 |---|---|
+| `pacing fixed30` | frame pacing preset: DM_FPS_TARGET=30, DM_ADAPTIVE_FPS=0 |
+| `DM_FPS_CHOICE=1` | 1 = the pause menu's Game tab has a Frame rate row, 30 or 60 fps, which sets DM_FPS_TARGET while the game runs (settings.txt fps_target=) |
 | `DM_VK_FDZ=0` | no fragment-depth variants: draws that test a depth buffer a fragment shader wrote through `gl_FragDepth` (in the last two presents) normally get a variant of … |
 | `DM_NVN_ASYNC=1` | asynchronous replay: submissions and presents run on a replay thread, syncs wait for the job's replay and then its GPU fence |
 | `DM_PIN_REPLAY=need` | pin the replay thread to fast cores: 0 = no, "prime" = the fastest core, "need" = the fastest core only while the replay is slow, other values = the big cores |
@@ -23,7 +25,6 @@ The profile sets these for you (`android.tsv`); a player changes the pause menu 
 | `DM_VK_CB_DRAWS=128` | split the frame into command buffers every N draws (128), only before passes with a new depth image; `0` = never |
 | `DM_VK_WINDOW_GAME_RATE=1` | 1 = the display rate vote follows the game's rate |
 | `DM_VK_BC_DRAW=1` | a BC texture the game draws blocks into through an uncompressed view (one texel a block, as a GPU encoder writes) gets a stand-in image in that view's format, … |
-| `DM_GPU_TURBO=need` | "auto" or 1: ask the GPU for its high clocks while the game is GPU-bound; "need": only while the game is held below its target; unset or 0 = no |
 | `DM_VK_OCCLUSION=0` | count NVN samples-passed (occlusion) reports with Vulkan occlusion queries, so a game's own occlusion culling culls again: the replay wrote a constant that … |
 
 Read the profile's porting log in the comment header of [`android.tsv`](android.tsv). Back to the [games list](../../../../README.md#games).
@@ -47,6 +48,8 @@ The game runs at 30 fps on Switch. This fork starts it at 30; the pause menu's G
 |---|---|---|---|---|---|
 | Samsung Galaxy S25 Ultra (Snapdragon 8 Elite for Galaxy) | Adreno 830 | Turnip 26.2.3 (Stable Turnip v2) | 1.9.0 (v1114112) | `v0.4.0`, main after it | plays: 60 fps, 30 in the busiest villages once warm |
 | AYN Odin 3 (Snapdragon 8 Elite), run by Marde92 | Adreno 830 | Turnip 26.2.3 | 1.9.0 (v1114112) | [`2695e0a`](https://github.com/StepwiseCord804/nx2android/commit/2695e0a66b8d668bc40684d5d68f3fc2249229c7) (V13) | plays: 60 fps at 61-69 °C on the FPS counter ([report](https://github.com/shirai91/nx2android/issues/377#issuecomment-7330264031)) |
+| AYN Thor (Android 13) | Adreno 740 | Mesa Turnip v27.0.0-R4-patch (`--vulkan-driver`) | 1.9.0 (v1114112) | `v0.5.1` | Only started: the opening is right at 30 fps, up to the first words |
+| AYN Odin 3 (Android 15) | Adreno 830 | Mesa Turnip v27.0.0-R4-patch (`--vulkan-driver`) | 1.9.0 (v1114112) | `v0.5.1` | Only started: the opening is right at 30 and 60 fps, up to the first words |
 
 Tested on two devices: the Galaxy S25 Ultra and the AYN Odin 3 (both Adreno 830, Turnip 26.2.3).
 The S25 Ultra was tested on the Great Plateau, in shrines, villages and teleports; the Odin 3 for 14 minutes.

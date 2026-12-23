@@ -34,6 +34,8 @@ Read the profile's porting log in the comment header of [`android.tsv`](android.
 | Device | GPU | Vulkan driver | Game version | nx2android | Result |
 |---|---|---|---|---|---|
 | AYN Odin 2 (Snapdragon 8 Gen 2, Adreno 740, Android 13) | Adreno 740 | Turnip | 1.3.2 (v458752) | `v0.4.0` | playable |
+| AYN Thor (Android 13) | Adreno 740 | Mesa Turnip v27.0.0-R4-patch (`--vulkan-driver`) | 1.3.2 (v458752) | `v0.5.1` | Only started: the choice of language, picture and name and the opening up to the first lines are right |
+| AYN Odin 3 (Android 15) | Adreno 830 | Mesa Turnip v27.0.0-R4-patch (`--vulkan-driver`) | 1.3.2 (v458752) | `v0.5.1` | Only started: the choice of language, picture and name is right |
 
 Tested on the AYN Odin 2 (Adreno 740) with a Turnip Vulkan driver.
 
