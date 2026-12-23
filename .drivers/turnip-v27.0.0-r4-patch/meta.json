@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "name": "Turnip v27.0.0-R4-patched",
+  "description": "Re Engine for a7xx",
+  "author": "StevenMXZ",
+  "packageVersion": "R4",
+  "vendor": "Mesa",
+  "driverVersion": "Vulkan 1.4.370",
+  "minApi": 28,
+  "libraryName": "libvulkan_freedreno.so"
+}
