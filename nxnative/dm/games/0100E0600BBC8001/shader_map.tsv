@@ -1,0 +1,13 @@
+# kind: evidence  GRANDIA (HD Collection) shaders ( in RomFS + main) → control section + code area keys (dm/gfx/tools/shader_split.py)
+# column 5 records where each key first appears; this game has no PC version to pair with
+package	index	stage	dm_ctl_sha16	source
+ps_romfs.bin	0	pixel	24f4bae29c8a1b9e	/clutp.ncso#SIZED
+vs_romfs.bin	0	vertex	409ef715a9845503	/clutv.ncso#SIZED
+ps_romfs.bin	1	pixel	945d37af68a5779a	/colorp.ncso#SIZED
+ps_romfs.bin	2	pixel	0bcebc6bff94f1af	/combinep.ncso#SIZED
+ps_romfs.bin	3	pixel	41dbb8840624fb33	/combinep_crt.ncso#SIZED
+vs_romfs.bin	1	vertex	da5a875cceec1292	/combinev.ncso#SIZED
+ps_romfs.bin	4	pixel	0aab088b984e2ddf	/hdp.ncso#SIZED
+vs_romfs.bin	2	vertex	01653df47cfb2b5c	/hdv.ncso#SIZED
+ps_romfs.bin	5	pixel	d6f386a778989932	/ps_colorp.ncso#SIZED
+vs_romfs.bin	3	vertex	b449879d26ddecca	/ps_colorv.ncso#SIZED

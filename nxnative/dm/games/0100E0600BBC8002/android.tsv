@@ -1,0 +1,15 @@
+# GRANDIA II (HD Collection) on Android (keys in docs/ARCHITECTURE.md "Game profiles on Android"): program 2 of GRANDIA HD Collection (0100E0600BBC8000), port with --program 2. The base title's update holds both games.
+# 64-bit, SDK 7.3.2, own engine, NVN, 60 shaders in files of their own; films as mp4 through nn::movie.
+# The collection's launcher passes two 32-bit numbers, the text language and the voices (0 English, 1 Japanese); without them the texts are English. DM_LAUNCH_PARAMS gives the app's language.
+# 2026-12-23, AYN Odin 3 (Adreno 830, Android 15) and AYN Thor (Adreno 740, Android 13), German, Turnip v27.0.0-R4-patch: only started, the Game Arts logo, the title and (Odin 3) the load menu and the start of a new game, no [RED] line.
+# 30 and 60 fps on the Odin 3: "PRESS + BUTTON" blinks every 3.0 s at both, and the opening scene of a new game reaches its cuts at 28.1 and 36.0 s against 27.4 and 35.3 s, so it runs by the time that really passed. A walk was not compared.
+# Not played: everything after the first 40 s of the opening scene (drawn right there), saves, battles; the sound was not recorded.
+status	boots
+tested	1.01.19 AYN Odin 3 (Snapdragon 8 Elite, Adreno 830, Android 15), AYN Thor (Snapdragon 8 Gen 2, Adreno 740, Android 13)
+package	org.nx2a.grandia2
+orientation	landscape
+pacing	fixed30
+env	DM_FPS_CHOICE=1
+env	DM_LAUNCH_PARAMS=u32:lang:en=0/ja=1/fr=2/de=3,0
+readme_image	docs/images/grandia-2.jpg
+readme_tag	v0.5.1
