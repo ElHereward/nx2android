@@ -31,7 +31,7 @@ Each game's `android.tsv` header is its porting log, and its page is for players
 | Wife Quest | 010082D014B98000 | Thor; Odin 3 only started | bosses, later areas |
 | Ys VIII: Lacrimosa of DANA | 01007F200B0C0000 | Odin 3, Thor | the boss on the ship (Thor), anything past the first beach. English: the game has no German |
 
-Odin 3 = AYN Odin 3 (Adreno 830, Android 15), Thor = AYN Thor (Adreno 740, Android 13). Hades (0100535012974000) and fixes for Mega Man 11 and Atelier Ryza DX came in with other people's pull requests.
+Odin 3 = AYN Odin 3 (Adreno 830, Android 15), Thor = AYN Thor (Adreno 740, Android 13). Hades (0100535012974000) and fixes for Mega Man 11 and Atelier Ryza DX came in with other people's pull requests; the fork's change to Hades is 30 fps by default with the choice of 60 (played on the Odin 3 up to the first fight and the House of Hades).
 
 ## Core changes
 
