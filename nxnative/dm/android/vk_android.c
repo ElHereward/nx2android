@@ -369,7 +369,8 @@ static void fill_caps(VkSurfaceCapabilitiesKHR *c) {
     c->minImageCount = 2; c->maxImageCount = 4;
     c->currentExtent = c->minImageExtent = c->maxImageExtent = (VkExtent2D){w, h};
     c->maxImageArrayLayers = 1;
-    c->supportedTransforms = c->currentTransform = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
+    c->currentTransform = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
+    c->supportedTransforms = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR | VK_SURFACE_TRANSFORM_INHERIT_BIT_KHR;   // INHERIT: NERD's Hagi (Super Mario Sunshine) asks for it and stops without it; transforms are ignored here
     c->supportedCompositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
     c->supportedUsageFlags = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
 }
