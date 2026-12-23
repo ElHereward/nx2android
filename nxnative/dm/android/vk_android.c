@@ -1,7 +1,8 @@
 // vk_android.c: a game that draws with Vulkan itself (it imports the vk* entry points by name, as The Forge's Switch builds do) runs on the device's Vulkan driver.
 // The game's NVN-free Vulkan has nothing for gfx_vk_*.c to replay: its calls go to the driver the host already loaded (gfx_vk_core.c vk_loader_gipa: the system
 // loader, or Turnip through adrenotools), and only what the Switch has and Android has not is made here. Model:
-//   · Switch and Android are both AArch64 with the same data model (LP64), so the game's structures, handles and pointers pass to the driver as they are
+//   · Switch and Android are both AArch64 with the same data model (LP64), so the game's structures, handles and pointers pass to the driver as they are; a 32-bit
+//     game's calls are converted to that first (vk32_android.c)
 //   · every call runs on the calling thread's big host stack (hle_bigstack.c), as a GL game's calls do (gl_android.c): the game gets a stub of a table here (the driver
 //     function's address in x16, then dm_bigstack_enter). The few functions with more than 8 integer arguments read stack arguments, which dm_bigstack_enter does not
 //     carry: their stubs jump to the driver on the game's stack
@@ -14,6 +15,7 @@
 //   · the shader compiler, device and swapchain calls run with FPCR 0: the game's rounding and flush-to-zero modes are its own, and the driver's compiler is not built for them
 //   · Hades (The Forge) passes a command buffer where vkResetCommandPool takes a pool; that call resets the command buffer it names
 #include "../host/hle.h"
+#include "../host/arm32.h"
 #include "gfx_vk.h"
 #include <android/hardware_buffer.h>
 #include <pthread.h>
@@ -28,6 +30,7 @@ uint64_t vk_present_vkimg(vkimg_t *im, const int crop[4], double period);
 void mtl_present_wait(uint64_t tk);
 void dm_guest_frame_tick(void);                                            // host/hle_os.c
 int dm_pacing_target(const char **src);                                    // host/dm_pacing.c
+const void *vk32_device_features(const void *next);                        // vk32_android.c: the feature structure that turns placed mappings on
 int dm_opmode(void);                                                       // host/hle_oe.c: 0 handheld, 1 console
 
 #define VGLOG(...) LOG("[vk guest] " __VA_ARGS__)
@@ -79,6 +82,8 @@ static PFN_vkVoidFunction dev_fn(VkDevice d, const char *name) {
     if (!f && snprintf(k, sizeof k, "%sKHR", name) < (int)sizeof k) f = x_vkGetDeviceProcAddr(d, k);
     return f;
 }
+// For vk32_android.c: the driver's own function on the game's device
+PFN_vkVoidFunction vk_guest_device_fn(const char *name) { return g_dev && x_vkGetDeviceProcAddr ? dev_fn(g_dev, name) : NULL; }
 // What a name the game asks for runs: the device's own function while there is one device, the instance's otherwise; a vendor or KHR name the driver has under its
 // promoted name (vkCmdDrawIndirectCountAMD as vkCmdDrawIndirectCount) is that
 static PFN_vkVoidFunction driver_fn(const char *name) {
@@ -477,6 +482,8 @@ static const char *const dev_wants[] = {
     "VK_KHR_get_memory_requirements2", "VK_KHR_sampler_ycbcr_conversion", "VK_KHR_maintenance1", "VK_KHR_bind_memory2", "VK_KHR_image_format_list",
     "VK_KHR_swapchain"};
 #define NWANT (uint32_t)(sizeof dev_wants / sizeof *dev_wants)
+// For a 32-bit game: mapped memory is placed in its 4 GiB window (vk32_android.c)
+static const char *const dev_wants32[] = {"VK_KHR_map_memory2", "VK_EXT_map_memory_placed"};
 
 typedef struct { VkQueue q; uint32_t fam; pthread_mutex_t mu; } vq_t;
 static vq_t g_q[16], g_q_spill = {NULL, UINT32_MAX, PTHREAD_MUTEX_INITIALIZER};
@@ -503,13 +510,19 @@ VKW(vkCreateDevice, VkResult, VkPhysicalDevice pd, const VkDeviceCreateInfo *ci,
     c.enabledLayerCount = 0; c.ppEnabledLayerNames = NULL;
     uint32_t nd = 0; x_vkEnumerateDeviceExtensionProperties(pd, NULL, &nd, NULL);
     VkExtensionProperties *dx = calloc(nd + 1, sizeof *dx); x_vkEnumerateDeviceExtensionProperties(pd, NULL, &nd, dx);
-    const char **ext = calloc(ci->enabledExtensionCount + NWANT + 1, sizeof *ext); uint32_t ne = 0;
+    const char **ext = calloc(ci->enabledExtensionCount + NWANT + 3, sizeof *ext); uint32_t ne = 0;
     for (uint32_t i = 0; i < ci->enabledExtensionCount; i++) {
         const char *e = ci->ppEnabledExtensionNames[i];
         if (ext_in(dx, nd, e) && !is_debug_ext(e) && !name_in(ext, ne, e)) ext[ne++] = e;
         else VGLOG("device extension %s left out", e);
     }
     for (uint32_t i = 0; i < NWANT; i++) if (ext_in(dx, nd, dev_wants[i]) && !name_in(ext, ne, dev_wants[i])) ext[ne++] = dev_wants[i];
+    if (g_is_arm32) {
+        if (ext_in(dx, nd, dev_wants32[0]) && ext_in(dx, nd, dev_wants32[1])) {
+            for (uint32_t i = 0; i < 2; i++) if (!name_in(ext, ne, dev_wants32[i])) ext[ne++] = dev_wants32[i];
+            c.pNext = vk32_device_features(ci->pNext);
+        } else VGRED("the driver cannot place mapped memory (VK_EXT_map_memory_placed): a 32-bit game cannot reach the memory it maps; use Turnip");
+    }
     c.enabledExtensionCount = ne; c.ppEnabledExtensionNames = ext;
     has_fmt_list = name_in(ext, ne, "VK_KHR_image_format_list");
     has_foreign = name_in(ext, ne, "VK_EXT_queue_family_foreign");
