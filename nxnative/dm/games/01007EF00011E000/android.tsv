@@ -74,6 +74,9 @@ status	experimental
 tested	v1114112 Samsung Galaxy S25 Ultra (Snapdragon 8 Elite for Galaxy, Adreno 830); Turnip 26.2.3
 package	org.nx2a.zeldabreathofthewild
 orientation	landscape
+# This fork: 30 fps by default (as on the Switch), 60 in the pause menu, and no DM_GPU_TURBO: it holds the GPU at its highest clock, which 30 fps does not need
+pacing	fixed30
+env	DM_FPS_CHOICE=1
 requires	bcn
 env	DM_VK_FDZ=0
 env	DM_NVN_ASYNC=1
@@ -82,7 +85,6 @@ env	DM_VK_X_CUTANY=1
 env	DM_VK_CB_DRAWS=128
 env	DM_VK_WINDOW_GAME_RATE=1
 env	DM_VK_BC_DRAW=1
-env	DM_GPU_TURBO=need
 env	DM_VK_OCCLUSION=0
 readme_image	docs/images/the-legend-of-zelda-breath-of-the-wild.jpg
 readme_tag	v0.4.0
