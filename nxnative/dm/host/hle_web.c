@@ -6,7 +6,8 @@
 #include "hle.h"
 
 enum { WEB_NONE, WEB_STARTED, WEB_ENDED };
-static _Alignas(16) uint8_t g_ev_web[0x100];   // the exit event the game waits on
+static _Alignas(16) uint8_t g_ev_web_own[0x100];
+#define g_ev_web hle_own_event(g_ev_web_own)   // the exit event the game waits on
 static pthread_mutex_t g_web_mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t g_web_cv = PTHREAD_COND_INITIALIZER;
 static int g_web_state, g_web_ready, g_web_reason;   // g_web_ready: the ready message is not taken yet

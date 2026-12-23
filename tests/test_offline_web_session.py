@@ -17,6 +17,7 @@ typedef uint32_t Result;
 #define LOG(...) ((void)0)
 #define HLE_FORCE(sym, desc, ret, name, ...) static ret name(__VA_ARGS__)
 static int g_sig;
+static void *hle_own_event(void *host) { return host; }
 static void hle_bind_system_event(void *e, int m) { (void)e; (void)m; }
 static void hle_clear_system_event(void *e) { (void)e; g_sig = 0; }
 static void hle_signal_system_event(void *e) { (void)e; g_sig++; }
