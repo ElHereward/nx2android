@@ -33,7 +33,7 @@ static void mem_init(void) {
     if (g_is_arm32) {   // a 32-bit game: every region lies in the 4 GiB guest window (arm32.h)
         g_stack = g_guest32_base + ARM32_STACK_START; g_stack_cap = ARM32_STACK_SIZE;
         g_alias = g_guest32_base + ARM32_ALIAS_START; g_alias_cap = ARM32_ALIAS_SIZE;
-        g_heap  = g_guest32_base + ARM32_HEAP_START;  g_heap_cap  = ARM32_HEAP_SIZE;
+        g_heap  = g_guest32_base + ARM32_HEAP_START;  g_heap_cap  = g_arm32_heap_end - ARM32_HEAP_START;
         if (!(g_alias_bits = calloc((g_alias_cap >> 18) + 1, sizeof *g_alias_bits))) die("alias region page bitmap calloc");
         g_as = g_guest32_base;
         // The main thread's stack lies at the start of the stack region (arm32_runtime_init), as in use: the SDK puts each new thread's stack at a random address of the region that
@@ -92,7 +92,8 @@ static size_t image_bytes(void) { size_t n = 0; for (int i = 0; i < g_nmod; i++)
 // and the heap it opens = pool − 64 MB − 1.75 GB virtual address memory − 1 MB = 0x5be00000, as on hardware); Metroid Dread's main has about 1.8 GB of bss, the engine's static heap, which the Switch counts as used;
 // without it the game asks for pool − 64 MB = 3.15 GB of heap
 // Like image_bytes, exclude NROs: their buffers already belong to the game's heap. Counting every offline-mapped NRO's bss made FFX/X-2's used memory exceed its pool before any LoadModule.
-static size_t big_bss_bytes(void) { size_t n = 0; for (int i = 0; i < g_nmod; i++) if (!g_mod[i].nro && g_mod[i].patch_off < 0) n += g_mod[i].size - g_mod[i].file_image_len; return n; }
+// The same for a 32-bit module too big for the module region (loader.c map_image32): Super Mario Galaxy's main has 374 MB of bss and takes total − used − 64 MB as its heap
+static size_t big_bss_bytes(void) { size_t n = 0; for (int i = 0; i < g_nmod; i++) if (!g_mod[i].nro && (g_mod[i].patch_off < 0 || g_mod[i].guest_base32 >= ARM32_HEAP_START)) n += g_mod[i].size - g_mod[i].file_image_len; return n; }
 
 // For memory accounting (memstat.m): the range of the whole guest address space block (base = NULL when not initialized)
 void svc_guest_range(uint8_t **base, size_t *size) { *base = g_as; *size = RESERVE; }
