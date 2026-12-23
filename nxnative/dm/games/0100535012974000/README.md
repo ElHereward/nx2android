@@ -16,7 +16,8 @@ The profile sets these for you (`android.tsv`); a player changes the pause menu 
 
 | Row | What it does |
 |---|---|
-| `pacing fixed60` | frame pacing preset: DM_FPS_TARGET=60, DM_ADAPTIVE_FPS=0 |
+| `pacing fixed30` | frame pacing preset: DM_FPS_TARGET=30, DM_ADAPTIVE_FPS=0 |
+| `DM_FPS_CHOICE=1` | 1 = the pause menu's Game tab has a Frame rate row, 30 or 60 fps, which sets DM_FPS_TARGET while the game runs (settings.txt fps_target=) |
 | `DM_VK_AHEAD=1` | how many of a Vulkan game's frames may wait for the present thread (1 to 3): each one is a vsync more between the game's present and the screen; 0 (default) or … |
 
 Read the profile's porting log in the comment header of [`android.tsv`](android.tsv). Back to the [games list](../../../../README.md#games).
@@ -28,15 +29,16 @@ Read the profile's porting log in the comment header of [`android.tsv`](android.
 
 ## Frame rate
 
-- 60 fps, held in combat. In about 11 minutes of combat, 0 of 40800 frames were shown late and none were dropped.
-- The profile holds 60 fps (`pacing fixed60`). The game steps by elapsed time, and in combat 60 fps costs about 3.4 W on the Odin 2 with the GPU about 30% busy, so a lower frame rate saves little.
-- Input lag, from the game's present to the screen: about 54 ms.
+- 30 fps by default. The pause menu's Game tab has a **Frame rate** row for 60 fps; the game runs at the same speed at both. On the AYN Odin 3, 30 fps needs about a quarter less CPU time and half the GPU time of 60 (the first room, standing still).
+- 60 fps is held in combat: in about 11 minutes on the Odin 2, 0 of 40800 frames were shown late and none were dropped, at about 3.4 W with the GPU about 30% busy.
+- Input lag, from the game's present to the screen: at 60 fps about 54 ms on the Odin 2 and 62 ms on the Odin 3; at 30 fps 111 ms on the Odin 3. Choose 60 fps if the fights feel slow to react.
 
 ## Tested devices
 
 | Device | GPU | Vulkan driver | Game version | nx2android | Result |
 |---|---|---|---|---|---|
 | AYN Odin 2 (Android 13) | Adreno 740 | Mesa Turnip KIMCHI v26.0.0_R8 (`--vulkan-driver`) | 1.0.38233 (v589824) | `v0.5.1` | plays: the title, a new save, the House of Hades, Tartarus and Asphodel up to the Hydra, more than 4 hours by hand; no graphical or audio glitches |
+| AYN Odin 3 (Android 15) | Adreno 830 | Turnip (StevenMX v27.0.0-R4, patched) | 1.0.38233 (v589824) | `v0.5.1` | plays: the title, a new save, the first fight in Tartarus, a death, the House of Hades, docked and handheld, the save loaded again, about 5 minutes at 60 fps; the start and the first room at 30 |
 
 ## Options
 
