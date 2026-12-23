@@ -8,6 +8,7 @@ Each game's `android.tsv` header is its porting log, and its page is for players
 
 | Game | Title ID | Tested on | Not played, notes |
 |---|---|---|---|
+| Animal Crossing: New Horizons (3.0.3, 3 DLC) | 01006F8002326000 | Thor, Odin 3 only started | everything after the first talk at the Nook Inc. counter. 30 fps. The profile existed |
 | Atelier Sophie DX | 0100D8701421C000 | Thor | battles, gathering, walking in the town. English: the game has no German |
 | Atelier Yumia | 0100544020572000 | Odin 3, Thor | Thor tuning: see Lessons |
 | Dōkyūsei: Bangin' Summer - Home Edition | 01008DB0202DA000 | Thor | the story past the first choice, ending movies, extras. English. OpenGL ES. 30 / 60 fps choice |
@@ -19,10 +20,11 @@ Each game's `android.tsv` header is its porting log, and its page is for players
 | LUNAR: Silver Star Story (Remastered Collection) | 0100DCD01E9EE001 | Thor | towns, battles, the overworld. Port with `--program 1`. 60 fps only: it steps per frame |
 | LUNAR 2: Eternal Blue (Remastered Collection) | 0100DCD01E9EE002 | Thor | battles, the overworld. Port with `--program 2`. 60 fps only, taken over from the first game |
 | Minecraft (1.26.45) | 0100D71004694000 | Thor | Nether, End, big worlds, split screen, local play with a second console. Offline only |
+| Monster Hunter Rise (16.0.2, 251 DLC) | 0100B04011742000 | Thor, Odin 3 only started | everything after the choice of language: the data consent page is the player's to answer. 30 / 60 fps choice. The profile existed, the 30 fps default is new |
 | Muv-Luv REMASTERED | 0100F3F01D6EE000 | Thor | later story, choices, extras beyond the CG gallery. English. Not a Unity game. Needs `DM_MOVIE_ASYNC=1` for a smooth opening |
 | Perky Little Things | 01005CD012DC0000 | Odin 3 | handheld only (`DM_OPMODE_LOCK`) |
 | Phoenix Wright: Ace Attorney Trilogy (1.1.0) | 0100CB000A142000 | Thor | past the first case's lobby, the other cases. 60 fps only: it steps per frame |
-| Picross S+ (1.0.1, 8 DLC) | 0100D7B01AE58000 | Odin 3 | Mega, Clip and Color Picross, big puzzles; the Thor. 60 fps, no 30 fps choice. The profile existed, the device test is new |
+| Picross S+ (1.0.1, 8 DLC) | 0100D7B01AE58000 | Odin 3; Thor only started | Mega, Clip and Color Picross, big puzzles. 60 fps, no 30 fps choice. The profile existed, the device test is new |
 | PowerWash Simulator (1.11.0, 3 DLC) | 0100926016012000 | Thor | later jobs, the DLC, online play. 30 / 60 fps choice |
 | Rune Factory: Guardians of Azuma (1.1.4, 6 DLC) | 01003AF0200B0000 | Thor | a save slot (none that early), battles, farming, a night's sleep of the device. 30 / 60 fps choice. The profile existed; the fork's changes: no `DM_GPU_TURBO`, `tex_dyn_slots`, `alias_writable` |
 | Rune Factory 4 Special | 010051D00E3A4000 | Thor; Odin 3 only started | town, dungeons, DLC. The first 32-bit game. The first start without a save waits for a confirmation: that is the game |
