@@ -1,0 +1,11 @@
+# Diablo III: Eternal Collection on Android (keys in docs/ARCHITECTURE.md "Game profiles on Android"). Blizzard's own engine with FMOD on SDK 8.2.0, NVN. The profile is seedds/nxnative's.
+# 2026-12-24, AYN Thor (Adreno 740, Android 13) and AYN Odin 3 (Adreno 830, Android 15), German, Turnip v27.0.0-R4-patch: update 2.7.7.92380, only started, no [RED] line: the title picture, the
+# logo, the beginning of the intro film; 600 frames in 10 s at 60 fps with none late, and 30 fps held as the default. Not played: everything after that, a hero, saves; the sound was not recorded.
+status	boots
+tested	2.7.7.92380 AYN Odin 3 (Snapdragon 8 Elite, Adreno 830, Android 15), AYN Thor (Snapdragon 8 Gen 2, Adreno 740, Android 13)
+package	org.nx2a.diablo3
+readme_image	docs/images/diablo-iii-eternal-collection.jpg
+readme_tag	v0.5.1
+orientation	landscape
+pacing	fixed30
+env	DM_FPS_CHOICE=1
