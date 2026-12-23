@@ -8,7 +8,10 @@ The Vulkan drivers this checkout ports with, one folder each, as driver packages
 
 | Folder | Driver | Mesa build | For | Tested on | Default |
 |---|---|---|---|---|---|
-| [`turnip-gen8-v39-patched`](turnip-gen8-v39-patched/) | Turnip Gen8 V39-patched by StevenMXZ (package 34), Vulkan 1.4.367 | Mesa 27.0.0-devel (git-2648b2059f) | Adreno 8xx; also runs well on Adreno 740 | AYN Odin 3 (Adreno 830), AYN Thor (Adreno 740) | yes |
+| [`turnip-v27.0.0-r4-patch`](turnip-v27.0.0-r4-patch/) | Turnip v27.0.0-R4-patched by StevenMXZ (package R4), Vulkan 1.4.370 | Mesa 27.0.0-devel (git-dbfb907dbf) | Adreno 6xx, 7xx and 8xx in one driver; its author calls the patches for Adreno 7xx experimental | AYN Thor (Adreno 740): HARVESTELLA, Rune Factory 4 Special, Tales of Berseria Remastered | yes |
+| [`turnip-gen8-v39-patched`](turnip-gen8-v39-patched/) | Turnip Gen8 V39-patched by StevenMXZ (package 34), Vulkan 1.4.367 | Mesa 27.0.0-devel (git-2648b2059f) | Adreno 8xx; also runs well on Adreno 740 | AYN Odin 3 (Adreno 830), AYN Thor (Adreno 740) | no (the default until 2026-12-23) |
+
+`turnip-v27.0.0-r4-patch/libvulkan_freedreno.so`, SHA-256 `5db3a423230d5393f77eac529ac5e9d1d4d0b2a3ce5321e4b6584ee1b19e3922`.
 
 `turnip-gen8-v39-patched/libvulkan_freedreno.so`, SHA-256 `2db3c4601bc3f046596f86d9d189cb5cad693812f8c8c55fe1817ec90ea879ac`.
 
@@ -17,7 +20,7 @@ The Vulkan drivers this checkout ports with, one folder each, as driver packages
 The git-ignored `porter.local.json` at the repository's root names the driver every port takes when none is given ([Your own defaults](../docs/DEVELOPMENT_GUIDE.md#your-own-defaults)):
 
 ```json
-"vulkan_driver": ".drivers/turnip-gen8-v39-patched"
+"vulkan_driver": ".drivers/turnip-v27.0.0-r4-patch"
 ```
 
 The GUI starts with it in its **Vulkan driver** field.
