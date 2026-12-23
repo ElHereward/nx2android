@@ -445,6 +445,10 @@ typedef struct {
     int is_force;            // 1 = force takeover even if sdk defines it
 } arm32_bridge_ent;
 
+// The function that converts a 32-bit game's Vulkan call (android/vk32_android.c); a host without one has no Vulkan for 32-bit games
+__attribute__((weak)) void *dm_vk32_bridge(const char *name) { (void)name; return NULL; }
+void *hle_vk_import(const char *name);   // hle.c
+
 // Look up raw 64-bit host function pointer in __DATA,swhle or __DATA,swforce
 static void *find_host_fn(const char *name, int *out_is_force) {
     unsigned long sz = 0;
@@ -473,6 +477,7 @@ static void *find_host_fn(const char *name, int *out_is_force) {
             if (p) { if (out_is_force) *out_is_force = 0; return p; }
         }
     }
+    if (name[0] == 'v' && name[1] == 'k' && dm_vk32_bridge(name)) return hle_vk_import(name);   // what a 64-bit game would get; the slot's vk function converts the call
     if (!strncmp(name, "gl", 2) || !strncmp(name, "egl", 3)) { void *dm_gl_import(const char *n); return dm_gl_import(name); }   // the device driver's (hle.c)
     return NULL;
 }
@@ -1090,6 +1095,7 @@ typedef struct {
     const char *name;
     const arm32_bridge_ent *bridge;
     void *host_fn;
+    arm32_custom_fn vk;      // a Vulkan function: converts the call and makes it (dm_vk32_bridge)
     uint8_t seen;
 } arm32_hle_slot_t;
 
@@ -1115,7 +1121,7 @@ uint32_t arm32_hle_register(const char *name) {
     } else {
         hfn = find_host_fn(name, NULL);
     }
-    g_slots[id] = (arm32_hle_slot_t){ strdup(name), b, hfn, 0 };
+    g_slots[id] = (arm32_hle_slot_t){ strdup(name), b, hfn, !b && hfn && name[0] == 'v' && name[1] == 'k' ? (arm32_custom_fn)dm_vk32_bridge(name) : NULL, 0 };
     pthread_mutex_unlock(&g_slots_mu);
     return ARM32_HLE_BASE + id * 4;
 }
@@ -1127,6 +1133,7 @@ void arm32_hle_dispatch(uint32_t slot, arm32_ctx_t *ctx) {
         if (s->bridge->custom) { s->bridge->custom(ctx, s->host_fn); return; }
         if (s->host_fn && s->bridge->sig) { arm32_marshal_call(ctx, s->host_fn, s->bridge->sig); return; }
     }
+    if (s->vk) { s->vk(ctx, s->host_fn); return; }
     if (!s->seen) {
         s->seen = 1;
         LOG("[RED] arm32 UNBRIDGED HLE: %s (r0=%#x r1=%#x r2=%#x r3=%#x lr=%#x)%s",
