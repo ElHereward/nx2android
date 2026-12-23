@@ -27,7 +27,7 @@ mac-app/                                           gui/mac/             porter/
 | Setup: the check of the tools, their download, the saved paths | `doctor`, `tools`, `config` | `gui/`, Setup |
 | The device: name, picture, processor format, free storage | `devices --details` | x2arm |
 | Update the engine, change the driver of an app on the device | `host`, `driver` | this fork |
-| Icon: search, choose, cut | `port --icon` | x2arm |
+| Icon: search by the name of the game, choose, cut | `port --icon` | x2arm |
 | Logs, error report | `logs` | x2arm |
 
 ## The protocol
@@ -45,6 +45,7 @@ One JSON object per line in each direction. The app numbers its requests and mat
 - A slow request must not block the progress bar: each request has a thread.
 - **Only answers may reach stdout.** The backend replaces `sys.stdout` with `sys.stderr`, so that a stray `print` cannot break the protocol.
 - `reason` is a short name (`device`, `storage`, `keys`). The app turns it into a sentence in the user's language that says what to do. Without a known reason it shows the original text.
+- The app polls in a task of its own, not in the `.task` of a view, which may end when the window is hidden. While a job runs it holds an activity (`beginActivity`), or macOS slows down an app whose window is covered, and lets the Mac sleep.
 - End of stdin means: cancel the job, wait for it, exit.
 
 ## Games and files
@@ -117,6 +118,7 @@ They lie in the user's nx2android folder, `mac-app/`.
 - **`@State` does not compile there** with the current SDK, because it is a macro and its plugin comes only with Xcode. A type alias avoids it: `typealias Local = SwiftUI.State`, then `@Local private var`. For the same reason `ObservableObject` and `@Published` instead of `@Observable`.
 - `Info.plist` holds a hash of the sources, so the app compiles only when one changed. It is built in a temporary folder and renamed at the end.
 - Programs started from the Finder have a minimal `PATH`. `Info.plist` holds the path of the Python that compiled the app, and the backend adds the usual folders of Homebrew.
+- **macOS asks once before the app, or porter started by it, may read `~/Downloads`** (or the desktop, the documents, another volume), where `prod.keys` often lies. Until the user has answered, the read waits, and every game stays at "Reading the files". `Info.plist` holds a text that says why. The app is signed ad hoc, so macOS can ask again after it was compiled anew. A backend that ends stops its waiting questions.
 - Ignore SIGPIPE in the app, or writing to a backend that died ends the app without a message.
 - **It is an app for this computer.** For other people's, it must contain Python and be signed and notarized, or macOS refuses it. `packaging/build_bundle.py` stays the bundle for players, with the app in `gui/`.
 
@@ -125,6 +127,7 @@ They lie in the user's nx2android folder, `mac-app/`.
 - Left: all games with icon, title and state. Right: one game with a card for each step (game files, app, device), one main button that does everything that is missing, then icon, options and saves.
 - The main button changes its text with the state ("Port and install", "Install", "Show APK" without a device).
 - The window accepts dropped files. An empty window says what can be dropped.
+- A text field may not be in the window from the start: macOS gives it the focus and scrolls down to it. "Advanced" is therefore closed whenever a game is opened.
 - An error says what happened and what to do, and offers the report. The full output is one click away.
 - English and German, by the language of the system.
 
@@ -132,6 +135,8 @@ They lie in the user's nx2android folder, `mac-app/`.
 
 - `tests/test_mac_backend.py` tests the backend with a stand-in for porter: progress, cancel, error reasons, no key in a log, no lost file. No network and no device.
 - `python -m gui.mac --test-copy <folder>` makes a copy with its own bundle ID and one more source file (`mac-app/test/`). It reads commands from a file, draws its window with `cacheDisplay(in:to:)` and posts `NSEvent`s to itself, so the window can be checked without the permissions for screen recording and accessibility.
-- Limits of this: the sidebar can appear empty in such pictures. A `DragGesture` of SwiftUI did not react to such events; a small `NSView` with `mouseDown` and `mouseDragged` did. Dropping files from the Finder needs a test by hand.
+- Start the binary in the copy's `Contents/MacOS/` from a shell: it then has the shell's rights to read folders. With `open` macOS asks for them.
+- Limits of this: the list of the sidebar is drawn on its own, and its selected row can be black in the picture. A covered window is not drawn again (`front`). A `DragGesture` of SwiftUI did not react to such events; a small `NSView` with `mouseDown` and `mouseDragged` did. Dropping files from the Finder needs a test by hand.
 - An open sheet or file dialog blocks quitting. Make sure that the old test copy has ended before starting the new one, or you look at the old state.
 - Give the test copy its own folders (`NX2A_GAMES`, `NX2A_HOME`), so that a test neither overwrites a finished port nor touches a dump.
+- The options are remembered by the name of the folder: a test with the same game and the real `NX2A_HOME` changes the options of the real one. Take another folder name, or clean `mac-app/state.json` afterwards.
