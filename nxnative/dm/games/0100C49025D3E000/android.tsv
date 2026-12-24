@@ -5,7 +5,8 @@
 #   page, and that career loaded after a restart. No [RED] line.
 # - 30 fps by default; 60 on the Thor in the match (p99 22 to 25 ms), where the match clock ran 7.4 times real time (7.5 is right for halves of 6 minutes).
 # - Sound recorded (DM_AUDIO_DUMP, 91 s of a match with commentary): no repeated and no silent blocks, no clipping; 0 underruns after the start.
-# Not played: a match to its end, a career match, player career, Ultimate Team and everything online, the system driver.
+# - A whole match, 2 x 6 minutes: on the Odin 3 at 60 fps (p99 18 to 29 ms) to the menu after it, on the Thor at 30 fps into stoppage time. No [RED] line, 0 underruns.
+# Not played: a career match, player career, Ultimate Team and everything online, the system driver.
 status	playable
 tested	1.8d.6523 AYN Thor (Snapdragon 8 Gen 2, Adreno 740, Android 13), AYN Odin 3 (Snapdragon 8 Elite, Adreno 830, Android 15)
 readme_image	docs/images/ea-sports-fc-27.jpg
