@@ -15,6 +15,7 @@ app_category	public.app-category.role-playing-games
 pad_layout	full
 
 # ---- Versions ----
+build	v262144	1.2.0	main=aaaa1ed3b0a458d66ab322e166622286	sdk=d83a56a5558798414c78ec722867a7da
 build	v393216	1.4.0	main=3cfd457814dd647f4cd0f0ae9f9454d2	sdk=d83a56a5558798414c78ec722867a7da
 build	v524288	1.5.1	main=ace351a145c07a51f8e239666640a0d8	sdk=d83a56a5558798414c78ec722867a7da
 package	v524288
@@ -45,3 +46,8 @@ mem_used	0x4c00000
 # ---- Shader split (shader_split.py: GLSLC outputs in the technique files resources_nx/release/master/shader/*.tec and in main, each a single-stage program) ----
 shader_groups	/resources/=resources /resources_nx/=resourcesnx
 shader_note	FINAL FANTASY TACTICS - The Ivalice Chronicles shaders
+
+# ---- Frame rate ----
+# presents follow the display with a 30 fps ceiling, the default; the pause menu's choice of 60 lifts it (android.tsv DM_FPS_CHOICE)
+present_interval	display
+fps_ceiling	30
