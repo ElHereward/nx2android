@@ -437,7 +437,9 @@ static void clear_tex(const p_clear_tex *c) {
     VkCommandBuffer cb = vk_cmd(); vk_tex_prepare(cb, im); vk_img_barrier_all(cb); im->gpu_w = 1;
     VkImageSubresourceLayers l = sub_of(im, &c->view, c->has_view, c->r.zoffset);
     VkImageSubresourceRange rg = {l.aspectMask, l.mipLevel, 1, l.baseArrayLayer, im->layers > 1 ? (uint32_t)(c->r.depth ? c->r.depth : 1) : 1};
-    if (c->r.xoffset || c->r.yoffset || (uint32_t)c->r.width < (im->w >> l.mipLevel) || (uint32_t)c->r.height < (im->h >> l.mipLevel)) VKRED_ONCE(71, "partial texture clear: the whole level is cleared");
+    uint32_t lw = im->w >> l.mipLevel, lh = im->h >> l.mipLevel; if (!lw) lw = 1; if (!lh) lh = 1;
+    int part = c->r.xoffset || c->r.yoffset || (uint32_t)c->r.width < lw || (uint32_t)(c->r.height ? c->r.height : 1) < lh;
+    if (part && (!(im->aspect & VK_IMAGE_ASPECT_COLOR_BIT) || im->samples > 1)) { VKRED_ONCE(71, "partial texture clear: the whole level is cleared"); part = 0; }
     if (im->aspect & VK_IMAGE_ASPECT_COLOR_BIT) {
         VkClearColorValue v; memcpy(&v, c->c.u, 16);
         const vkfmt_t *f = vk_fmt(c->has_view && c->view.set_format ? c->view.format : c->tex->d.format);
@@ -446,7 +448,17 @@ static void clear_tex(const p_clear_tex *c) {
             // ClearColorImage encodes only an sRGB image; family backing is UNORM.
             for (int i = 0; i < 3; i++) { float x = fminf(fmaxf(v.float32[i], 0.0f), 1.0f); v.float32[i] = x <= 0.0031308f ? 12.92f * x : 1.055f * powf(x, 1.0f / 2.4f) - 0.055f; }
         }
-        vkCmdClearColorImage(cb, im->img, VK_IMAGE_LAYOUT_GENERAL, &v, 1, &rg);
+        if (part) {   // Vulkan clears whole levels only: a cleared image of the region's size is copied into it (Tactics Ogre: Reborn clears a part of a texture at its start)
+            uint32_t w = (uint32_t)c->r.width, h = (uint32_t)(c->r.height ? c->r.height : 1), n = (uint32_t)(c->r.depth ? c->r.depth : 1);
+            VkImage tmp = transfer_image(cb, im->fmt, w, h); if (!tmp) return;
+            VkImageSubresourceRange one = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+            vkCmdClearColorImage(cb, tmp, VK_IMAGE_LAYOUT_GENERAL, &v, 1, &one); vk_img_barrier_all(cb);
+            for (uint32_t i = 0; i < n; i++) {   // one copy a layer, or a slice of a 3D texture
+                VkImageSubresourceLayers dl = l; dl.layerCount = 1; if (im->layers > 1) dl.baseArrayLayer += i;
+                VkImageCopy cp = {{VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {0, 0, 0}, dl, {c->r.xoffset, c->r.yoffset, im->layers > 1 ? 0 : c->r.zoffset + (int32_t)i}, {w, h, 1}};
+                vkCmdCopyImage(cb, tmp, VK_IMAGE_LAYOUT_GENERAL, im->img, VK_IMAGE_LAYOUT_GENERAL, 1, &cp);
+            }
+        } else vkCmdClearColorImage(cb, im->img, VK_IMAGE_LAYOUT_GENERAL, &v, 1, &rg);
     }
     else { VkClearDepthStencilValue v = {c->c.f[0], c->c.u[1]}; rg.aspectMask = im->aspect; vkCmdClearDepthStencilImage(cb, im->img, VK_IMAGE_LAYOUT_GENERAL, &v, 1, &rg); }
     vk_img_barrier_all(cb);
