@@ -1,0 +1,12 @@
+# Tactics Ogre: Reborn on Android (keys in docs/ARCHITECTURE.md "Game profiles on Android"). The BL engine on SDK 13.3.0, NVN; 540 shaders, a part of them in Data/Shaders/Shader.dat
+# (shader_split.py bl_shader_archive). The profile is seedds/nxnative's, for update 1.0.7 here.
+# 2026-12-24, AYN Thor (Adreno 740, Android 13) and AYN Odin 3 (Adreno 830, Android 15), German, Turnip v27.0.0-R4-patch: update 1.0.7, only started, no [RED] line: the logos, the question about
+# the voices, the title menu (Odin 3). The logos take the same time at 30 and 60 fps. Not played: a new game, battles, saves; the sound was not recorded.
+status	boots
+tested	1.0.7 AYN Odin 3 (Snapdragon 8 Elite, Adreno 830, Android 15), AYN Thor (Snapdragon 8 Gen 2, Adreno 740, Android 13)
+package	org.nx2a.tacticsogrereborn
+readme_image	docs/images/tactics-ogre-reborn.jpg
+readme_tag	v0.5.1
+orientation	landscape
+pacing	fixed30
+env	DM_FPS_CHOICE=1
