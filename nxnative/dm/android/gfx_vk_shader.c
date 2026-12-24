@@ -884,7 +884,7 @@ static VkShaderModule vk_shader_module_(vkshader_t *s, uint64_t um, uint64_t im,
     if (s->stage == 1) vi = 0;
     if (s->stage != 1 || !vk_typed_color_output()) colors = 0;
     if (!(um | im | xo | (uint64_t)fd | (uint64_t)dual | (uint64_t)at | vi | colors) || !s->spv) return s->mod;
-    if (xo == 1u << 31) {   // DM_VK_SPV_ALT
+    if ((xo & 0xffff0000u) == 0x80f00000u) {   // DM_VK_SPV_ALT
         pthread_mutex_lock(&g_sh_mu); for (int i = 0; i < s->nvar; i++) if (s->var[i].um == 0 && s->var[i].im == 0 && s->var[i].xo == xo && s->var[i].colors == 0) { VkShaderModule m = s->var[i].mod; pthread_mutex_unlock(&g_sh_mu); return m; }
         VkShaderModule m = alt_module(s);
         if (s->nvar == s->cvar) { s->cvar = s->cvar ? s->cvar * 2 : 8; s->var = realloc(s->var, (size_t)s->cvar * sizeof *s->var); }
