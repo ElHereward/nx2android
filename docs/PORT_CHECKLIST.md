@@ -6,7 +6,7 @@ Left out because they have an official Android release: Unpacking (ported here a
 
 "Profile here": `nxnative/dm/games/<title ID>/` has the game's profile from nxnative. "Upstream profile": only seedds/nxnative has one, to read as a reference or starter, not to pull. "60 fps with X" is upstream's note: they run that update at 60 fps (30 on the Switch).
 
-**195 / 234 ported**
+**199 / 238 ported**
 
 - [x] 13 Sentinels: Aegis Rim (Asia) · `01008D7016438000`
 - [x] 13 Sentinels: Aegis Rim · `01003FC01670C000`
@@ -31,6 +31,10 @@ Left out because they have an official Android release: Unpacking (ported here a
 - [ ] Big Brain Academy: Brain vs. Brain · `0100620012D6E000` · profile here
 - [x] Blasphemous 2 · `010040801A4C8000`
 - [x] BLAZBLUE CENTRALFICTION Special Edition · `0100EE800C93E000`
+- [x] BLUE REFLECTION (Quartet) · `0100DBD024EF6005`
+- [x] BLUE REFLECTION RAY (Quartet) · `0100DBD024EF6003`
+- [x] BLUE REFLECTION SUN (Quartet) · `0100DBD024EF6004`
+- [x] BLUE REFLECTION: Second Light (Quartet) · `0100DBD024EF6002`
 - [ ] Brain Memory Training Academy · `0100F5D01DA3A000` · profile here
 - [x] Captain Toad: Treasure Tracker · `01009BF0072D4000`
 - [x] Cardfight!! Vanguard Dear Days 2 · `0100B6F01DAF6000`
