@@ -2,7 +2,7 @@
 # 2026-12-22, AYN Thor, German, Turnip Gen8 V39: 21,756 shaders, all translated, no [RED] line. Played: the logos, the first-run notices, the menus, the first case from its intro to the courtroom lobby, a save and its
 # loading after a restart. Sound recorded with DM_AUDIO_DUMP at 60 fps: 0 % repeated blocks. Not played: anything past the lobby, the other cases, the base game without the update.
 status	playable
-tested	1.1.0 AYN Thor (Snapdragon 8 Gen 2, Adreno 740, Android 13)
+tested	1.1.0 AYN Odin 3 (Snapdragon 8 Elite, Adreno 830, Android 15), AYN Thor (Snapdragon 8 Gen 2, Adreno 740, Android 13)
 package	org.nx2a.phoenixwright
 orientation	landscape
 # the game steps per frame: at 30 fps the intro, text and music cues run at half speed, so there is no 30 fps choice

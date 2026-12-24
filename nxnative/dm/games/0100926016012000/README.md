@@ -8,7 +8,7 @@
 | Status | **playable** |
 | Title ID | `0100926016012000` |
 | Tested with nx2android | `v0.5.1` |
-| Tested build and device | 1.11.0 AYN Thor (Snapdragon 8 Gen 2, Adreno 740, Android 13) |
+| Tested build and device | 1.11.0 AYN Odin 3 (Snapdragon 8 Elite, Adreno 830, Android 15), AYN Thor (Snapdragon 8 Gen 2, Adreno 740, Android 13) |
 | App package | `org.nx2a.powerwashsimulator` |
 
 The profile sets these for you (`android.tsv`); a player changes the pause menu ones in the game, and the env rows in the data pack's `env.txt`:
@@ -33,6 +33,7 @@ Read the profile's porting log in the comment header of [`android.tsv`](android.
 
 | Device | GPU | Vulkan driver | Game version | nx2android | Result |
 |---|---|---|---|---|---|
+| AYN Odin 3 (Android 15) | Adreno 830 | Mesa Turnip v27.0.0-R4-patch (`--vulkan-driver`) | 1.11.0 | `v0.5.1` | Only started: the logos and the licence agreement of the first start |
 | AYN Thor (Android 13) | Adreno 740 | Mesa Turnip Gen8 V39-patched (`--vulkan-driver`) | 1.11.0 | `v0.5.1` | Playable: the menus, the first career job (the van), its save and the save's return after a restart. Later jobs, the add-ons' content and online play were not tried |
 
 ## Options
