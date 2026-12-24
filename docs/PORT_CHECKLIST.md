@@ -60,7 +60,7 @@ Left out because they have an official Android release: Unpacking (ported here a
 - [x] Fate/Samurai Remnant · `01003AE01AA76000` · experimental
 - [x] FINAL FANTASY RESONANCE (Asian release) · `0100B8A026F14000` · needs a Turnip driver
 - [x] FINAL FANTASY RESONANCE · `0100606026F12000`
-- [x] FINAL FANTASY TACTICS - The Ivalice Chronicles · `010038B015560000` · profile here
+- [x] FINAL FANTASY TACTICS - The Ivalice Chronicles · `010038B015560000`
 - [x] FINAL FANTASY VI · `0100AA001415E000`
 - [x] FINAL FANTASY X/X-2 HD Remaster · `0100BC300CB48000`
 - [x] Fire Emblem Engage · `0100A6301214E000`

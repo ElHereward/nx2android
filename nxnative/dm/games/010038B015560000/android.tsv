@@ -2,5 +2,15 @@
 # The UI composite stores into its RGBA8 window image as r32ui from fragment shaders: DM_VK_UBWC bit 4 lists the integer formats on images flagged as images
 # (gfx_vk_tex.c), else the translucent UI comes out yellow and white. On the AYN Thor (Adreno 740, Turnip 27.0.0-R2), version 1.5.1: the initial settings,
 # the title and the prologue's first battle draw right at 60 fps. Not played further yet.
-status	experimental
+# 2026-12-24, AYN Thor (Android 13) and AYN Odin 3 (Adreno 830, Android 15), German, Turnip v27.0.0-R4-patch: update 1.2.0 with both bonus DLC, only started, no [RED] line at 30 fps: the logos,
+# the initial settings, the title menu (Thor). 1.2.0 has the job pool wake-up of the later versions at the same place (patches.py). The logos take the same time at 30 and 60 fps. At 60 the
+# yield watchdog names the main thread after 30 s: that is its wait for the next frame, not a hang (63 % of a core in all, 43 % at 30). Not played: battles, saves; the sound was not recorded.
+status	boots
+tested	1.2.0 AYN Odin 3 (Snapdragon 8 Elite, Adreno 830, Android 15), AYN Thor (Snapdragon 8 Gen 2, Adreno 740, Android 13)
+package	org.nx2a.finalfantasytactics
+readme_image	docs/images/final-fantasy-tactics.jpg
+readme_tag	v0.5.1
+orientation	landscape
+pacing	fixed30
+env	DM_FPS_CHOICE=1
 env	DM_VK_UBWC=7
