@@ -32,14 +32,14 @@ Read the profile's porting log in the comment header of [`android.tsv`](android.
 
 ## Frame rate
 
-- 30 fps by default; the pause menu's Frame rate row switches to 60. An AYN Thor holds 60 in a match, and the match clock runs at the same speed at both rates.
+- 30 fps by default; the pause menu's Frame rate row switches to 60. An AYN Thor and an AYN Odin 3 hold 60 in a match, and the match clock runs at the same speed at both rates.
 
 ## Tested devices
 
 | Device | GPU | Vulkan driver | Game version | nx2android | Result |
 |---|---|---|---|---|---|
-| AYN Thor (Android 13) | Adreno 740 | Mesa Turnip v27.0.0-R4-patch (`--vulkan-driver`) | 1.8d.6523 | `v0.5.1` | menus, a Classic Match with its presentation, sound, 60 fps |
-| AYN Odin 3 (Android 15) | Adreno 830 | Mesa Turnip v27.0.0-R4-patch (`--vulkan-driver`) | 1.8d.6523 | `v0.5.1` | menus, a Classic Match, a manager career begun, saved and loaded |
+| AYN Thor (Android 13) | Adreno 740 | Mesa Turnip v27.0.0-R4-patch (`--vulkan-driver`) | 1.8d.6523 | `v0.5.1` | menus, a whole Classic Match with its presentation, sound, 60 fps |
+| AYN Odin 3 (Android 15) | Adreno 830 | Mesa Turnip v27.0.0-R4-patch (`--vulkan-driver`) | 1.8d.6523 | `v0.5.1` | menus, a whole Classic Match at 60 fps, a manager career begun, saved and loaded |
 
 ## Options
 
@@ -49,4 +49,4 @@ Read the profile's porting log in the comment header of [`android.tsv`](android.
 
 - Offline only: the game says several times that it has no connection to EA's servers. Choose to play offline; online modes such as Ultimate Team do not work.
 - EA's user agreement at the first start is yours to answer.
-- Not played yet: a match to its end, a career match, player career.
+- Not played yet: a career match, player career.
