@@ -5,7 +5,7 @@
 
 | | |
 |---|---|
-| Status | **boots** |
+| Status | **wip** |
 | Title ID | `01002C9022770000` |
 | Tested with nx2android | `v0.5.1` |
 | Tested build and device | 1.0.8 AYN Thor (Snapdragon 8 Gen 2, Adreno 740, Android 13), AYN Odin 3 (Snapdragon 8 Elite, Adreno 830, Android 15) |
@@ -34,13 +34,14 @@ Read the profile's porting log in the comment header of [`android.tsv`](android.
 
 | Device | GPU | Vulkan driver | Game version | nx2android | Result |
 |---|---|---|---|---|---|
-| AYN Thor (Android 13) | Adreno 740 | Mesa Turnip v27.0.0-R4-patch (`--vulkan-driver`) | 1.0.8 | `v0.5.1` | Only started: the logos and the title menu are right |
+| AYN Thor (Android 13) | Adreno 740 | Mesa Turnip v27.0.0-R4-patch (`--vulkan-driver`) | 1.0.8 | `v0.5.1` | A saved game loaded, a short walk in a field at 30 fps: the picture is right |
 | AYN Odin 3 (Android 15) | Adreno 830 | Mesa Turnip v27.0.0-R4-patch (`--vulkan-driver`) | 1.0.8 | `v0.5.1` | Only started: the logos and the title menu are right |
 
 ## Options
 
+- **Docked mode** in the pause menu draws a sharper picture; an AYN Thor held 30 fps with it in the one field that was tried.
 - A Turnip driver (`--vulkan-driver`) is what was tried here. German, English, French and Spanish texts: `--language`.
 
 ## Quirks and known issues
 
-- Nothing after the title menu was played with this version yet: the picture above is the title.
+- Battles, towns, saving and films were not tried with this version yet. The picture above is the title.
