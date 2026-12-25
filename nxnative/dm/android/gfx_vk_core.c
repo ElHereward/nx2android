@@ -150,8 +150,10 @@ static void driver_row(void) {
 
 PFN_vkGetInstanceProcAddr vk_loader_gipa(void) { vk_init(); return p_vkGetInstanceProcAddr; }
 void *vk_loader_lib(void) { vk_init(); return g_vk_lib; }
+void vk_program_ahead_init(void);   // gfx_vk_exec_pipelines.inc
 void vk_init(void) {
     static int done; if (done) return; done = 1;
+    vk_program_ahead_init();   // here, as the first memory pool comes before the first SetShaders
     // DM_VK_DRIVER=<library>: a Vulkan driver the APK carries (Mesa's Turnip for Adreno; porter --vulkan-driver), loaded through libadrenotools (BSD-2-Clause), which the
     // APK carries beside it with its hook libraries: a second copy of the system's loader in a linker namespace of its own, whose driver is this library. The loader keeps
     // making the surface and the swapchain, which Turnip on Android has none of (the platform loader makes them over VK_ANDROID_native_buffer). TOTKDroid, a port of Tears
