@@ -1,6 +1,8 @@
 # Super Mario Sunshine (Super Mario 3D All-Stars) on Android (keys in docs/ARCHITECTURE.md "Game profiles on Android"): program 2 of 010049900F546000, port with --program 2
 # The first game here on NERD's Hagi: the GameCube code recompiled to arm64 in an LZ4-packed NRO. Steps per frame at 30 fps as on the Switch: no choice of 60.
-# 2026-12-23, only started (AYN Odin 3, AYN Thor): the logos and the intro film up to the welcome on Isle Delfino are right, no red line in the log. Nothing was played, no save made, the sound not checked by ear
+# 2026-12-23, only started (AYN Odin 3, AYN Thor): the logos and the intro film up to the welcome on Isle Delfino are right, no red line in the log. Nothing was played, no save made
+# 2026-12-25, AYN Odin 3: the sound crackled all the time. The rewriter wrote over a table the sound chip's resampler (main+0x75290) reads from a frame it has given back (patch_nso.py freed_below). Port again to get
+# the fix: a new host alone does not bring it. Recorded in three starts of 22 s each: kinks every 2.5 ms in 28 to 100 % of the 60 ms windows before, none that repeat after
 status	boots
 tested	1.1.4 AYN Odin 3 (Snapdragon 8 Elite, Adreno 830, Android 15), AYN Thor (Snapdragon 8 Gen 2, Adreno 740, Android 13)
 package	org.nx2a.supermariosunshine
