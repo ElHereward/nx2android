@@ -5,6 +5,7 @@
 # pacing fixed60: the game steps once per frame. Held at 30 fps its logos take 34 s, at 60 fps 21 s, so neither a 30 fps choice nor the governor's steps fit.
 # DM_MOVIE_ASYNC=1: the game sends a film's packets and copies its pictures in one loop. Decoded on that thread the opening film ran at 0.6 times its speed, and its sound had about 130 gaps, 13.7 s in 48 s.
 # With the decoder on threads of its own: full speed, one gap of 135 ms at the first logo (AYN Odin 3, sound recorded, 2026-12-25).
+# patches.py, 2026-12-25: the two threads' race for the frame counter held the title menu at 30 to 40 fps on the AYN Thor; 59 to 60 with the patch. Not checked on the AYN Odin 3.
 # Not played: everything after the title menu, saves, the film to its end.
 status	boots
 tested	1.01.19 AYN Odin 3 (Snapdragon 8 Elite, Adreno 830, Android 15), AYN Thor (Snapdragon 8 Gen 2, Adreno 740, Android 13)

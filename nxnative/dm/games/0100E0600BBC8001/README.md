@@ -29,6 +29,7 @@ Read the profile's porting log in the comment header of [`android.tsv`](android.
 ## Frame rate
 
 - 60 fps, fixed. The game moves one step per frame: held at 30 fps it runs at about half speed, so there is no 30 fps choice.
+- Builds before 2026-12-25 dropped to 30 to 40 fps at times, and to that part of the game's speed with it (seen in the title menu of the AYN Thor); since then it holds 59 to 60 there.
 
 ## Tested devices
 
