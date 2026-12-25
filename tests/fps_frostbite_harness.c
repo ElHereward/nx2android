@@ -33,6 +33,7 @@ int main(int argc, char **argv) {
     *(uint64_t *)(inst + 8) = which == 2 ? 0 : b + ti; put(cache, (uint64_t)(uintptr_t)inst); put(0x42000, (uint64_t)(uintptr_t)reg); put(0x42008, (uint64_t)(uintptr_t)reg);
     float *f = (float *)(inst + 0x34); int32_t *r = (int32_t *)(inst + 0x38); double *d = (double *)(reg + 8); *f = 30; *r = 30; d[0] = d[1] = 30;
     if (which == 5) base[0x2001 + sizeof "SimulationTimeSettingsX"] = 'X';   // not Frostbite
+    if (which == 6) { base[0x2001 + sizeof "SimulationTimeSettingsX"] = 'X'; m->key_page_off = 0; }   // a 32-bit main has no key page
     fps = 60; dm_fps_lock_tick();
     if (which == 0 || which == 4) {
         assert(*f == 60 && *r == 60 && d[0] == 60 && d[1] == 60 && writes == 4); dm_fps_lock_tick(); assert(writes == 4);
@@ -41,6 +42,6 @@ int main(int argc, char **argv) {
         d[0] = 0; fps = 60; dm_fps_lock_tick(); assert(d[0] == 0);                               // not set yet
     } else if (which == 2) assert(*f == 30 && *r == 30 && d[0] == 60);   // the cache word holds something else
     else if (which == 3) assert(*r == 60 && d[0] == 30);                 // two candidates: neither is written
-    else if (which == 5) assert(!writes);
+    else if (which == 5 || which == 6) assert(!writes);
     return 0;
 }
