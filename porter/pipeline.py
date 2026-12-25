@@ -3,7 +3,7 @@
 # the rewrite for DM_TARGET=android, the Vulkan shader bundle, the host built with the player's NDK, the APK, the data pack and the install.
 # Work files go where upstream's NSP script puts them, <game folder>/<title ID>_build/ (extract/, aoc/, shader/, logs/ are shared with an iOS build of the same folder),
 # with the Android ones in its android/ folder.
-import filecmp, hashlib, importlib.util, json, os, re, shlex, shutil, sys, time, traceback
+import filecmp, hashlib, importlib.util, json, os, re, shlex, shutil, struct, sys, time, traceback
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -1428,10 +1428,16 @@ class Port:
                              env=self.fps_env + font_env + zenv + (['DM_VK_MT_REPLAY=1'] if self.o.mt_replay else [])
                              + (['DM_MENU_BUTTON=0'] if self.o.no_menu_button else []) + ([f'DM_PRESENT_ASPECT={self.o.aspect}'] if self.o.aspect else [])
                              + ([f'DM_VK_DRIVER={driver_lib_name(self.o.vulkan_driver)}'] if self.o.vulkan_driver else []), settings={**self.cfg_settings, **(TOUCH_SETTINGS if self.o.touch else {})} or None,
-                             files={**self.fps_files, **font_files, **({'vk_pipelines.seed.bin': self.o.pipelines} if self.o.pipelines else {})}, profile_h=getattr(self, 'profile_h', None),
+                             files={**self.fps_files, **font_files, **({'vk_pipelines.seed.bin': self.o.pipelines} if self.o.pipelines else {}), **self.programs_file()}, profile_h=getattr(self, 'profile_h', None),
                              progress=lambda what: PROG.set(step=f'linking {what}'))
         self.data_path = dst; self.result['data'] = str(dst)
         PROG.end(f'{man["files"]:,} files, {man["bytes"] / 2**30:.1f} GB')
+
+    def programs_file(self):   # env DM_VK_PROGRAM_PREP=1 in android.tsv: the game's vertex / fragment pairs, which the host compiles before play (gfx_vk_exec_pipelines.inc PROGRAMS_MAGIC)
+        if 'DM_VK_PROGRAM_PREP=1' not in self.ap.env: return {}
+        pairs = sorted({tuple(int(k, 16) for k in ln.split('\t')[:2]) for ln in self.g.table('shader_pairs.tsv').read_text(encoding='utf-8').splitlines() if ln and not ln.startswith('#')})
+        out = self.aw / 'vk_programs.bin'; out.write_bytes(struct.pack('<4sI', b'PRG1', len(pairs)) + b''.join(struct.pack('<QQ', *p) for p in pairs))
+        return {'vk_programs.bin': out}
 
     def button_font(self):
         """The stand-in for the system's Nintendo extension shared font: the controller-button icons in game text (U+E0E0 = A; Super Mario Bros. Wonder's menus showed '?' without it), which

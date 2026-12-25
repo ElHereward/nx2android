@@ -8,7 +8,7 @@ Each game's `android.tsv` header is its porting log, and its page is for players
 
 | Game | Title ID | Tested on | Not played, notes |
 |---|---|---|---|
-| Animal Crossing: New Horizons (3.0.3, 3 DLC) | 01006F8002326000 | Thor, Odin 3 only started | everything after the first talk at the Nook Inc. counter. 30 fps. The profile existed |
+| Animal Crossing: New Horizons (3.0.3, 3 DLC) | 01006F8002326000 | Thor (a short stretch of play), Odin 3 only started | most of the game; the shaders prepared before play only on the Thor. 30 fps. The profile existed |
 | Atelier Sophie DX | 0100D8701421C000 | Thor; Odin 3 only started | battles, gathering, walking in the town. English: the game has no German |
 | Atelier Yumia | 0100544020572000 | Odin 3, Thor | Thor tuning: see Lessons |
 | BLUE REFLECTION (Quartet, 1.0.0) | 0100DBD024EF6005 | Thor, Odin 3, both only started | everything after the title. Port with `--program 5`. English: the collection has no German. 30 / 60 fps choice |
@@ -89,6 +89,7 @@ Odin 3 = AYN Odin 3 (Adreno 830, Android 15), Thor = AYN Thor (Adreno 740, Andro
   - **Textures in virtual pools:** one that lies in a virtual pool mapped 1:1 onto a physical one is uploaded at first use like any other. Before, lit surfaces and skin were black.
   - **Storage images over integer views** use the shader's integer variant, as sampled ones did. Before, faces, arms and legs were missing.
   - **`QueryMemory` reports a whole free gap** (`free_gap` in `hle_svc.c`), not one page: a game that walks its address space needs a few calls instead of millions. FC 27's first window comes after 1 s instead of 20.
+- **Shaders prepared before play** (2026-12-25, `DM_VK_PROGRAM_PREP`, ARCHITECTURE.md): a profile can have all its programs compiled once for each driver before the game starts, with the progress on the screen. Only Animal Crossing sets it: 0.43 s of pipeline builds in play instead of 13.7 s on the Thor. It saves stutter; a saving of power was not measured. Catching the programs when the game sets them was tried and dropped: the game sets about 2,940 at its start, and most were still waiting at their first draw.
 - **Frame rate choice for games with a host frame step** (2026-12-23, `fps_state_choice` in `hle_nvn.c`): Breath of the Wild follows the pause menu's 30 / 60.
 - **A poll that looks at an event between its yields** gets the back-off (2026-12-23, `hle_thread.c`): Super Mario Sunshine's intro film on the Thor took 155 % of a core before and 99 % after, 77 % with its profile's `DM_YIELD_BACKOFF=250:200`.
 - **Host:** thread handle races, file reads with options, the guest object map, socket event descriptors, cache storage limit, an empty text after a cancelled software keyboard, launch parameters for a program ported without its launcher (`DM_LAUNCH_PARAMS`: text, or 32-bit numbers with the app's language among them), a sleep in loops that wait by the clock (`DM_TICK_NAP`).
