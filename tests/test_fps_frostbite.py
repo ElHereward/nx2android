@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-CASES = {0: 'found and written', 2: 'another object in the cache word', 3: 'two regulators', 4: 'type info through a relocated pointer', 5: 'not Frostbite'}
+CASES = {0: 'found and written', 2: 'another object in the cache word', 3: 'two regulators', 4: 'type info through a relocated pointer', 5: 'not Frostbite', 6: 'a 32-bit main without a key page'}
 
 
 @unittest.skipUnless(shutil.which('cc') and sys.platform == 'darwin', "needs a C compiler and macOS's mach headers")

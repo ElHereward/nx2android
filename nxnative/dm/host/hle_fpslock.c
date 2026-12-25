@@ -240,7 +240,7 @@ static void fb_find_indirect_cache(const module_t *m, uint64_t size, uint64_t re
 
 static void fb_find(void) {
     module_t *m = NULL; for (int i = 0; i < g_nmod; i++) if (!strcmp(g_mod[i].name, "main")) m = &g_mod[i];
-    if (!m || !m->text_end || !m->ro_off || m->ro_off >= m->size) return;
+    if (!m || !m->text_end || !m->ro_off || m->ro_off >= m->size || m->key_page_off <= m->ro_off) return;   // no key page: a 32-bit main (GRANDIA), and the code searched for here is AArch64
     static const char cls[] = "SimulationTimeSettings";
     uint8_t *base = m->base, *ro = base + m->ro_off; uint64_t size = m->key_page_off;
     if (!memmem(ro, (size_t)(size - m->ro_off), "\0SimulationTimeSettings\0", sizeof cls + 1)) return;   // not Frostbite
