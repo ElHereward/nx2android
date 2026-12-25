@@ -46,4 +46,5 @@ Read the profile's porting log in the comment header of [`android.tsv`](android.
 ## Quirks and known issues
 
 - Only the start was seen yet: nothing was played, and no save was made.
+- The sound crackles in a port made before 2026-12-25. Port the game again: changing only the engine does not help.
 - The collection's own pause page on Minus is not shown: the game goes on at once.
