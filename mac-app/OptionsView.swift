@@ -100,6 +100,8 @@ struct OptionsCard: View {
         row(text("Frame counter", "Bildzähler")) { choice("fps") }
         row(text("Docked mode", "TV-Modus")) { choice("docked") }
         row(text("Record drawing on its own thread", "Zeichnen in eigenem Thread"), text("Faster in busy scenes, costs more battery.", "Schneller in vollen Szenen, kostet mehr Akku.")) { toggle("mtReplay") }
+        row(text("Prepare shaders", "Shader vorbereiten"), text("The first start with a driver takes some minutes, then new places stutter less. Not every game can do it; the log of the port says so.",
+                                                                "Der erste Start mit einem Treiber dauert einige Minuten, danach ruckeln neue Orte weniger. Nicht jedes Spiel kann das; das Protokoll der Portierung sagt es dann.")) { toggle("prepareShaders") }
         row(text("Game data on the device", "Spieldaten auf dem Gerät"), text("The SD card is slower to install. A folder must hold exactly the data of this version.",
                                                                        "Die Installation auf die SD-Karte dauert länger. Ein Ordner muss genau die Daten dieser Version enthalten.")) { DataPlace(game: game) }
         row(text("Version offset", "Versionszuschlag"), text("Raise it when the device refuses an older version.", "Erhöhe ihn, wenn das Gerät eine ältere Version ablehnt.")) {

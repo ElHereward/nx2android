@@ -264,6 +264,8 @@ static void prewarm_start(void) {
 // the player can go on at once (the rest then runs below the game's threads). No draw is left out or drawn differently, whatever the outcome here.
 #define PROGRAMS_MAGIC 0x31475250u   // "PRG1", the number of pairs, then the pairs (vertex key, fragment key; porter/pipeline.py programs_file)
 static uint64_t (*g_prep)[2]; static size_t g_prep_n; static size_t g_prep_next, g_prep_left; static uint64_t g_prep_t0; static uint8_t g_prep_hash[32];
+#define PREP_CACHE_MAX (192u << 20)   // a long list ends here: a cache over PCACHE_MAX_BYTES (256 MB) is not saved at all, and play adds to it (about 28 KB a pair with Turnip)
+static _Atomic size_t g_prep_built; static _Atomic int g_prep_full;
 __attribute__((weak)) void dm_prep_progress(int permille) { (void)permille; }   // front_android.c: 0..1000 the panel's bar, -1 done
 __attribute__((weak)) int dm_prep_background(void) { return 1; }                 // front_android.c: 1 once the player went on
 static void program_build(uint64_t vs, uint64_t fs) {
@@ -283,11 +285,14 @@ static void *program_prep_thread(void *arg) {
     for (;;) {
         if (!low && dm_prep_background()) { low = 1; setpriority(PRIO_PROCESS, 0, 10); if (me >= 3) break; }   // the player went on: three threads, below the game's
         size_t i = __atomic_fetch_add(&g_prep_next, 1, __ATOMIC_RELAXED); if (i >= g_prep_n) break;
-        program_build(g_prep[i][0], g_prep[i][1]);
+        if (!g_prep_full) {
+            program_build(g_prep[i][0], g_prep[i][1]); size_t bytes = 0;
+            if (++g_prep_built % 128 == 0 && vkGetPipelineCacheData(V.dev, V.pcache, &bytes, NULL) == VK_SUCCESS && bytes > PREP_CACHE_MAX) g_prep_full = 1;
+        }
         size_t left = __atomic_sub_fetch(&g_prep_left, 1, __ATOMIC_ACQ_REL);
         dm_prep_progress((int)((g_prep_n - left) * 1000 / g_prep_n));
         if (left) continue;
-        VKLOG("programs prepared: %zu in %.1f s (DM_VK_PROGRAM_PREP); not again with this driver", g_prep_n, (tick() - g_prep_t0) / 1e9);
+        VKLOG("programs prepared: %zu of %zu in %.1f s (DM_VK_PROGRAM_PREP)%s; not again with this driver", (size_t)g_prep_built, g_prep_n, (tick() - g_prep_t0) / 1e9, g_prep_full ? ", the cache is full" : "");
         void vk_pipeline_cache_save(void); void vk_prep_note(const uint8_t list[32]); vk_pipeline_cache_save(); vk_prep_note(g_prep_hash);
         dm_prep_progress(-1);
     }

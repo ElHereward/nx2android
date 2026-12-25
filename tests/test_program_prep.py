@@ -12,12 +12,25 @@ CLS = next(c for c in vars(pipeline).values() if isinstance(c, type) and 'progra
 
 
 class ProgramPrep(unittest.TestCase):
-    def files(self, d, env):
+    def files(self, d, env, option=False, source='a.bnsh#BNSH@0', **more):
         (d / 'shader_pairs.tsv').write_text('# kind: evidence\n00000000000000ff\t0000000000000002\n0000000000000001\t0000000000000003\n0000000000000001\t0000000000000003\n', encoding='utf-8')
-        return CLS.programs_file(SimpleNamespace(ap=SimpleNamespace(env=env), g=SimpleNamespace(table=lambda n: d / n), aw=d))
+        (d / 'shader_map.tsv').write_text('# keys\nx\t0\tvertex\t' + '0' * 15 + '1\t' + source + '\n', encoding='utf-8')
+        return CLS.programs_file(SimpleNamespace(ap=SimpleNamespace(env=env), o=SimpleNamespace(prepare_shaders=option), **more, g=SimpleNamespace(table=lambda n: d / n), aw=d))
 
     def test_list_only_for_a_profile_that_asks(self):
         with tempfile.TemporaryDirectory() as t: self.assertEqual(self.files(Path(t), ['DM_VK_ASYNC_PIPE=0']), {})
+
+    def test_option(self):   # --prepare-shaders: any NVN game; a game with a driver of its own has no list
+        from porter import cli
+        parse = lambda *a: pipeline.Options.from_args(cli._parser().parse_args(['port', 'x', *a])).prepare_shaders
+        self.assertTrue(parse('--prepare-shaders')); self.assertFalse(parse())
+        with tempfile.TemporaryDirectory() as t:
+            self.assertIn('vk_programs.bin', self.files(Path(t), [], True)); self.assertEqual(self.files(Path(t), [], True, gl=True), {}); self.assertEqual(self.files(Path(t), [], True, vk_guest=True), {})
+
+    def test_stand_ins_are_left_out(self):   # a vertex shader of its own has no real partner in the table
+        with tempfile.TemporaryDirectory() as t:
+            b = self.files(Path(t), [], True, source='/s/basic.nvn#GLSLC@0x0')['vk_programs.bin'].read_bytes()
+        self.assertEqual(struct.unpack('<I2Q', b[4:]), (1, 0xff, 2))
 
     def test_list_is_what_the_host_reads(self):
         with tempfile.TemporaryDirectory() as t:
