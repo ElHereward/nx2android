@@ -4,8 +4,10 @@
 # menu's Resolution and Detail distance rows. Five shaders differ between 1.0.7 and 1.0.8, the patched culling shader is the same.
 # 2026-12-23, AYN Thor (Adreno 740, Android 13) and AYN Odin 3 (Adreno 830, Android 15), German, Turnip v27.0.0-R4-patch: only started, from the first logo to the title menu, no [RED] line.
 # 30 and 60 fps on the Thor: Falcom's logo film takes 8.5 and 8.3 s, so it runs by the time that really passed.
-# Not played: everything after the title menu, so no 3D scene was seen with this build (the culling patch, the integer outputs and the demotions act only there); saves; films; sound.
-status	boots
+# 2026-12-25, the Thor with a saved game: loaded, a field, a short walk. Picture right, 30 fps held, no [RED] line. Docked draws 1600x900 and is sharper than handheld at the same GPU time (21.8 and
+# 21.7 ms). About 110% of a core. Docked is not the default here: only this one place was measured.
+# Not played: battles, towns, saving, films; the sound was not recorded.
+status	wip
 tested	1.0.8 AYN Thor (Snapdragon 8 Gen 2, Adreno 740, Android 13), AYN Odin 3 (Snapdragon 8 Elite, Adreno 830, Android 15)
 package	org.nx2a.trailsinthesky1st
 orientation	landscape
