@@ -5,7 +5,7 @@ from porter import config
 PAUSE = ('labels', 'rumble', 'overlay', 'fps', 'docked')   # the pause menu's first-launch settings the window offers (porter port --settings)
 TEXTS = {'language': '--language', 'driver': '--vulkan-driver', 'icon': '--icon', 'appName': '--app-name', 'package': '--package', 'version': '--version', 'aspect': '--aspect',
          'sharedFont': '--shared-font'}
-SWITCHES = {'fps60': '--fps60', 'touch': '--touch', 'mtReplay': '--mt-replay', 'debug': '--debug'}
+SWITCHES = {'fps60': '--fps60', 'touch': '--touch', 'mtReplay': '--mt-replay', 'prepareShaders': '--prepare-shaders', 'debug': '--debug'}
 NUMBERS = {'program': '--program', 'vercode': '--vercode-offset', 'aliasHeadroom': '--alias-headroom', 'stackHeadroom': '--stack-headroom'}
 INSTALL_ONLY = ('romfsAt', 'romfsPush')   # they do not change the port
 KINDS = {**dict.fromkeys((*TEXTS, 'romfsAt'), str), **dict.fromkeys((*SWITCHES, *PAUSE, 'menuButton', 'romfsPush', 'experimental'), bool), **dict.fromkeys(NUMBERS, int), 'mods': list}
