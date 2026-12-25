@@ -61,7 +61,7 @@ void mtl_queue_forget(uint64_t serial) {   // caller holds the submission lock
     if (g_active_queue == q) { g_active_queue = NULL; state_reset(); }
     free(q);
 }
-static void prewarm_start(void); static void program_prep_start(void); static void compute_warm_start(void); static void build_dump(void); static void cskip_load(void);
+static void prewarm_start(void); static void program_prep_start(void); static void program_ahead_start(void); static void compute_warm_start(void); static void build_dump(void); static void cskip_load(void);
 static uint64_t g_set_epoch = 1;   // the submission the descriptor set cache belongs to (stage_set)
 static int32_t g_pass_bb[4];   // bounding box of the scissors the open pass's draws used (x0 y0 x1 y1)
 static int g_cb_draws;   // draws in the command buffer being recorded (vk_cmd_split after DM_VK_CB_DRAWS draws, 0 = never)
