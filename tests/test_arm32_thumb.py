@@ -33,19 +33,19 @@ class Cuts(unittest.TestCase):
                 packed = nso_syms.lz4.block.compress(seg, store_size=False)
                 struct.pack_into('<III', h, 0x10 + i * 0x10, at, mem, len(seg)); struct.pack_into('<I', h, 0x60 + i * 4, len(packed)); at += len(packed); body += packed
             struct.pack_into('<I', h, 0xc, 7); struct.pack_into('<I', h, 0x3c, 0x40)
-            nso = Path(t) / 'main'; nso.write_bytes(bytes(h) + body); table_file = Path(t) / 'patches.py'; table_file.write_text(f'CUTS = {table!r}\n')
+            nso = Path(t) / 'main'; nso.write_bytes(bytes(h) + body); table_file = Path(t) / 'patches.py'; table_file.write_text(f'CUTS = {table!r}\n', encoding='utf-8')
             out = thumb.cut(str(nso), [str(table_file)], str(Path(t) / 'cut'))
             return nso_syms.load(out), nso_syms.load(nso), out == str(nso)
 
     def test_applied_to_its_build(self):
-        cut, was, same = self.run_on({'ab' * 16: [(4, '1eff2fe1', '0000a0e1', 'return → nop')]})
+        cut, was, same = self.run_on({'ab' * 16: [(4, '1eff2fe1', '0000a0e1', 'return to nop')]})
         self.assertFalse(same); self.assertEqual(cut, was[:4] + bytes.fromhex('0000a0e1') + was[8:])
 
     def test_other_build_untouched(self):
-        self.assertTrue(self.run_on({'cd' * 16: [(4, '1eff2fe1', '0000a0e1', 'return → nop')]})[2])
+        self.assertTrue(self.run_on({'cd' * 16: [(4, '1eff2fe1', '0000a0e1', 'return to nop')]})[2])
 
     def test_other_code_refused(self):
-        with self.assertRaisesRegex(ValueError, '0x4'): self.run_on({'ab' * 16: [(4, '00000000', '0000a0e1', 'return → nop')]})
+        with self.assertRaisesRegex(ValueError, '0x4'): self.run_on({'ab' * 16: [(4, '00000000', '0000a0e1', 'return to nop')]})
 
 
 if __name__ == '__main__': unittest.main()
