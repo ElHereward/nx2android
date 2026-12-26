@@ -121,7 +121,7 @@ static inline int hud_build(const hud_font *f, const hud_info *h, int opts, floa
     int o = ol >= FPSO_THIN ? ol - FPSO_NONE : 0; float ox = (float)(3 * s);   // (the letters' cells reach out of the box by the outline's room at most)
     pl->box[0] = fmaxf(0, x0 - ox); pl->box[1] = fmaxf(0, y0 - ox); pl->box[2] = fminf(W, x0 + (float)bw + ox); pl->box[3] = fminf(H, y0 + (float)bh + ox);
     hud_list l = {q, 0, cap, f};
-    if (ol == FPSO_BOX) hud_box_(&l, x0, y0, x0 + (float)bw, y0 + (float)bh, (float)(3 * s), dark, 150);
+    if (ol == FPSO_BOX) hud_box_(&l, x0, y0, x0 + (float)bw, y0 + (float)bh, (float)(3 * s), dark, 190);
     for (int pass = o ? 0 : 1; pass < 2; pass++) {   // the outlines under every letter
         int set = pass ? 0 : o; float x = x0 + (float)pad, base = y0 + (float)(pad + 9 * s);
         for (int i = 0; i < nr; i++) {
@@ -144,7 +144,7 @@ static inline int hud_build(const hud_font *f, const hud_info *h, int opts, floa
     if (gr) {
         pl->graph[0] = x0 + (float)(line ? bw - pad - gw : pad); pl->graph[1] = y0 + (float)(bh - pad - gh); pl->graph[2] = pl->graph[0] + (float)gw; pl->graph[3] = pl->graph[1] + (float)gh;
         pl->graph_line = s > 2 ? s - 1 : s;
-        if (ol != FPSO_BOX) hud_box_(&l, pl->graph[0] - (float)s, pl->graph[1] - (float)s, pl->graph[2] + (float)s, pl->graph[3] + (float)s, (float)s, dark, 150);   // (without the block: a backdrop for the line alone)
+        if (ol != FPSO_BOX) hud_box_(&l, pl->graph[0] - (float)s, pl->graph[1] - (float)s, pl->graph[2] + (float)s, pl->graph[3] + (float)s, (float)s, dark, 190);   // (without the block: a backdrop for the line alone)
     }
     return l.n;
 }
