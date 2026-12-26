@@ -2,6 +2,7 @@
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -41,13 +42,16 @@ int main(void) {
 '''
 
 
+SAN = [] if sys.platform == 'win32' else ['-fsanitize=address,undefined']   # MinGW ships no sanitizer libraries
+
+
 @unittest.skipUnless(shutil.which('cc'), 'needs a C compiler')
 class OfflineWebSession(unittest.TestCase):
     def test_life(self):
         with tempfile.TemporaryDirectory() as t:
             t = Path(t); (t / 'hle.h').write_text(HLE_H, encoding='utf-8'); (t / 'hle_web.c').write_text((HOST / 'hle_web.c').read_text(encoding='utf-8'), encoding='utf-8')
             (t / 't.c').write_text(CODE, encoding='utf-8')
-            subprocess.run(['cc', '-std=gnu11', '-O1', '-g', '-Wall', '-Wno-unused-function', '-Werror', '-fsanitize=address,undefined', f'-I{t}', t / 't.c', '-o', t / 't', '-lpthread'], check=True)
+            subprocess.run(['cc', '-std=gnu11', '-O1', '-g', '-Wall', '-Wno-unused-function', '-Werror', *SAN, f'-I{t}', t / 't.c', '-o', t / 't', '-lpthread'], check=True)
             r = subprocess.run([t / 't'], capture_output=True, text=True, timeout=20)
             self.assertEqual(r.returncode, 0, r.stderr[-2000:])
 
