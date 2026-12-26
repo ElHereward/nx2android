@@ -1018,8 +1018,8 @@ NVN(nvnQueueFinish, void, NVNqueue *q) { (void)q; uint64_t t0 = now_ns(); nvn_dr
 
 // ---------- Command buffer: record into the game's command memory, perform CPU-visible side effects at submit ----------
 #include "nvn_discard.h"
-static int disc_on(void) { static int on = -1; if (on < 0) { const char *e = getenv("DM_VK_DISCARD"); on = e && atoi(e) != 0; } return on; }   // DM_VK_DISCARD=1: discarded targets are not stored
-static void disc_op(cmd_t *o, uint32_t op) { if (disc_on()) nvn_disc_op(&o->disc, op); }
+static int disc_on(void) { const char *e = getenv("DM_VK_DISCARD"); return e && atoi(e) != 0; }   // DM_VK_DISCARD=1 (live, taken by each recording as it begins): discarded targets are not stored
+static void disc_op(cmd_t *o, uint32_t op) { if (o->disc.on) nvn_disc_op(&o->disc, op); }
 #define CB(c) ((cmd_t *)(c))
 // Room kept at the segment end after every record but the END: one JUMP. The END needs none (nothing follows it), and every other record is at least 16 bytes, so a JUMP
 // only ever stands where a record was to go: linking never writes past the bytes the recording takes in one piece, which is what GetCommandMemoryUsed reports and games size
@@ -1179,7 +1179,7 @@ NVN(nvnCommandBufferBeginRecording, void, NVNcommandBuffer *c) {
     if (o->recording) LOG("[RED] BeginRecording re-entered");
     // Each control-owned recording needs its own host chain and guest anchor. Multiple cached handles must not share an overflow segment reclaimed by just one handle's control range.
     if (!o->recording && o->host_control) { o->cur = o->end = NULL; o->ctl_anchor = 0; }
-    nvn_disc_reset(&o->disc);
+    nvn_disc_reset(&o->disc); o->disc.on = (uint8_t)disc_on();
     o->recording = 2;   // 2: recording, no command yet (cmd_alloc sets begin)
 }
 NVN(nvnCommandBufferEndRecording, NVNcommandHandle, NVNcommandBuffer *c) {
@@ -1263,7 +1263,7 @@ static const tex_t *tex_snap(void *rec_, size_t off, int k, const NVNtexture *t,
 NVN(nvnCommandBufferSetRenderTargets, void, NVNcommandBuffer *c, int n, const NVNtexture *const *ct, const NVNtextureView *const *cv,
     const NVNtexture *dt, const NVNtextureView *dv) {
     if (n < 0 || n > 8) { LOG("[RED] SetRenderTargets count %d", n); n = n < 0 ? 0 : 8; }
-    p_set_rt *r = REC_SNAP(c, OP_SET_RT, p_set_rt, n + 1); r->n = n; if (disc_on()) nvn_disc_set_rt(&CB(c)->disc, r);
+    p_set_rt *r = REC_SNAP(c, OP_SET_RT, p_set_rt, n + 1); r->n = n; if (CB(c)->disc.on) nvn_disc_set_rt(&CB(c)->disc, r);
     for (int i = 0; i < n; i++) { r->color[i] = ct ? tex_snap(r, SNAP_OFF(p_set_rt), i, ct[i], (uint64_t)__builtin_return_address(0)) : NULL; copy_view(&r->cview[i], &r->has_cview[i], cv ? cv[i] : NULL); }
     r->depth = tex_snap(r, SNAP_OFF(p_set_rt), n, dt, (uint64_t)__builtin_return_address(0)); copy_view(&r->dview, &r->has_dview, dv);
 }
@@ -3083,8 +3083,8 @@ NVN(nvnCommandBufferSetSubpixelPrecisionBias, void, NVNcommandBuffer *c, int x, 
 NVN(nvnCommandBufferSetTiledCacheAction, void, NVNcommandBuffer *c, NVNtiledCacheAction a) { (void)c; (void)a; }        // Tegra tiled cache hint, no Metal equivalent
 // A bound target's contents may be discarded: they are undefined afterwards, so keeping them is correct, and the default; with DM_VK_DISCARD=1 they are not stored (nvn_discard.h) (The Great Ace Attorney Chronicles discards colour target 0)
 uint64_t g_nvn_discards[2];   // calls of DiscardColor / DiscardDepthStencil (counted for the Android backend's log)
-NVN(nvnCommandBufferDiscardColor, void, NVNcommandBuffer *c, int i) { g_nvn_discards[0]++; if (disc_on() && i >= 0 && i < 8) nvn_disc_target(&CB(c)->disc, 1u << i); }
-NVN(nvnCommandBufferDiscardDepthStencil, void, NVNcommandBuffer *c) { g_nvn_discards[1]++; if (disc_on()) nvn_disc_target(&CB(c)->disc, DISC_DEPTH); }
+NVN(nvnCommandBufferDiscardColor, void, NVNcommandBuffer *c, int i) { g_nvn_discards[0]++; if (CB(c)->disc.on && i >= 0 && i < 8) nvn_disc_target(&CB(c)->disc, 1u << i); }
+NVN(nvnCommandBufferDiscardDepthStencil, void, NVNcommandBuffer *c) { g_nvn_discards[1]++; if (CB(c)->disc.on) nvn_disc_target(&CB(c)->disc, DISC_DEPTH); }
 NVN(nvnCommandBufferSetTiledCacheTileSize, void, NVNcommandBuffer *c, int w, int h) { (void)c; (void)w; (void)h; }
 NVN_NOPROTO(nvnCommandBufferSetColorReductionEnable, void, NVNcommandBuffer *c, uint32_t en) { (void)c; (void)en; }   // color compression hints
 NVN_NOPROTO(nvnCommandBufferSetColorReductionThresholds, void, NVNcommandBuffer *c, int cls, const int *t) { (void)c; (void)cls; (void)t; }

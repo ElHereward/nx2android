@@ -144,7 +144,11 @@ static void disc_close(void) {   // its stretch is over (the next SET_RT)
     if (g_disc.mask && g_disc.passes == 1 && disc_hist_note(&g_disc.h, g_disc.key, 1)) { static int said; if (said++ < 24) VKLOG("discarded targets %#x of a %ux%u pass (colour format %d, depth format %d): not stored from now on", g_disc.mask, S.pass_w, S.pass_h, S.cfmt[0], S.dfmt); }
     g_disc.mask = 0; g_disc.passes = g_disc.left_out = 0;
 }
-static void disc_open(const p_set_rt *r) { g_disc.mask = (uint32_t)r->discard_c | (r->discard_d ? DISC_DEPTH : 0); if (g_disc.mask) g_disc.key = disc_key(r); }
+static void disc_open(const p_set_rt *r) {
+    g_disc.mask = (uint32_t)r->discard_c | (r->discard_d ? DISC_DEPTH : 0); if (!g_disc.mask) return;
+    const char *e = getenv("DM_VK_DISCARD"); if (!e || atoi(e) == 0) { g_disc.mask = 0; return; }   // (switched off since the recording)
+    g_disc.key = disc_key(r);
+}
 static void disc_commit(void) {   // a pass begins
     if (!g_disc.mask) return;
     if (g_disc.passes++) {   // the host cut the stretch: this pass goes on with what the first one left

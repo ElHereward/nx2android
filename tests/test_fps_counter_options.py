@@ -1,4 +1,4 @@
-"""The Android frame rate counter's options: the menu table (4 tabs), the settings.txt keys and the packed state."""
+"""The Android frame rate counter's options: the menu table (six tabs), the settings.txt keys and the packed state."""
 from pathlib import Path
 import shutil
 import subprocess
@@ -41,19 +41,19 @@ int dm_overlay_custom(int l, int c, float *x, float *y, float *s) { (void)l; (vo
 static int parse(const char *line) { return fps_opt_parse(line); }
 int main(int argc, char **argv) {
     assert(argc == 2);   // a scratch file in the test's own folder (tmpfile() on MinGW with msvcrt makes it in the drive's root)
-    // four tabs, nine logical rows each (fixed 5-row viewport with scroll); the Counter tab: the twelve rows, the default ones first
-    // the Style tab: the five choices then blanks
-    assert(OVM_TABS == 4 && OVM_PER_TAB == 12 && OVM_ROWS == 14);
-    assert(ov_menu_item(0, 0) == OVM_TAB && ov_menu_item(3, 13) == OVM_RESUME);
-    assert(ov_menu_item(1, 1) == OVM_FPS && ov_menu_item(0, 2) == OVM_TOUCH && ov_menu_item(0, 3) == OVM_MENU_BTN && ov_menu_item(0, 6) == OVM_ZONE && ov_menu_item(0, 9) == OVM_AUDIO && ov_menu_item(1, 4) == OVM_DISPLAY && ov_menu_item(1, 5) == OVM_MODE && ov_menu_item(1, 6) == OVM_EXPORT && ov_menu_item(1, 7) == OVM_IMPORT && ov_menu_item(1, 8) == OVM_DELETE && ov_menu_item(1, 9) == OVM_SYNC && ov_menu_item(1, 10) == -1 && ov_menu_item(1, 11) == -1);
-    const int counter[12] = {OVM_ROW_FPS, OVM_ROW_PWR, OVM_ROW_TIME, OVM_ROW_LOW, OVM_ROW_FT, OVM_ROW_GRAPH, OVM_ROW_GPU, OVM_ROW_CPU, OVM_ROW_SOC, OVM_ROW_BAT, OVM_ROW_EPF, OVM_ROW_DRV}, style[6] = {OVM_LAYOUT, OVM_POS, OVM_SIZE, OVM_COLOUR, OVM_OUTLINE, -1};
-    for (int r = 0; r < 12; r++) assert(ov_menu_item(2, r + 1) == counter[r]);
-    for (int r = 0; r < 6; r++) assert(ov_menu_item(3, r + 1) == style[r]);
+    // six tabs, the FPS tab: the master switch, then the twelve rows, the default ones first; the Style tab: the five choices then blanks
+    assert(OVM_TABS == 6 && OVM_PER_TAB == 13 && OVM_ROWS == 15 && OVM_ROWS - 1 + 1 < 16);   // (the highlighted row + 1 has four bits)
+    assert(ov_menu_item(0, 0) == OVM_TAB && ov_menu_item(OVM_T_STYLE, OVM_ROWS - 1) == OVM_RESUME && ov_menu_item(OVM_TABS, 1) == -1);
+    const int counter[13] = {OVM_FPS, OVM_ROW_FPS, OVM_ROW_PWR, OVM_ROW_TIME, OVM_ROW_LOW, OVM_ROW_FT, OVM_ROW_GRAPH, OVM_ROW_GPU, OVM_ROW_CPU, OVM_ROW_SOC, OVM_ROW_BAT, OVM_ROW_EPF, OVM_ROW_DRV}, style[6] = {OVM_LAYOUT, OVM_POS, OVM_SIZE, OVM_COLOUR, OVM_OUTLINE, -1};
+    for (int r = 0; r < 13; r++) assert(ov_menu_item(OVM_T_FPS, r + 1) == counter[r]);
+    for (int r = 0; r < 6; r++) assert(ov_menu_item(OVM_T_STYLE, r + 1) == style[r]);
+    for (int t = 0; t < OVM_TABS; t++) assert(ov_menu_tab_of(ov_menu_tab_bits(t) | 0x70000000 | 7 << 24 | 0xf0) == t);   // the tab's bits, among others
+    // every item but Resume and the tabs' row is in exactly one tab
+    for (int it = 0; it < OVM_RESUME; it++) { int n = 0; for (int t = 0; t < OVM_TABS; t++) for (int r = 0; r < OVM_PER_TAB; r++) n += OVM_TAB_ITEMS[t][r] == it; assert(n == 1); }
     // a row's bit is its item's distance from OVM_ROW_FPS (gfx_vk_present.c draws the switch from it)
     assert(1 << (OVM_ROW_PWR - OVM_ROW_FPS) == FPSO_PWR && 1 << (OVM_ROW_TIME - OVM_ROW_FPS) == FPSO_TIME && 1 << (OVM_ROW_EPF - OVM_ROW_FPS) == FPSO_EPF && 1 << (OVM_ROW_FT - OVM_ROW_FPS) == FPSO_FT && 1 << (OVM_ROW_GRAPH - OVM_ROW_FPS) == FPSO_GRAPH
            && 1 << (OVM_ROW_LOW - OVM_ROW_FPS) == FPSO_LOW && 1 << (OVM_ROW_CPU - OVM_ROW_FPS) == FPSO_CPU && 1 << (OVM_ROW_GPU - OVM_ROW_FPS) == FPSO_GPU);
-    assert(ov_menu_item(3, 6) == -1 && ov_menu_item(3, 7) == -1 && ov_menu_item(3, 8) == -1 && ov_menu_item(3, 9) == -1);
-    assert(!strcmp(OVM_TAB_NAMES[2], "Counter") && !strcmp(OVM_TAB_NAMES[3], "Style"));
+    assert(!strcmp(OVM_TAB_NAMES[OVM_T_FPS], "FPS") && !strcmp(OVM_TAB_NAMES[OVM_T_STYLE], "Style"));
     float p[4] = {0, 0, 1000, 700};
     for (int t = 0; t < OVM_TABS; t++) { float r[4]; ov_menu_rowrect(p, 0, r); assert(ov_menu_tab_at(r[0] + (t + 0.5f) * r[2] / OVM_TABS, p) == t); }
     // the defaults: the frame rate, the draw and the play time left

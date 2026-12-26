@@ -158,19 +158,36 @@ static void fps_opt_write(FILE *f) {   // (every key: a file without them is the
     int o = atomic_load(&g_fps_opts);
     fprintf(f, "fps_rows=%d\nfps_pos=%d\nfps_colour=%d\nfps_outline=%d\nfps_size=%d\nfps_layout=%d\n", fpso_rows(o), fpso_pos(o), fpso_colour(o), fpso_outline(o), fpso_size(o), fpso_layout(o));
 }
-static int fps_opt_press(int item) {   // a menu item of the Counter or Style tab: 1 when it changed an option
+static int fps_opt_press(int item) {   // a menu item of the FPS or Style tab: 1 when it changed an option
     int o = atomic_load(&g_fps_opts), n = fpso_step(o, item);
     if (n == o) return 0;
     atomic_store(&g_fps_opts, n); atomic_fetch_add(&g_fps_ver, 1); return 1;
 }
 // FPS_OPTS_END
+// ---- the pause menu's Power tab: switches that save power in every game, off unless the profile sets them (docs/ARCHITECTURE.md, Power tab). Each is a live DM_ switch; on means it
+// saves, whatever value the profile gave it (DM_SVC_SPIN: 0 and 2 save, 1 does not). settings.txt keeps the player's own choice only: without one the profile's value holds
+// POWER_BEGIN
+enum { POWER_N = OVM_PW_WAITS - OVM_PW_OUTPUT + 1 };
+static const struct { const char *key, *env, *off, *on; } POWER[POWER_N] = {{"power_output", "DM_VK_PRESENT_DRAW", "0", "1"}, {"power_buffers", "DM_VK_DISCARD", "0", "1"}, {"power_waits", "DM_SVC_SPIN", "1", "2"}};
+static int g_power_chosen[POWER_N]; static char g_power_own[POWER_N][8];   // the player chose it; the profile's own value, where that one saves already
+static int power_on(int k) { const char *e = getenv(POWER[k].env); return e && *e && strcmp(e, POWER[k].off) != 0; }
+static void power_init(void) { for (int k = 0; k < POWER_N; k++) snprintf(g_power_own[k], sizeof g_power_own[k], "%s", power_on(k) ? getenv(POWER[k].env) : POWER[k].on); }   // before settings.txt
+static void power_set(int k, int on) { g_power_chosen[k] = 1; setenv(POWER[k].env, on ? g_power_own[k] : POWER[k].off, 1); }
+static int power_parse(const char *line) {   // one settings.txt line: 1 when it was one of these
+    for (int k = 0; k < POWER_N; k++) { size_t n = strlen(POWER[k].key); if (!strncmp(line, POWER[k].key, n) && line[n] == '=') { power_set(k, atoi(line + n + 1) != 0); return 1; } }
+    return 0;
+}
+static void power_write(FILE *f) { for (int k = 0; k < POWER_N; k++) if (g_power_chosen[k]) fprintf(f, "%s=%d\n", POWER[k].key, power_on(k)); }
+// POWER_END
+int dm_overlay_power(int item) { return item >= OVM_PW_OUTPUT && item <= OVM_PW_WAITS && power_on(item - OVM_PW_OUTPUT); }   // gfx_vk_present.c: the row's switch
 int dm_fps_opts(void) { return atomic_load(&g_fps_opts); }   // gfx_vk_present.c: the counter's options, packed (fpso_*)
 static void settings_load(void) {
     char p[600]; snprintf(p, sizeof p, "%s/settings.txt", g_root); FILE *f = fopen(p, "r"); char line[128]; int seen_overlay = 0, seen_touch = 0;
+    power_init();
     while (f && fgets(line, sizeof line, f)) { int v; if (sscanf(line, "overlay=%d", &v) == 1) { atomic_store(&g_set_overlay, v != 0); seen_overlay = 1; } else if (sscanf(line, "rumble=%d", &v) == 1) atomic_store(&g_set_rumble, v != 0);
         else if (sscanf(line, "touch=%d", &v) == 1) { atomic_store(&g_set_touch, v != 0); seen_touch = 1; }
         else if (sscanf(line, "fps=%d", &v) == 1) atomic_store(&g_set_fps, v != 0);
-        else if (fps_opt_parse(line)) {}
+        else if (fps_opt_parse(line) || power_parse(line)) {}
         else if (sscanf(line, "sr=%d", &v) == 1) atomic_store(&g_set_sr, v != 0);
         else if (sscanf(line, "sharpness=%d", &v) == 1) atomic_store(&g_set_sharp, v < 0 ? 0 : v > 100 ? 100 : v / 25 * 25);
         else if (sscanf(line, "docked=%d", &v) == 1) { if (!opmode_locked()) setenv("DM_OPMODE", v ? "1" : "0", 1); }   // over env.txt's (unless DM_OPMODE_LOCK): the host reads it once, at its first query
@@ -207,6 +224,7 @@ static void settings_save(void) {
     if (fps_choice()) fprintf(f, "fps_target=%d\n", dm_overlay_rate60() ? 60 : 30);
     fprintf(f, "render_scale=%d\n", OV_RES_PCT[dm_overlay_res()]);
     fps_opt_write(f);
+    power_write(f);
     if (atomic_load(&g_set_labels) >= 0) fprintf(f, "labels=%d\n", atomic_load(&g_set_labels));   // (only once the player chose: until then env.txt decides)
     fprintf(f, "touch=%d\n", atomic_load(&g_set_touch));
     fprintf(f, "menu_autohide=%d\n", atomic_load(&g_set_menu_autohide));
@@ -794,9 +812,8 @@ static void *temp_watch(void *a) {
     return NULL;
 }
 
-// ---- the pause menu: the game is held while it is open; touches and a controller's keys go to it. Two tabs (overlay_layout.h OVM_TAB_ITEMS): the gamepad's
-// settings (shown, opacity, the layout editor, rumble, a controller's face buttons) and the game's (the frame rate counter, the mode, exporting and importing the save);
-// Resume under them ----
+// ---- the pause menu: the game is held while it is open; touches and a controller's keys go to it. Its tabs (overlay_layout.h
+// OVM_TAB_ITEMS) hold one subject each: the gamepad, the game's picture and sound, the power switches, the saves, the overlay and its look; Resume under them ----
 static _Atomic int g_menu_hi = -1, g_menu_tab;   // the highlighted row (a controller's selection, or the row a finger is on), -1 none; the open tab
 static _Atomic int g_menu_scroll;
 int dm_menu_scroll_position(void) { return atomic_load(&g_menu_scroll); }
@@ -813,9 +830,9 @@ int dm_menu_state(void) {
     if (atomic_load(&g_edit)) return OVE_ST | atomic_load(&g_ed_st);
     if (atomic_load(&g_sp_on)) return OVS_ST | (atomic_load(&g_sp_hi) + 1) << 4 | (atomic_load(&g_sp_ver) & 255) << 20;
     return atomic_load(&g_set_overlay) | atomic_load(&g_set_rumble) << 1 | (dm_opmode() != 0) << 2 | atomic_load(&g_set_fps) << 3 | (atomic_load(&g_menu_hi) + 1) << 4 |
-           (atomic_load(&g_menu_tab) & 1) << 8 | (atomic_load(&g_menu_tab) >> 1 & 1) << 19 | (atomic_load(&g_fps_ver) & 3) << 29 |
+           ov_menu_tab_bits(atomic_load(&g_menu_tab)) | (atomic_load(&g_fps_ver) & 3) << 29 |
            (atomic_load(&g_set_opacity) - OV_OPACITY_MIN) / 5 << 9 | (atomic_load(&g_set_sharp) / 25) << 13 |
-           (atomic_load(&g_sv_st) & 7) << 20 | (atomic_load(&g_sv_n) & 15) << 24 | pad_labels() << 28 | atomic_load(&g_set_sr) << 23;
+           (atomic_load(&g_sv_st) & 7) << 20 | (atomic_load(&g_sv_n) & 7) << 24 | pad_labels() << 28 | atomic_load(&g_set_sr) << 23;
 }
 int dm_touch_passthrough(void) { return atomic_load(&g_set_touch) != 0; }   // gfx_vk_present.c: the Touch input row reads it; hle_touch.c takes the docked mapping from DM_TOUCH_DOCKED alone
 int dm_ui_zh(void) {
@@ -832,8 +849,8 @@ int dm_ui_zh(void) {
     atomic_store(&sys, cur);
     return cur;
 }
-// gfx_vk_present.c draws the counter: not while the menu holds the game, except under the pause menu's Counter and Style tabs, where it shows what they change
-int dm_overlay_fps(void) { return atomic_load(&g_menu) ? atomic_load(&g_menu_tab) >= 2 && !atomic_load(&g_edit) && !atomic_load(&g_sp_on) && !atomic_load(&g_tx_on) : atomic_load(&g_set_fps); }
+// gfx_vk_present.c draws the counter: not while the menu holds the game, except under the pause menu's FPS and Style tabs, where it shows what they change
+int dm_overlay_fps(void) { return atomic_load(&g_menu) ? (atomic_load(&g_menu_tab) == OVM_T_FPS || atomic_load(&g_menu_tab) == OVM_T_STYLE) && !atomic_load(&g_edit) && !atomic_load(&g_sp_on) && !atomic_load(&g_tx_on) : atomic_load(&g_set_fps); }
 int dm_overlay_sr(void) { return atomic_load(&g_set_sr); }   // gfx_vk_present.c: the present pass upscales with SGSR 1.0 when the picture grows
 int dm_overlay_sharp(void) { return atomic_load(&g_set_sharp); }   // its Sharpness, percent
 static void menu_open(int hi) {
@@ -902,6 +919,7 @@ static void menu_do(int item) {
     else if (item == OVM_MODE && !opmode_locked()) { dm_set_opmode(dm_opmode() ? 0 : 1); settings_save(); }   // the game takes it when it goes on
     else if (item == OVM_RATE && fps_choice()) { setenv("DM_FPS_TARGET", dm_overlay_rate60() ? "30" : "60", 1); atomic_fetch_add(&g_fps_ver, 1); settings_save(); }   // hle_fpslock.c takes it at the next present
     else if (item == OVM_RES) { menu_res(dm_overlay_res() + 1); return; }   // a press steps 100, 85, 75, 60 percent and round
+    else if (item >= OVM_PW_OUTPUT && item <= OVM_PW_WAITS) { power_set(item - OVM_PW_OUTPUT, !dm_overlay_power(item)); atomic_fetch_add(&g_fps_ver, 1); settings_save(); }   // live: from the next frames on
     else if (item == OVM_PAD) { atomic_store(&g_set_labels, !pad_labels()); settings_save(); }   // at once (pad_labels)
     else if (item == OVM_DISPLAY) { menu_display((atomic_load(&g_set_display) + 1) % OV_DISPLAY_N); return; }   // a press steps Fit, Fill, Stretch and round
     else if (item == OVM_ZONE) { atomic_store(&g_set_zone, !atomic_load(&g_set_zone)); atomic_fetch_add(&g_fps_ver, 1); settings_save(); }   // (no bit of dm_menu_state is free: the change count draws the panel again)

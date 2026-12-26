@@ -116,11 +116,13 @@ When **Show gamepad** is enabled, using a controller hides the on-screen control
 
 To play without the on-screen menu button, tick **No menu button** on the Port tab (`--no-menu-button`). The button is then not drawn and its corner of the screen goes to the game. Open the pause menu with the Back gesture or key, or with a controller's Home or Menu key. The layout editor shows the button darkened, and a second screen's gamepad keeps it. It stays hidden until you port the game again without the option.
 
-The performance overlay (**Game → Show FPS**) shows the frame rate, the power the device draws and the play time left. Two more tabs in the pause menu change it: **Counter** chooses its rows (also the 1 % low, frame times and their graph, GPU and CPU load, chip and battery temperatures, battery charge, energy per frame and the Vulkan driver in use); **Style** chooses its layout (table or one line), corner, size, text colour, and outline or background box. Both show the overlay while they are open.
+The performance overlay (**FPS → Show FPS** in the pause menu) shows the frame rate, the power the device draws and the play time left. The **FPS** tab also chooses its rows (also the 1 % low, frame times and their graph, GPU and CPU load, chip and battery temperatures, battery charge, energy per frame and the Vulkan driver in use); the **Style** tab chooses its layout (table or one line), corner, size, text colour, and outline or background box. Both show the overlay while they are open.
 
-To arrange the on-screen controls, open the pause menu's **Gamepad** tab and choose **Edit layout**: drag a control to move it, pinch or use **− / +** to resize it. **Save** keeps the layout for the next launch and **Cancel** discards your edits. **Snap to grid** (off at first, and remembered) shows a square grid and snaps each control's center to it as you drag.
+To arrange the on-screen controls, open the pause menu's **Pad** tab and choose **Edit layout**: drag a control to move it, pinch or use **− / +** to resize it. **Save** keeps the layout for the next launch and **Cancel** discards your edits. **Snap to grid** (off at first, and remembered) shows a square grid and snaps each control's center to it as you drag.
 
-A controller whose A is the bottom button (Xbox labels, most Android devices' built-in controls) can have its face buttons follow their labels: the **Gamepad** tab's **Face buttons** row switches between **Position** (the Switch's layout, the default) and **Label**. It applies at once, also to the pause menu's own A and B, and each device keeps its own choice.
+A controller whose A is the bottom button (Xbox labels, most Android devices' built-in controls) can have its face buttons follow their labels: the **Pad** tab's **Face buttons** row switches between **Position** (the Switch's layout, the default) and **Label**. It applies at once, also to the pause menu's own A and B, and each device keeps its own choice.
+
+The **Power** tab has three switches that can save battery, in every port and all off at first; each applies at once: **One-step output** (the picture, its borders and the overlay are drawn in one go), **Skip unused buffers** (what the game says it needs no more is not written to memory; it does something only in games that say so) and **Sleep while waiting** (at 30 fps the game's threads sleep at once instead of waiting actively). How much they save differs from game to game: watch the overlay's power row. If a picture is wrong or a game stutters, turn them off again. For the largest savings use **Game → Frame rate** (30 fps) and **Game → 3D resolution**.
 
 **Game → Display** sets how the picture fills the screen: **Fit** (all of it, with black bars; the default), **Fill** (no bars, the edges cut off) or **Stretch** (no bars, the whole picture pulled to the screen's shape). It applies at once.
 
@@ -138,7 +140,7 @@ The step-by-step guide is [packaging/INSTALL.md](packaging/INSTALL.md). You need
 
 ## Saves
 
-The game's pause menu (Game tab) has **Export save**, **Import save** and **Delete save**. The first two open Android's file picker, so you choose the place: the device's storage, an SD card, or a cloud or network folder whose app offers itself there.
+The game's pause menu (**Saves** tab) has **Export save**, **Import save** and **Delete save**. The first two open Android's file picker, so you choose the place: the device's storage, an SD card, or a cloud or network folder whose app offers itself there.
 
 - An export is one zip, named after the game and the time (`HARVESTELLA_2026_12_22_18_06_32.zip`; you can change the name in the picker). The save's files lie in a folder named by the game's title ID, as Switch emulators export and import them.
 - An import takes such a zip, an emulator's export, or a zipped save from a console. The game closes and imports it when you open it again. The save it replaces is kept first as a zip ending `-before-import` in `Android/data/<package>/files/saves/`; to go back to it, press **Import save** and close the file picker without choosing a file: the app then lists these backups.
