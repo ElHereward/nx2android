@@ -18,7 +18,7 @@ The profile sets these for you (`android.tsv`); a player changes the pause menu 
 | `pacing fixed30` | frame pacing preset: DM_FPS_TARGET=30, DM_ADAPTIVE_FPS=0 |
 | `DM_AUDIO_AHEAD_MS=15` | the device plays an AudioOut this many ms (1..40) behind the game's queue, so the game's audio thread may refill it that much later without a gap |
 | `DM_FPS_CHOICE=1` | 1 = the pause menu's Game tab has a Frame rate row, 30 or 60 fps, which sets DM_FPS_TARGET while the game runs (settings.txt fps_target=) |
-| `DM_SVC_SPIN=0` | the SVC layer's lock G and guest waits sleep at once, as before (default: taking G spins a few microseconds before sleeping, and a guest thread that waits on a … |
+| `DM_SVC_SPIN=0` | 0: the SVC layer's lock G and guest waits sleep at once, as before (default: taking G spins a few microseconds before sleeping, and a guest thread that waits … |
 | `DM_VK_FDZ=0` | no fragment-depth variants: draws that test a depth buffer a fragment shader wrote through `gl_FragDepth` (in the last two presents) normally get a variant of … |
 
 Read the profile's porting log in the comment header of [`android.tsv`](android.tsv). Back to the [games list](../../../../README.md#games).

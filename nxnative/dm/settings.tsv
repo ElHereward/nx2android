@@ -264,7 +264,7 @@ DM_STEADY_REALTIME	bool	0	profile	?	hle_time.c	1 = the steady clock follows real
 DM_STICK_DEADZONE	float	0.12	profile	start	stick_axis.h	dead zone of each stick axis, 0 to 0.9: a value inside it is 0
 DM_STICK_RESCALE	bool	0	profile	start	stick_axis.h	1 = the way past the dead zone is stretched to the full range, so a small push starts from 0 instead of jumping to the dead zone's value
 DM_SVC	str		debug	?	main.c	
-DM_SVC_SPIN	bool	1	profile	live	hle_thread.c	the SVC layer's lock G and guest waits sleep at once, as before (default: taking G spins a few microseconds before sleeping, and a guest thread that waits on a lock, condition variable, address or synchronization object spins on its wake flag first, `DM_SVC_SPIN_US`, before it parks; a thread whose 
+DM_SVC_SPIN	int	1	profile	live	hle_thread.c	0: the SVC layer's lock G and guest waits sleep at once, as before (default: taking G spins a few microseconds before sleeping, and a guest thread that waits on a lock, condition variable, address or synchronization object spins on its wake flag first, `DM_SVC_SPIN_US`, before it parks; a thread whose ; 2: spin only while the picture is held above 30 fps
 DM_SVC_SPIN_US	bool		debug	live	hle_thread.c	how long a guest wait spins before it parks (30)
 DM_SWKBD_SETTLE_MS	int		profile	start	hle_swkbd.c	the game runs this long (ms) after the software keyboard closes before it gets the result, as the applet's close takes on hardware (Romancing SaGa 2: Revenge of the Seven's name confirmation: 1000)
 DM_SYMCHECK	str		debug	?	loader.c	
