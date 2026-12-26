@@ -95,12 +95,14 @@ static pthread_mutex_t G = PTHREAD_MUTEX_INITIALIZER;
 // G is taken by every synchronization SVC of every guest thread and held for microseconds (the wait list, a handoff). Contended, a plain lock put the caller to
 // sleep in the kernel: while a thrown ball's capture assets load, Pokémon Scarlet's ten busiest threads on an AYN Thor blocked on it ~1,000 times a second each, 84 us a
 // time with the wakeup (simpleperf sched_switch), up to 14% of their time. A short spin first gets it as its holder lets go. DM_SVC_SPIN=0 (live, a DM_CTL env line):
-// no spin, here or in block(); DM_SVC_SPIN_US (live, 30 by default): block()'s spin
+// no spin, here or in block(); DM_SVC_SPIN=2: only while the picture is held above 30 fps (at 30 the time a spin saves is not needed, and it costs power); DM_SVC_SPIN_US (live, 30 by default): block()'s spin
 static int g_spin_on = 1; static unsigned g_spin_us = 30;
 static _Atomic uint64_t g_spin_ok, g_spin_parked;   // block()'s spins: ended by the wake, ended by the time limit
+__attribute__((weak)) double dm_perf_period_ms(void) { return 0; }   // perf_android.c: the present period in force, ms; 0: not known
+static int spin_wanted(const char *e, double period_ms) { int v = e && *e ? atoi(e) : 1; return v == 2 ? period_ms < 30 : v != 0; }
 static void spin_cfg(void) {   // every 4096th SVC reads the switches again
     static _Atomic unsigned k; if (atomic_fetch_add(&k, 1) & 4095) return;
-    const char *e = getenv("DM_SVC_SPIN"), *u = getenv("DM_SVC_SPIN_US"); g_spin_on = !(e && !atoi(e)); g_spin_us = u && atoi(u) >= 0 ? (unsigned)atoi(u) : 30;
+    const char *e = getenv("DM_SVC_SPIN"), *u = getenv("DM_SVC_SPIN_US"); g_spin_on = spin_wanted(e, dm_perf_period_ms()); g_spin_us = u && atoi(u) >= 0 ? (unsigned)atoi(u) : 30;
 }
 static inline void cpu_relax(void) {
 #if defined(__aarch64__)
