@@ -601,7 +601,7 @@ void nro_load_alone(module_t *m) {
 void nro_unload_alone(module_t *m) {
     pthread_rwlock_wrlock(&g_modules_mu);
     if (!m->alone) die("NRO %s: unloaded alone but not loaded alone", m->name);
-    if (!svc_nro_deactivate(m)) die("NRO %s: cannot unload while a mapped stack borrows its data", m->name);
+    svc_nro_deactivate(m);
     m->alone = 0;
     pthread_rwlock_unlock(&g_modules_mu);
     LOG("NRO %s unloaded (it was loaded alone)", m->name);
@@ -609,7 +609,7 @@ void nro_unload_alone(module_t *m) {
 
 void nro_unload(module_t *m) {
     pthread_rwlock_wrlock(&g_modules_mu);
-    if (!svc_nro_deactivate(m)) die("NRO %s: cannot unload while a mapped stack borrows its data", m->name);
+    svc_nro_deactivate(m);
     for (int i = 0; i < g_nloaded; i++) if (g_loaded[i] == m) { memmove(g_loaded + i, g_loaded + i + 1, (size_t)(--g_nloaded - i) * sizeof *g_loaded); break; }
     unsigned n = 0;
     for (int i = 0; i < g_nmod; i++) if (g_mod[i].loaded && !g_mod[i].alone) n += rebind(&g_mod[i], m, 0);

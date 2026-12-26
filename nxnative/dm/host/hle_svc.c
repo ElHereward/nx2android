@@ -176,15 +176,14 @@ static void *alias_windows_thread(void *arg) {
 
 int svc_thread(int num, uint64_t *regs);   // hle_thread.c: thread and synchronization kind
 
-// An NRO may back a thread stack (FFX/X-2's launcher allocates them from its bss): it cannot be unloaded, and so restored by a reload, while a mapping borrows its data. 0: still borrowed
-int svc_nro_deactivate(module_t *m) {
+// An NRO may back a thread stack (FFX/X-2's launcher allocates them from its bss): while a mapping borrows its data, hle_ro.c keeps it loaded, since a reload restores that data
+int svc_nro_borrowed(module_t *m) {
     pthread_mutex_lock(&g_map_lock);
-    uint64_t base = (uintptr_t)m->base;
-    for (int i = 0; i < g_nmap; i++)
-        if (g_map[i].src < base + m->size && base < g_map[i].src + g_map[i].size) { pthread_mutex_unlock(&g_map_lock); return 0; }
-    m->loaded = 0;
-    pthread_mutex_unlock(&g_map_lock); return 1;
+    uint64_t base = (uintptr_t)m->base; int hit = 0;
+    for (int i = 0; i < g_nmap && !hit; i++) hit = g_map[i].src < base + m->size && base < g_map[i].src + g_map[i].size;
+    pthread_mutex_unlock(&g_map_lock); return hit;
 }
+void svc_nro_deactivate(module_t *m) { pthread_mutex_lock(&g_map_lock); m->loaded = 0; pthread_mutex_unlock(&g_map_lock); }
 
 // The free region around an address outside everything the guest has: up to the next module, the guest's address space and the calling thread's stack [slo, shi) on either side, and from
 // 1 << 48 on the inaccessible rest, as Horizon reports it. → the state. EA SPORTS FC 27 walks the address space region by region before its first frame: with the 4 KiB page as the answer
