@@ -28,6 +28,8 @@ int dm_menu_external_size_available(void) { return extra_available; }
 int dm_menu_audio_available(void) { return audio_available; }
 int dm_menu_mode_available(void) { return mode_available; }
 int dm_menu_rate_available(void) { return rate_available; }
+static int res_available;
+int dm_menu_res_available(void) { return res_available; }
 int dm_menu_btn_available(void) { return menu_btn_available; }
 float dm_overlay_scale(void) { return 1; }
 int dm_external_active(void) { return 0; }
@@ -100,7 +102,7 @@ int main(void) {
 
     // Ten logical rows a tab (five visible, scrolling): Gamepad has Touch input and Menu button after Show gamepad, Stick area after Edit layout, and Audio output (when available)
     assert(ov_menu_item(0, OVM_ROWS - 1) == OVM_RESUME);
-    assert(ov_menu_item(1, 1) == OVM_FPS && ov_menu_item(1, 2) == OVM_SR && ov_menu_item(1, 3) == OVM_SHARP && ov_menu_item(1, 4) == OVM_DISPLAY && ov_menu_item(1, 7) == OVM_IMPORT && ov_menu_item(1, 8) == OVM_DELETE && ov_menu_item(1, OVM_ROWS - 4) == OVM_SYNC && ov_menu_item(1, OVM_ROWS - 2) == -1);
+    assert(ov_menu_item(1, 1) == OVM_FPS && ov_menu_item(1, 2) == OVM_SR && ov_menu_item(1, 3) == OVM_SHARP && ov_menu_item(1, 4) == OVM_DISPLAY && ov_menu_item(1, 7) == OVM_IMPORT && ov_menu_item(1, 8) == OVM_DELETE && ov_menu_item(1, OVM_ROWS - 5) == OVM_SYNC && ov_menu_item(1, OVM_ROWS - 2) == -1);
     assert(ov_menu_item(0, 1) == OVM_OVERLAY && ov_menu_item(0, 2) == OVM_TOUCH && ov_menu_item(0, 3) == OVM_MENU_BTN && ov_menu_item(0, 4) == OVM_OPACITY && ov_menu_item(0, 5) == OVM_EDIT && ov_menu_item(0, 6) == OVM_ZONE && ov_menu_item(0, 7) == OVM_RUMBLE);
     menu_btn_available = 0;
     assert(ov_menu_item(0, 3) == -1);
@@ -110,14 +112,19 @@ int main(void) {
     mode_available = 0;
     assert(ov_menu_item(1, 5) == -1 && ov_menu_body_count(1) == 8);
     mode_available = 1;
-    // a profile that offers 30 and 60 fps (DM_FPS_CHOICE): the Game tab's last row
+    // a profile that offers 30 and 60 fps (DM_FPS_CHOICE)
     rate_available = 1;
-    assert(ov_menu_item(1, OVM_ROWS - 2) == OVM_RATE && ov_menu_body_count(1) == 10);
+    assert(ov_menu_item(1, OVM_ROWS - 3) == OVM_RATE && ov_menu_body_count(1) == 10);
+    // a game that draws through NVN: the 3D resolution below it
+    res_available = 1;
+    assert(ov_menu_item(1, OVM_ROWS - 2) == OVM_RES && ov_menu_body_count(1) == 11);
+    res_available = 0;
+    assert(ov_menu_item(1, OVM_ROWS - 2) == -1);
     rate_available = 0;
     audio_available = 0;
-    assert(ov_menu_item(0, OVM_ROWS - 2) == -1);
+    assert(ov_menu_item(0, OVM_ROWS - 5) == -1);
     audio_available = 1;
-    assert(ov_menu_item(0, OVM_ROWS - 4) == OVM_AUDIO && ov_menu_item(0, OVM_ROWS - 5) == OVM_PAD);
+    assert(ov_menu_item(0, OVM_ROWS - 5) == OVM_AUDIO && ov_menu_item(0, OVM_ROWS - 6) == OVM_PAD);
     ui_zh = 0;
     assert(!strcmp(OVM_TAB_NAMES[0], "Gamepad") && !strcmp(OVM_TAB_NAMES[1], "Game") && !strcmp(OVM_TAB_NAMES[2], "Counter") && !strcmp(OVM_TAB_NAMES[3], "Style"));
     assert(!strcmp(FPSO_POS_NAMES[0], "Top left") && !strcmp(FPSO_SIZE_NAMES[3], "Extra large"));
