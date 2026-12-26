@@ -50,6 +50,7 @@ def harness():
 #include <stdarg.h>
 #include <pthread.h>
 #include "nvn_obj.h"
+#include "nvn_discard.h"
 #define NVN(name, ret, ...) ret h_##name(__VA_ARGS__)
 #define CB(c) ((cmd_t *)(c))
 #define LOG(...) ((void)0)
