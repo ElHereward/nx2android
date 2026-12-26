@@ -1,6 +1,6 @@
 # Status of this fork
 
-What the `dev` branch holds beyond the original project (shirai91/nx2android, `main` at f600f8e, version 0.5.0), for whoever works on it next. The rules are in [AGENTS.md](../AGENTS.md). State of 2026-12-22; check a detail against the code before you rely on it, and update this file with your change.
+What the `dev` branch holds beyond the original project (shirai91/nx2android, `main` at f600f8e, version 0.5.0), for whoever works on it next. The rules are in [AGENTS.md](../AGENTS.md). State of 2026-12-26; check a detail against the code before you rely on it, and update this file with your change.
 
 ## Ports made or finished here
 
@@ -18,7 +18,7 @@ Each game's `android.tsv` header is its porting log, and its page is for players
 | Diablo III: Eternal Collection (2.7.7.92380) | 01001B300B9BE000 | Thor, Odin 3, both only started | everything after the beginning of the intro film: a hero, a save. 30 / 60 fps choice. Black for 18 s at the start |
 | Doodle Games Bundle (Doodle God: Evolution, Doodle Mafia) | 010002B013452000 | Odin 2 Mini | anything past the first pages, the shop. OpenGL ES. 30 / 60 fps choice. Port each game as an app of its own: `--program 1` (Doodle God: Evolution) and `--program 2` (Doodle Mafia), the profile's `app` rows. |
 | Dōkyūsei: Bangin' Summer - Home Edition | 01008DB0202DA000 | Thor | the story past the first choice, ending movies, extras. English. OpenGL ES. 30 / 60 fps choice |
-| EA SPORTS FC 27 (1.8d.6523 with the German commentary DLC) | 0100C49025D3E000 | Thor, Odin 3: a whole Classic Match (Odin 3 at 60 fps to the menu after it, Thor at 30 fps into stoppage time; sound recorded on the Thor); Odin 3: a manager career begun, saved and loaded | a career match, player career, everything online. The port needs a Mac and the `zbic` package. 30 / 60 fps choice |
+| EA SPORTS FC 27 (1.8d.6523 with the German commentary DLC) | 0100C49025D3E000 | Thor, Odin 3: a whole Classic Match (Odin 3 at 60 fps to the menu after it, Thor at 30 fps into stoppage time; sound recorded on the Thor); Odin 3: a manager career begun, saved and loaded; Odin 2 Mini only started (36 s of start sound recorded, clean) | a career match, player career, everything online. The port needs a Mac and the `zbic` package. 30 / 60 fps choice |
 | FINAL FANTASY TACTICS - The Ivalice Chronicles (1.2.0, 2 DLC) | 010038B015560000 | Thor, Odin 3, both only started | everything after the title menu. 30 / 60 fps choice, compared in the logos only. The profile existed for 1.4.0 and 1.5.1; 1.2.0 is new and prints one `[RED]` line about a derived profile in the port, which is expected |
 | FINAL FANTASY VI | 0100AA001415E000 | Odin 3; Odin 2 Mini only started | anything after the first streets of Narshe; the Thor. 30 / 60 fps choice |
 | FINAL FANTASY X/X-2 HD Remaster (2 DLC) | 0100BC300CB48000 | Thor; Odin 3 only started | saving and loading, battles, FFX-2, Eternal Calm, Last Mission. 30 fps, the game asks for it. The data pack is 29 GB |
@@ -94,12 +94,38 @@ Odin 3 = AYN Odin 3 (Adreno 830, Android 15), Thor = AYN Thor (Adreno 740, Andro
   - **`QueryMemory` reports a whole free gap** (`free_gap` in `hle_svc.c`), not one page: a game that walks its address space needs a few calls instead of millions. FC 27's first window comes after 1 s instead of 20.
 - **A full present queue empties again** (2026-12-25, `pace_cadence` in `gfx_vk_present.c`): after a load the frames could stay queued in front of the display for good. Trails in the Sky 1st Chapter on the Thor (30 fps, 60 Hz): 163 ms from the present call to the screen before, 56-66 ms after (3 runs). It costs and saves no power. The core of every game: only Trails was tried.
 - **3D resolution for every NVN game** (2026-12-26, `DM_VK_RES_SCALE`, the pause menu's Game tab, 100 / 85 / 75 / 60 %, ARCHITECTURE.md): the host draws the scene's targets smaller. 100 % is the default and changes nothing. HARVESTELLA at 60 % on the Odin 2 Mini: the field drawn right with a sharp HUD, no `[RED]` line, black for the first seconds while shaders compile; what it saves was not measured, and no other game was seen with it.
+- **The games of one program as apps of their own** (2026-12-26, `app` rows in `android.tsv` with `app<N>.py`, ARCHITECTURE.md): `--program N` builds one game of a program that holds several, with its own package, name, files and code cuts. For Doodle Games Bundle: both games start at once, and Exit ends the app (Odin 2 Mini).
+- **A module whose data a thread stack borrows stays loaded** (2026-12-26, `svc_nro_borrowed` in `hle_ro.c`): `UnloadModule` prints a `[RED]` line and keeps it, and the next `LoadModule` takes it up again. Before, the app ended there. A guard: no game has shown the case, and it ran in unit tests only.
 - **Shaders prepared before play** (2026-12-25, `DM_VK_PROGRAM_PREP`, ARCHITECTURE.md): all programs of a game are compiled once for each driver before it starts, with the progress on the screen. Since 2026-12-26 a new port has it by itself when the game's files pair the shaders (the owner's choice: 91 of the 228 profiles with a list, 36 of them only in part because the cache is full before the end; `--no-prepare-shaders` turns it off; the others stay as they were, tried with Trails in the Sky: none of its 314 pairs was in the list); measured with Animal Crossing: 0.43 s of pipeline builds in play instead of 13.7 s on the Thor. It saves stutter; a saving of power was not measured. Catching the programs when the game sets them was tried and dropped: the game sets about 2,940 at its start, and most were still waiting at their first draw.
 - **Registers below a frame given back** (2026-12-25, `freed_below` in `patch_nso.py`): code may still read the frame it has given back, and the rewriter's blocks wrote over it. Super Mario Sunshine's sound crackled from that in every start; it is clean now (AYN Odin 3). Only a new port brings it. A rough search found code of this shape in most of the 35 games looked at, much of it in the SDK's video library; that it does harm is shown for Sunshine only.
 - **A draw's shaders compiled ahead** (2026-12-25, `DM_VK_PROGRAM_AHEAD`, ARCHITECTURE.md): for a game that sets each stage as a program of its own. Pokémon Shield stood still for 3 to 11 s at the first visit to a place; the same 219 pipelines take 0.2 s of the replay thread instead of 3.7 to 5.8 s (AYN Odin 3), longest frame 0.4 to 1.0 s, 0.2 s at the next visit. Only its profile sets it; Pokémon Sword would gain the same, not tried.
 - **Frame rate choice for games with a host frame step** (2026-12-23, `fps_state_choice` in `hle_nvn.c`): Breath of the Wild follows the pause menu's 30 / 60.
 - **A poll that looks at an event between its yields** gets the back-off (2026-12-23, `hle_thread.c`): Super Mario Sunshine's intro film on the Thor took 155 % of a core before and 99 % after, 77 % with its profile's `DM_YIELD_BACKOFF=250:200`.
 - **Host:** thread handle races, file reads with options, the guest object map, socket event descriptors, cache storage limit, an empty text after a cancelled software keyboard, launch parameters for a program ported without its launcher (`DM_LAUNCH_PARAMS`: text, or 32-bit numbers with the app's language among them), a sleep in loops that wait by the clock (`DM_TICK_NAP`).
+
+## Pull requests to the original project
+
+State of 2026-12-26, 15:00 UTC: 70 open, all without conflicts with its `main` (edb8b502), no review yet on 928-969. Read the live state with `gh pr list --repo shirai91/nx2android --author @me` first. Each branch is `pr/*` in the fork, based on `upstream/main`; `dev` holds the same changes and stays the base for builds.
+
+- **Order.** A stacked one carries its base's commits; when the base is merged, rebase it to its own commit:
+
+| Base | Built on it |
+|---|---|
+| 804 (Hades, by another author; conflicts with `main` itself), 853, 879 | 908 |
+| 856, 857 | 884 |
+| 857 | 957 |
+| 864 (30 / 60 choice) | 880-883, 887, 888, 960, 967, 968 (also on 967), 969 (also on 942-953) |
+| 867 | 959 |
+| 879 (32-bit games) | 889, 961-966 |
+| 928 | 958 |
+
+- **Rebasing a profile:** README.md and docs/PORT_CHECKLIST.md conflict with every new game. Take `main`'s, put the game's checklist line in, run `python docs/gen_tables.py`.
+- **943 and 907** both bring the jump islands: rebase 907 if 943 goes in first. **955** needs a line for the second patch area once 943 is in and one for 32-bit modules once 879 is (`in_patch` and `parked_below` in `dev`).
+- **What the maintainer wants:** a preventive fix only with a case that fails on `main`, so send a before/after log from the start. 892, 893 and 895-900 were closed for want of one and stay in `dev`.
+- **Owed:** a device run for 901 (a mod folder with more than 2,048 files; its unit test's before/after is posted). The branches rebuilt on 2026-12-26 (857, 957, 880-884, 887-889, 908) pass the tests on macOS and compile for Android; they were not run on a device again. 928-969 were tested inside `dev`'s builds, not branch by branch.
+- **Checks still red for a real reason, both on Windows only:** 966 (`tests/test_arm32_thumb.py` writes `patches.py` without `encoding='utf-8'`), and 944 with 969 (the Frostbite reader names a shader with backslashes: `tests/test_shader_split_frostbite.py`; the reader itself needs the fix, not the test). `dev` has both faults too. 933, 955, 956 and 960 are corrected; their new runs were not seen yet.
+- **"The job was not acquired by Runner"** on macOS is GitHub's shortage of machines, not the code.
+- **Held back:** profiles that were only started, not played (GRANDIA and GRANDIA II, Super Mario 64, Sunshine and Galaxy, Diablo III, BLUE REFLECTION, Tactics Ogre, FINAL FANTASY TACTICS, Tetris Effect, Trails in the Sky 1st Chapter); what waits for 804 (Vulkan for 32-bit games); `pr/porter-device-logs`.
 
 ## Open
 
@@ -121,6 +147,8 @@ Odin 3 = AYN Odin 3 (Adreno 830, Android 15), Thor = AYN Thor (Adreno 740, Andro
 
 ## Lessons
 
+- **A test that passes on the Mac can fail on the Windows runner:** MinGW has no `aligned_alloc`, no `setenv` (a shim needs `stdio.h`) and no sanitizer libraries (`SAN = []` on win32), `write_text` without `encoding='utf-8'` uses cp1252, and paths come with backslashes (`as_posix()`).
+- **A game cut out of a bundle must also end cleanly:** play its Exit. Both Doodle apps crashed in the bundle's cleanup until that was cut too; the log's `nnMain returned` shows a clean end.
 - **Abort while loading a save (Unity).** The log shows `Break#1 reason=0 Result=0` with `MapAliasStack` in the backtrace and no `[RED]` line. The SDK puts each thread's stack at a random address and gives up when it finds no gap; 256 MB is too little for Unity's 8 and 16 MB stacks. It is a matter of chance: five good loads proved nothing, so load a save about ten times, each after a fresh start. `/proc/<pid>/maps` also counts freed stacks; count live threads in `/proc/<pid>/task`.
 - **Sound that crackles evenly.** Look for the period first: a kink that comes back every 120 samples (2.5 ms) at 48 kHz pointed to a block of 80 samples at 32 kHz inside the game. Compare windows without assuming where the block starts: a check at a fixed phase called bad starts good and cost hours. Then follow the wrong samples back through the game's code with `DM_PROBE`.
 - **Record the sound of every port, films included, before it is called started.** Sunshine and both GRANDIA games were handed over with the note "sound not checked", and all three were faulty. On 2026-12-25 the first 26 s of the other 35 ports on the AYN Odin 3 were recorded too, without a press: no fault found, but Atelier Yumia, HARVESTELLA, Phoenix Wright, PowerWash Simulator, Tactics Ogre, Tetris Effect and BLUE REFLECTION had made no sound by then.
