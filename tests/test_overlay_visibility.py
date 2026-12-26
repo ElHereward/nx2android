@@ -65,6 +65,8 @@ static void dm_set_opmode(int mode) { (void)mode; }
 static int pad_labels(void) { return 0; }
 static void menu_tab(int tab) { (void)tab; }
 static void menu_display(int v) { atomic_store(&g_set_display, v); }
+static void res_set(int i);
+static void menu_res(int i) { res_set(i); }
 static int fps_opt_press(int item) { (void)item; return 0; }
 static void ed_open(void) {}
 static void sp_open(void) {}
@@ -530,6 +532,8 @@ int main(int argc, char **argv) {
             setenv("DM_FPS_TARGET", "30", 1); menu_do(OVM_RATE); assert(!dm_overlay_rate60());   // Frame rate: only where the profile offers it
             setenv("DM_FPS_CHOICE", "1", 1); menu_do(OVM_RATE); assert(dm_overlay_rate60() && !strcmp(getenv("DM_FPS_TARGET"), "60"));
             menu_do(OVM_RATE); assert(!dm_overlay_rate60()); unsetenv("DM_FPS_CHOICE"); unsetenv("DM_FPS_TARGET");
+            assert(dm_overlay_res() == 0); menu_do(OVM_RES); assert(dm_overlay_res() == 1 && !strcmp(getenv("DM_VK_RES_SCALE"), "85"));   // 3D resolution: 100, 85, 75, 60 and round
+            menu_do(OVM_RES); menu_do(OVM_RES); assert(!strcmp(getenv("DM_VK_RES_SCALE"), "60")); menu_do(OVM_RES); assert(dm_overlay_res() == 0);
             menu_do(OVM_DISPLAY); assert(atomic_load(&g_set_display) == OV_FILL); menu_do(OVM_DISPLAY); menu_do(OVM_DISPLAY);   // a press steps Fit, Fill, Stretch and round
             assert(atomic_load(&g_set_display) == OV_FIT);
         }
