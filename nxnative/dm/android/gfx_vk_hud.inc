@@ -50,7 +50,7 @@ static void hud_read(hud_info *h, int want, int64_t now) {   // the readings; th
 static int hud_objects(void) {   // everything but the pipeline, once; 0: not available
     VkDescriptorSetLayoutBinding b = {0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, NULL};
     VkDescriptorSetLayoutCreateInfo li = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, NULL, 0, 1, &b}; VKCHK(vkCreateDescriptorSetLayout(V.dev, &li, NULL, &g_hud.dsl));
-    VkPushConstantRange pr = {VK_SHADER_STAGE_VERTEX_BIT, 0, 5 * sizeof(float)};
+    VkPushConstantRange pr = {VK_SHADER_STAGE_VERTEX_BIT, 0, 6 * sizeof(float)};
     VkPipelineLayoutCreateInfo pl = {VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, NULL, 0, 1, &g_hud.dsl, 1, &pr}; VKCHK(vkCreatePipelineLayout(V.dev, &pl, NULL, &g_hud.layout));
     VkDescriptorPoolSize ps = {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1}; VkDescriptorPoolCreateInfo pi = {VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, NULL, 0, 1, 1, &ps};
     VKCHK(vkCreateDescriptorPool(V.dev, &pi, NULL, &g_hud.pool));
@@ -130,7 +130,7 @@ static int hud_ready(VkCommandBuffer cb, uint32_t k, int64_t now) {
     return 1;
 }
 static void hud_draw(VkCommandBuffer cb, uint32_t k) {   // inside the scope; the pipeline and its set are the caller's to bind again
-    float pc[5] = {(float)g_sext.width, (float)g_sext.height, HUD_AW, HUD_AH, g_sfmt == VK_FORMAT_R8G8B8A8_SRGB || g_sfmt == VK_FORMAT_B8G8R8A8_SRGB ? 1.0f : 0.0f}; VkDeviceSize off = k * HUD_SLOT;
+    float pc[6] = {(float)g_sext.width, (float)g_sext.height, HUD_AW, HUD_AH, g_sfmt == VK_FORMAT_R8G8B8A8_SRGB || g_sfmt == VK_FORMAT_B8G8R8A8_SRGB ? 1.0f : 0.0f, g_turn}; VkDeviceSize off = k * HUD_SLOT;
     vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, g_hud.pipe); vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, g_hud.layout, 0, 1, &g_hud.set, 0, NULL);
     vkCmdPushConstants(cb, g_hud.layout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof pc, pc); vkCmdBindVertexBuffers(cb, 0, 1, &g_hud.buf, &off);
     vkCmdDraw(cb, 6, (uint32_t)(g_hud.n + g_hud.gn), 0, 0);
