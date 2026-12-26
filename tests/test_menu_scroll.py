@@ -52,7 +52,6 @@ int dm_touch_passthrough(void) { return 0; }
 int dm_save_note(char *s,int n) { if(n)s[0]=0;return OVX_IDLE; }
 ''' + draw + menu + r'''
 int main(int argc,char **argv) {
-    (void)C_HOT;
     assert(argc==2); FILE *f=fopen(argv[1],"rb");assert(f);
     fseek(f,0,SEEK_END);long size=ftell(f);rewind(f);font=malloc(size);assert(font);
     assert(fread(font,1,size,f)==(size_t)size);fclose(f);

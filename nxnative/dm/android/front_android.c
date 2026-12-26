@@ -133,24 +133,30 @@ static _Atomic int g_cust[2][2][DM_AOV_N][CUST_K], g_cust_ver, g_edit;
 static const char *const LAYOUT_NAMES[2] = {"tablet", "phone"};
 static int ctl_named(const char *n) { for (int i = 0; i < OV_N; i++) if (!strcmp(OV_LAYOUTS[0][i].name, n)) return i; return -1; }
 int dm_opmode(void); void dm_set_opmode(int m);   // hle_oe.c: 0 handheld, 1 docked; a change reaches the game as the Switch's operation mode notification
-// ---- the frame rate counter's options (overlay_layout.h fpso_*): settings.txt fps_rows (a bit a row: 1 FPS, 2 SOC, 4 BAT, 8 driver, 16 graph, 32 power, 64 time left, 128 energy per frame, 256 frame time), fps_pos (0 top left, 1 top right,
+// ---- the frame rate counter's options (overlay_layout.h fpso_*): settings.txt fps_rows (a bit a row: 1 FPS, 2 SOC, 4 BAT, 8 driver, 16 graph, 32 power, 64 time left, 128 energy per frame, 256 frame time, 512 1 % low, 1024 CPU, 2048 GPU), fps_pos (0 top left, 1 top right,
 // 2 bottom left, 3 bottom right), fps_colour (0 white, 1 yellow, 2 green, 3 cyan, 4 magenta), fps_outline (0 box, 1 none, 2 thin, 3 medium, 4 thick), fps_size (0 small,
-// 1 normal, 2 large, 3 extra large). A value out of range is the default. g_fps_ver counts the changes (dm_menu_state: the panel is drawn again)
+// 1 normal, 2 large, 3 extra large), fps_layout (0 table, 1 line). A value out of range is the default. g_fps_ver counts the changes (dm_menu_state: the panel is drawn again)
 static _Atomic int g_fps_opts = FPSO_DEFAULT, g_fps_ver;
 // FPS_OPTS_BEGIN
+static int g_fps_new;   // settings.txt has fps_layout
 static int fps_opt_parse(const char *line) {   // one settings.txt line: 1 when it was one of the counter's
-    int v, o = atomic_load(&g_fps_opts), r = fpso_rows(o), p = fpso_pos(o), c = fpso_colour(o), l = fpso_outline(o), z = fpso_size(o);
+    int v, o = atomic_load(&g_fps_opts), r = fpso_rows(o), p = fpso_pos(o), c = fpso_colour(o), l = fpso_outline(o), z = fpso_size(o), y = fpso_layout(o);
     if (sscanf(line, "fps_rows=%d", &v) == 1) r = v >= 0 && v <= FPSO_ALL ? v : FPSO_ROWS_DEFAULT;
     else if (sscanf(line, "fps_pos=%d", &v) == 1) p = v >= 0 && v < FPSO_POS_N ? v : FPSO_TL;
     else if (sscanf(line, "fps_colour=%d", &v) == 1) c = v >= 0 && v < FPSO_COLOUR_N ? v : FPSO_WHITE;
     else if (sscanf(line, "fps_outline=%d", &v) == 1) l = v >= 0 && v < FPSO_OUTLINE_N ? v : FPSO_BOX;
     else if (sscanf(line, "fps_size=%d", &v) == 1) z = v >= 0 && v < FPSO_SIZE_N ? v : FPSO_NORMAL;
+    else if (sscanf(line, "fps_layout=%d", &v) == 1) y = v >= 0 && v < FPSO_LAYOUT_N ? v : FPSO_TABLE, g_fps_new = 1;
     else return 0;
-    atomic_store(&g_fps_opts, fpso_pack(r, p, c, l, z)); return 1;
+    atomic_store(&g_fps_opts, fpso_pack(r, p, c, l, z, y)); return 1;
 }
-static void fps_opt_write(FILE *f) {   // (all five keys: a file without them is the default)
+static void fps_opt_loaded(void) {   // after the file: one without fps_layout is from before it, and its old default rows were nobody's choice
     int o = atomic_load(&g_fps_opts);
-    fprintf(f, "fps_rows=%d\nfps_pos=%d\nfps_colour=%d\nfps_outline=%d\nfps_size=%d\n", fpso_rows(o), fpso_pos(o), fpso_colour(o), fpso_outline(o), fpso_size(o));
+    if (!g_fps_new && fpso_rows(o) == FPSO_ROWS_OLD) atomic_store(&g_fps_opts, fpso_pack(FPSO_ROWS_DEFAULT, fpso_pos(o), fpso_colour(o), fpso_outline(o), fpso_size(o), fpso_layout(o)));
+}
+static void fps_opt_write(FILE *f) {   // (every key: a file without them is the default)
+    int o = atomic_load(&g_fps_opts);
+    fprintf(f, "fps_rows=%d\nfps_pos=%d\nfps_colour=%d\nfps_outline=%d\nfps_size=%d\nfps_layout=%d\n", fpso_rows(o), fpso_pos(o), fpso_colour(o), fpso_outline(o), fpso_size(o), fpso_layout(o));
 }
 static int fps_opt_press(int item) {   // a menu item of the Counter or Style tab: 1 when it changed an option
     int o = atomic_load(&g_fps_opts), n = fpso_step(o, item);
@@ -188,6 +194,7 @@ static void settings_load(void) {
         else if (sscanf(line, "menu_y=%d", &v) == 1 && v >= 0 && v <= 10000) { int m = ctl_named("menu"); for (int l = 0; l < 2 && m >= 0; l++) atomic_store(&g_cust[0][l][m][1], v + 1); }   // the editor
     }
     if (f) fclose(f);
+    fps_opt_loaded();
     // A profile DM_TOUCH turns Touch input on at start, but only when the player has no saved choice: a settings.txt with either key wins.
     if (!seen_touch && !seen_overlay) { const char *e = getenv("DM_TOUCH"); if (e && !strcmp(e, "1")) { atomic_store(&g_set_touch, 1); atomic_store(&g_set_overlay, 0); } }
 }
@@ -687,9 +694,10 @@ static void *pad_watch(void *a) {
 // ---- temperatures for the frame rate counter (gfx_vk_present.c ov_fps): read every 2 s while the counter is shown ----
 // Battery: the sticky ACTION_BATTERY_CHANGED intent's "temperature" (tenths of a degree), which any app may read. Chip: the hottest of the kernel's
 // thermal zones whose type starts with "cpu" or "gpu" and whose temp file the app may read (SELinux keeps them from apps on some phones: then none).
-static _Atomic int g_temp_soc = -1000, g_temp_bat = -1000;   // whole degrees C; -1000 = not known
+static _Atomic int g_temp_soc = -1000, g_temp_bat = -1000, g_bat_pct = -1;   // whole degrees C; -1000 = not known; the battery's charge in percent, -1 not known
 static _Atomic int64_t g_temp_want;                           // when the counter last asked (CLOCK_MONOTONIC ns)
 void dm_android_temps(int *soc, int *bat) { atomic_store(&g_temp_want, mono_ns()); *soc = atomic_load(&g_temp_soc); *bat = atomic_load(&g_temp_bat); }
+int dm_android_battery(void) { atomic_store(&g_temp_want, mono_ns()); return atomic_load(&g_bat_pct); }
 // The power and time rows, read in the same loop: BatteryManager's CURRENT_NOW (µA) and CHARGE_COUNTER (µAh) and the battery intent's voltage (mV) and plug, which any app
 // may read. The draw is the whole device's from its battery (Android gives no app's own), the game's while it runs. The current is smoothed (about 30 s), so the time left
 // (the charge left over that current) does not jump with each scene. Some phones give CURRENT_NOW in mA: a draw under 20 mA while unplugged is taken as mA (a phone running
@@ -746,6 +754,12 @@ static void *temp_watch(void *a) {
             jobject in = (*E)->CallObjectMethod(E, g_act->clazz, mReg, NULL, filter); jstring k = (*E)->NewStringUTF(E, "temperature");
             jint t = in && k && !jx(E) ? (*E)->CallIntMethod(E, in, mInt, k, -10000) : -10000; if (jx(E)) t = -10000;
             atomic_store(&g_temp_bat, t > -10000 ? (t + 5) / 10 : -1000);
+            if (in) {
+                jstring kl = (*E)->NewStringUTF(E, "level"), ks = (*E)->NewStringUTF(E, "scale");
+                jint lv = kl ? (*E)->CallIntMethod(E, in, mInt, kl, -1) : -1, sc = ks ? (*E)->CallIntMethod(E, in, mInt, ks, -1) : -1; if (jx(E)) lv = -1;
+                atomic_store(&g_bat_pct, lv >= 0 && sc > 0 ? (int)(100.0 * lv / sc + 0.5) : -1);
+                if (kl) (*E)->DeleteLocalRef(E, kl); if (ks) (*E)->DeleteLocalRef(E, ks);
+            }
             if (bm && in) {   // the power and time rows
                 jstring kv = (*E)->NewStringUTF(E, "voltage"), kp = (*E)->NewStringUTF(E, "plugged");
                 jint mv = kv ? (*E)->CallIntMethod(E, in, mInt, kv, -1) : -1, plug = kp ? (*E)->CallIntMethod(E, in, mInt, kp, 0) : 0; if (jx(E)) mv = -1;
