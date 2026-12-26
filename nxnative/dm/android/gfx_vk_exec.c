@@ -22,6 +22,7 @@ VkBufferView vk_tbuf_view(const tex_t *t, int storage);
 void vk_sub_update(uint64_t dst, const void *data, uint64_t n);
 int prog_key(const prog_t *p, unsigned st, uint8_t key[8]);
 
+#include "nvn_discard.h"   // the discarded targets the recording marked (DM_VK_DISCARD)
 #include "gfx_vk_exec_state.inc"   // the NVN state shadow: what the game set, read by the walker and the draws
 #include "gfx_vk_exec_render_cond.inc"   // conditional rendering (profile render_cond)
 #include "gfx_vk_exec_passes.inc"   // render passes: attachments, aliases, LRZ touches, clears at pass start, pass splits

@@ -138,6 +138,27 @@ static void pruned_color_commit(void) {
     if (logged < 5) { logged++; VKLOG("pruned colour: pass %d, %ux%u, depth format %d, omitted slots %#x (mask)",
         g_sub_pass - 1, S.pass_w, S.pass_h, S.dfmt, g_pruned_color); }
 }
+// Discarded targets (gfx/nvn/nvn_discard.h, DM_VK_DISCARD=1): the store of a target the game discards at the end of this pass is left out, once its set of targets has proved to be drawn in one piece
+static struct { uint32_t mask; uint64_t key; int passes, left_out; disc_hist h; uint64_t n; } g_disc;   // of the SET_RT in force: its mask, the passes begun for it, whether a store was left out; n: stores left out so far
+static void disc_close(void) {   // its stretch is over (the next SET_RT)
+    if (g_disc.mask && g_disc.passes == 1 && disc_hist_note(&g_disc.h, g_disc.key, 1)) { static int said; if (said++ < 24) VKLOG("discarded targets %#x of a %ux%u pass (colour format %d, depth format %d): not stored from now on", g_disc.mask, S.pass_w, S.pass_h, S.cfmt[0], S.dfmt); }
+    g_disc.mask = 0; g_disc.passes = g_disc.left_out = 0;
+}
+static void disc_open(const p_set_rt *r) { g_disc.mask = (uint32_t)r->discard_c | (r->discard_d ? DISC_DEPTH : 0); if (g_disc.mask) g_disc.key = disc_key(r); }
+static void disc_commit(void) {   // a pass begins
+    if (!g_disc.mask) return;
+    if (g_disc.passes++) {   // the host cut the stretch: this pass goes on with what the first one left
+        if (g_disc.passes == 2) { disc_hist_note(&g_disc.h, g_disc.key, 0); static int said; if (said++ < 24) VKLOG("discarded targets %#x of a %ux%u pass: drawn in several passes, stored for good%s", g_disc.mask, S.pass_w, S.pass_h, g_disc.left_out ? " (one frame may have shown it)" : ""); }
+        return;
+    }
+    if (!disc_hist_trusted(&g_disc.h, g_disc.key)) return;
+    for (int i = 0; i < S.ncol && i < 8; i++) {
+        if (!P_ca[i].imageView || !P_att[i].im || P_att[i].im->bc_of || P_ca[i].resolveImageView) continue;
+        int all = 1; for (int j = 0; j < S.ncol && j < 8; j++) if (P_alias[j] == i && !(g_disc.mask >> j & 1)) all = 0;   // (every slot drawn through this one is discarded)
+        if (all && (g_disc.mask >> i & 1)) { P_ca[i].storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE; g_disc.left_out = 1; g_disc.n++; }
+    }
+    if ((g_disc.mask & DISC_DEPTH) && P_da.imageView) { P_da.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE; if (P_sa.imageView) P_sa.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE; g_disc.left_out = 1; g_disc.n++; }
+}
 // 0: no pass could be begun (no render pass or framebuffer, and no dynamic rendering to fall back on): the caller records nothing that needs one
 static int pass_commit(void) {
     if (S.pass_open != 2) return S.pass_open == 1;
@@ -148,6 +169,7 @@ static int pass_commit(void) {
     if (dim) g_lrz_prev = dim;
     if ((g_lrz_touch & LRZ_READ) && dim && P_da.loadOp == VK_ATTACHMENT_LOAD_OP_LOAD) lrz_touch(dim, 0);
     void vk_pass_ts(int end, uint32_t w, uint32_t h, uint32_t fmt, uint32_t draws); vk_pass_ts(0, 0, 0, 0, 0);
+    disc_commit();
     if (rp_on()) {
         rpkey k; memset(&k, 0, sizeof k); k.ncol = P_ri.colorAttachmentCount; k.samples = S.samples ? S.samples : 1;
         fbkey fk; memset(&fk, 0, sizeof fk); VkImageView views[9]; VkClearValue cv[9]; uint32_t na = 0;

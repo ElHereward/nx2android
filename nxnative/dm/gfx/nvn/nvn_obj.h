@@ -80,6 +80,7 @@ FITS(win_builder_t, NVNwindowBuilder);
 typedef struct { uint32_t magic; void *native; int32_t ntex, interval, next, crop[4]; NVNtexture *tex[4]; uint64_t presents, avail[4], pace, ticket[4], done[4]; } win_t;   // ticket[i]: ticket of the most recent present of image i; done[i]: the fence of the work before it
 FITS(win_t, NVNwindow);
 
+typedef struct { void *rt; uint32_t mask; uint8_t drawn, broken; } nvn_disc;   // nvn_discard.h. rt: the last SET_RT record of this recording; mask: the targets discarded since; drawn: something was drawn; broken: no mark for this rt
 // Command buffer: commands are written into the command memory given by the game (AddCommandMemory), handle = segment start address; when it runs out, the game is called back for more memory
 typedef struct {
     uint32_t magic, recording;
@@ -98,6 +99,7 @@ typedef struct {
     uint64_t ctl_used;                   // Bytes reserved for lifetime anchors in the last control grant
     uintptr_t ctl_anchor;                // This recording's reserved control bytes; CPU replay records stay in host storage
     uint32_t host_control, host_sz;       // Empty GPU command pool with control-owned host storage; initial segment size
+    nvn_disc disc;                       // The discarded targets of the render targets now set (nvn_discard.h)
 } cmd_t;                                                                                   FITS(cmd_t, NVNcommandBuffer);
 
 // ---------- State objects (defaults follow the NVN / GL defaults) ----------
@@ -127,7 +129,7 @@ enum {
     OP_SET_TEX_POOL, OP_SET_SAMP_POOL, OP_COPY_B2T, OP_COPY_STRIDE, OP_BLEND_COLOR, OP_COPY_T2B, OP_BIND_IMG, OP_COPY_T2T, OP_RESET_COUNTER, OP_CLEAR_TEX, OP_CLEAR_BUF, OP_DEPTH_CLAMP, OP_RENDER_COND, OP_FENCE_SYNC, OP_TF_BIND, OP_TF_STATE, OP_RAST_DISCARD, OP_VP_SWIZZLE, OP_BIND_TEX1, OP_PRIM_RESTART, OP_DRAW_TF, OP_ALPHA_REF, OP_COUNT_
 };
 // Payload (immediately follows op_hdr)
-typedef struct { int32_t n; const tex_t *color[8]; view_t cview[8]; uint8_t has_cview[8]; const tex_t *depth; view_t dview; uint8_t has_dview; } p_set_rt;
+typedef struct { int32_t n; const tex_t *color[8]; view_t cview[8]; uint8_t has_cview[8]; const tex_t *depth; view_t dview; uint8_t has_dview, discard_c, discard_d; } p_set_rt;   // discard_*: the targets the game discards at the end of this pass (nvn_discard.h)
 typedef struct { int32_t index, mask; float rgba[4]; } p_clear_color;
 typedef struct { int32_t mode, pad; uint64_t addr; } p_render_cond;   // mode 0 / 1: SetRenderEnableConditional (render if the 64-bit counters at addr and addr + 16 are equal / not equal), 2 / 3: SetRenderEnable(true / false)
 typedef struct { float depth; int32_t depth_mask, stencil, stencil_mask; } p_clear_ds;
