@@ -1,0 +1,18 @@
+#version 450
+// Android port: the performance overlay (dm/android/hud.h), all of it in one instanced draw: a quad each for a letter, a rectangle or a piece of the frame-time line
+layout(push_constant) uniform P { vec2 win; vec2 tex; float srgb; } p;   // the window's and the glyph atlas's size; 1 = the target encodes sRGB itself
+layout(location = 0) in vec4 rect;   // window pixels: x0 y0 x1 y1
+layout(location = 1) in vec4 uv;     // the atlas's texels
+layout(location = 2) in vec4 color;
+layout(location = 3) in float r;     // a rectangle's corner radius; below 0 a letter
+layout(location = 0) out vec2 ouv;
+layout(location = 1) out vec2 at;    // from the quad's centre, pixels
+layout(location = 2) flat out vec3 shape;   // half the size, the radius
+layout(location = 3) flat out vec4 col;
+void main() {
+    const int corner[6] = int[6](0, 1, 2, 2, 1, 3);
+    vec2 c = vec2(corner[gl_VertexIndex] & 1, corner[gl_VertexIndex] >> 1), h = (rect.zw - rect.xy) * 0.5;
+    ouv = mix(uv.xy, uv.zw, c) / p.tex; at = (c * 2.0 - 1.0) * h; shape = vec3(h, r);
+    col = vec4(p.srgb > 0.5 ? pow(color.rgb, vec3(2.2)) : color.rgb, color.a);
+    gl_Position = vec4(mix(rect.xy, rect.zw, c) / p.win * 2.0 - 1.0, 0.0, 1.0);
+}
