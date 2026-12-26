@@ -99,9 +99,13 @@ struct OptionsCard: View {
         row(text("Touch game", "Touch-Spiel"), text("Every touch goes to the game.", "Jede Berührung geht an das Spiel.")) { toggle("touch") }
         row(text("Frame counter", "Bildzähler")) { choice("fps") }
         row(text("Docked mode", "TV-Modus")) { choice("docked") }
+        row(text("One-step output", "Bildausgabe in einem Schritt"), text("Can save battery. The Power tab of the pause menu changes this and the next two while the game runs.",
+                                                                         "Kann Akku sparen. Der Reiter „Power“ im Pausenmenü ändert dies und die nächsten zwei, während das Spiel läuft.")) { choice("power_output") }
+        row(text("Skip unused buffers", "Unnötige Puffer auslassen"), text("Can save battery, only in games that say which buffers they need no more.", "Kann Akku sparen, nur in Spielen, die nicht mehr benötigte Puffer melden.")) { choice("power_buffers") }
+        row(text("Sleep while waiting", "Beim Warten schlafen"), text("Can save battery at 30 fps.", "Kann bei 30 fps Akku sparen.")) { choice("power_waits") }
         row(text("Record drawing on its own thread", "Zeichnen in eigenem Thread"), text("Faster in busy scenes, costs more battery.", "Schneller in vollen Szenen, kostet mehr Akku.")) { toggle("mtReplay") }
         row(text("Prepare shaders", "Shader vorbereiten"), text("The first start with a driver takes some minutes, then new places stutter less. Not every game can do it; the log of the port says so.",
-                                                                "Der erste Start mit einem Treiber dauert einige Minuten, danach ruckeln neue Orte weniger. Nicht jedes Spiel kann das; das Protokoll der Portierung sagt es dann.")) { toggle("prepareShaders") }
+                                                                "Der erste Start mit einem Treiber dauert einige Minuten, danach ruckeln neue Orte weniger. Nicht jedes Spiel kann das; das Protokoll der Portierung sagt es dann.")) { choice("prepareShaders") }
         row(text("Game data on the device", "Spieldaten auf dem Gerät"), text("The SD card is slower to install. A folder must hold exactly the data of this version.",
                                                                        "Die Installation auf die SD-Karte dauert länger. Ein Ordner muss genau die Daten dieser Version enthalten.")) { DataPlace(game: game) }
         row(text("Version offset", "Versionszuschlag"), text("Raise it when the device refuses an older version.", "Erhöhe ihn, wenn das Gerät eine ältere Version ablehnt.")) {

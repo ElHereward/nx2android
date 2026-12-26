@@ -59,7 +59,7 @@ One JSON object per line in each direction. The app numbers its requests and mat
 
 - The defaults are porter's (`config.json` with `porter.local.json` over it). The app keeps only what the user changed for a game and passes only that, so a changed default reaches every game without a choice of its own. The window shows the default beside each option.
 - `--settings` replaces the configured pause-menu settings as a whole. The app therefore merges its choice into them.
-- Common options are in the window: language, driver, button labels, rumble, on-screen gamepad, menu button, 60 fps, mods. The rest is under "Advanced".
+- Common options are in the window: language, driver, button labels, rumble, on-screen gamepad, menu button, 60 fps, mods. The rest is under "Advanced", the pause menu's Power tab too. An option that is on by default gets a choice (default, on, off), not a switch: a switch only knows "on" and "no choice".
 - `--replace-signer` deletes saves. It is no option: the app offers it only after an install failed for that reason, and asks first.
 
 ## Jobs, progress and cancelling

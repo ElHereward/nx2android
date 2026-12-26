@@ -2,7 +2,7 @@
 # porter, whose defaults come from config.json and porter.local.json (porter/config.py), so a changed default reaches every game without a choice of its own.
 from porter import config
 
-PAUSE = ('labels', 'rumble', 'overlay', 'fps', 'docked')   # the pause menu's first-launch settings the window offers (porter port --settings)
+PAUSE = ('labels', 'rumble', 'overlay', 'fps', 'docked', 'power_output', 'power_buffers', 'power_waits')   # the pause menu's first-launch settings the window offers (porter port --settings)
 TEXTS = {'language': '--language', 'driver': '--vulkan-driver', 'icon': '--icon', 'appName': '--app-name', 'package': '--package', 'version': '--version', 'aspect': '--aspect',
          'sharedFont': '--shared-font'}
 SWITCHES = {'fps60': '--fps60', 'touch': '--touch', 'mtReplay': '--mt-replay', 'debug': '--debug'}

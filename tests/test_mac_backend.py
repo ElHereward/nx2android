@@ -122,6 +122,14 @@ class Options(unittest.TestCase):
     def test_one_pause_setting_keeps_the_configured_others(self):
         self.assertEqual(options.port_args({'rumble': True}, self.CFG), ['--settings', 'overlay=0 rumble=1 labels=1'])
 
+    def test_power_switches_and_shaders(self):
+        a = options.port_args({'power_output': True, 'power_waits': False, 'prepareShaders': False}, self.CFG)
+        self.assertIn('--no-prepare-shaders', a); words = a[a.index('--settings') + 1].split()
+        self.assertIn('power_output=1', words); self.assertIn('power_waits=0', words); self.assertFalse([w for w in words if w.startswith('power_buffers')])
+        view = (Path(__file__).resolve().parents[1] / 'mac-app/OptionsView.swift').read_text(encoding='utf-8')
+        for k, v in options.defaults(self.CFG).items():   # an option that is on by default needs a choice: a plain switch shows it as off and cannot turn it off
+            if v is True: self.assertNotIn(f'toggle("{k}")', view)
+
     def test_choices_over_the_defaults(self):
         self.assertEqual(options.port_args({'language': 'en', 'driver': 'system', 'menuButton': True, 'mods': ['/a b', '/c'], 'program': 2}, self.CFG),
                          ['--language', 'en', '--vulkan-driver', 'system', '--program', '2', '--menu-button', '--mod', '/a b', '--mod', '/c'])
