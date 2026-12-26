@@ -153,7 +153,7 @@ class FrostbiteTests(unittest.TestCase):
             self.assertEqual(seen, [(b'A' * 7, 60)])
 
     def test_the_split_reads_the_shader(self):
-        split = load_split('0100B0C0086B0000'); files = [(os.path.join(d, n), os.path.relpath(os.path.join(d, n), self.root)) for d, _, ns in os.walk(self.root) for n in ns]
+        split = load_split('0100B0C0086B0000'); files = [(os.path.join(d, n), os.path.relpath(os.path.join(d, n), self.root).replace(os.sep, '/')) for d, _, ns in os.walk(self.root) for n in ns]
         jobs, taken = split.frostbite_jobs(files)
         self.assertEqual(len(jobs), 1); self.assertEqual({Path(p).name for p in taken}, {'layout.toc', 'test.toc', 'cas_01.cas'})
         path, rel, (tag, ents) = jobs[0]; out = []
