@@ -96,7 +96,7 @@ class BelowSp(unittest.TestCase):
             c = Path(d) / 't.c'
             c.write_text('#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\ntypedef struct { uint8_t *base; int64_t patch_off; uint64_t back_off, back_len; int is_arm32; } module_t;\nstatic module_t M;\n'
                          'static module_t *module_of(const void *p) { (void)p; return &M; }\n' + fn +
-                         'int main(int c, char **v) { FILE *f = fopen(v[1], "rb"); uint8_t *b = aligned_alloc(16, 1 << 24); fread(b, 1, 1 << 24, f); M.base = b; unsigned o; (void)c;\n'
+                         'int main(int c, char **v) { FILE *f = fopen(v[1], "rb"); static _Alignas(16) uint8_t b[1 << 24]; fread(b, 1, sizeof b, f); M.base = b; unsigned o; (void)c;\n'
                          'while (scanf("%u", &o) == 1) printf("%llu\\n", (unsigned long long)parked_below((uint64_t)(uintptr_t)(b + o))); }\n')
             (Path(d) / 'b').write_bytes(blob); subprocess.run(['cc', '-o', f'{d}/t', str(c)], check=True)
             out = subprocess.run([f'{d}/t', f'{d}/b'], input='\n'.join(str(r[2]) for r in rows), capture_output=True, text=True, check=True).stdout.split()

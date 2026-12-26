@@ -35,6 +35,8 @@ int main(int argc, char **argv) {   // harness <in.spv> <out.spv>: "<uses gl_Fra
 '''
 HEAD = '#version 450\nlayout(location=0) out vec4 c;\n'
 
+SAN = [] if sys.platform == 'win32' else ['-fsanitize=address,undefined']   # MinGW ships no sanitizer libraries
+
 
 @unittest.skipUnless(shutil.which('cc') and shutil.which('glslangValidator') and shutil.which('spirv-val'), 'needs cc, glslangValidator and spirv-val')
 class ResScaleShaders(unittest.TestCase):
@@ -44,7 +46,7 @@ class ResScaleShaders(unittest.TestCase):
         d = Path(cls.dir.name)
         (d / 'h.c').write_text(HARNESS)
         cls.exe = d / 'h'
-        subprocess.run(['cc', '-std=gnu11', '-Wall', '-Wextra', '-Werror', '-fsanitize=address,undefined', '-o', cls.exe, d / 'h.c', SOURCE], check=True)
+        subprocess.run(['cc', '-std=gnu11', '-Wall', '-Wextra', '-Werror', *SAN, '-o', cls.exe, d / 'h.c', SOURCE], check=True)
 
     @classmethod
     def tearDownClass(cls):

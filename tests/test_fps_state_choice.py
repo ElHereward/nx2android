@@ -2,6 +2,7 @@
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -14,6 +15,10 @@ HEAD = r'''
 #include <stdlib.h>
 #include <string.h>
 #include "dm_pacing.h"
+#ifdef _WIN32   // MinGW has no setenv
+#include <stdio.h>
+static int setenv(const char *k, const char *v, int o) { char s[256]; (void)o; snprintf(s, sizeof s, "%s=%s", k, v); return _putenv(s); }
+#endif
 static _Alignas(8) uint8_t page[0x40]; static uint8_t *dm_fps_state = page;
 '''
 MAIN = r'''
@@ -30,6 +35,8 @@ int main(void) {
 }
 '''
 
+SAN = [] if sys.platform == 'win32' else ['-fsanitize=address,undefined']   # MinGW ships no sanitizer libraries
+
 
 @unittest.skipUnless(shutil.which('cc'), 'needs a C compiler')
 class FpsStateChoice(unittest.TestCase):
@@ -45,7 +52,7 @@ class FpsStateChoice(unittest.TestCase):
             c.write_text(HEAD + body + MAIN, encoding='utf-8')
             (Path(t) / 'game_profile.h').write_text('#define DM_GAME_FPS_TARGET 60\n#define DM_GAME_FPS_CEILING 0\n#define DM_GAME_FPS_HOLD 1\n#define DM_GAME_PRESENT_DISPLAY 0\n', encoding='utf-8')
             host = ROOT / 'nxnative/dm/host'
-            subprocess.run(['cc', '-std=gnu11', '-g', '-Wall', '-Werror', '-fsanitize=address,undefined', f'-I{t}', f'-I{host}', c, host / 'dm_pacing.c', '-o', x], check=True)
+            subprocess.run(['cc', '-std=gnu11', '-g', '-Wall', '-Werror', *SAN, f'-I{t}', f'-I{host}', c, host / 'dm_pacing.c', '-o', x], check=True)
             r = subprocess.run([x], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr[-2000:])
 
