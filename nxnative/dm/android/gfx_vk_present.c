@@ -17,6 +17,7 @@
 #include "rot_frag.spv.h"
 #include "sr_vert.spv.h"
 #include "sr_frag.spv.h"
+#include "present_frag.spv.h"
 #include "hud_vert.spv.h"
 #include "hud_frag.spv.h"
 #include "hud.h"
@@ -143,6 +144,7 @@ static VkSurfaceTransformFlagBitsKHR g_pre = VK_SURFACE_TRANSFORM_IDENTITY_BIT_K
 static VkExtent2D g_next;   // the swapchain images' extent: the window's (g_sext), or the panel's orientation when pre-rotated
 static struct { VkImage img; VkDeviceMemory mem; VkImageView view; VkDescriptorSetLayout dsl; VkPipelineLayout layout; VkDescriptorPool pool; VkDescriptorSet set;
                 VkSampler samp; VkPipeline pipe; VkFormat pfmt; } g_rot;
+static float g_turn;   // of the frame being recorded: 0 the window's orientation, 1 / -1 drawn into the ROTATE_90 / ROTATE_270 image directly, turned by the vertex shaders (DM_VK_PRESENT_DRAW)
 static void rot_drop_image(void) {
     if (g_rot.view) vkDestroyImageView(V.dev, g_rot.view, NULL);
     if (g_rot.img) vkDestroyImage(V.dev, g_rot.img, NULL);
@@ -746,8 +748,8 @@ static void ov_raster(uint8_t *px, uint32_t w, uint32_t h, uint32_t sh) {
         else ov_circle(px, w, h + sh, x, y, r, 2.5f);
     }
 }
-typedef struct { float pos[4], uv[4], alpha; } ov_quad;
-static void ov_draw(VkCommandBuffer cb, const ov_quad *q) { vkCmdPushConstants(cb, g_ov.layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof *q, q); vkCmdDraw(cb, 6, 1, 0, 0); }
+typedef struct { float pos[4], uv[4], alpha, turn; } ov_quad;
+static void ov_draw(VkCommandBuffer cb, ov_quad *q) { q->turn = g_turn; vkCmdPushConstants(cb, g_ov.layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof *q, q); vkCmdDraw(cb, 6, 1, 0, 0); }
 static void ov_rect(VkCommandBuffer cb, float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1, float alpha) {   // screen pixels, texels
     float W = (float)g_sext.width, H = (float)g_sext.height, tw = (float)g_ov.w, th = (float)(g_ov.h + g_ov.sh + g_ov.ph);
     ov_quad q = {{x0 / W * 2 - 1, y0 / H * 2 - 1, x1 / W * 2 - 1, y1 / H * 2 - 1}, {u0 / tw, v0 / th, u1 / tw, v1 / th}, alpha}; ov_draw(cb, &q);
@@ -1122,9 +1124,9 @@ static int pace_drop_take(void) { if (!g_cad.drop) return 0; g_cad.drop = 0; ret
 // rendering scope after it. The output goes through the tap filter in linear light for an sRGB window texture. At Sharpness 0 the final sharpening
 // step stays inside the texels' own range (minY..maxY), so a bright edge has no halo in either encoding; higher Sharpness raises its multiplier
 // (2.0 to 8.0) and lets it pass that range by up to 35 percent ----
-static struct { VkDescriptorSetLayout dsl; VkPipelineLayout layout; VkDescriptorPool pool; VkDescriptorSet set[8]; VkSampler samp; VkPipeline pipe; VkFormat pfmt; } g_sr;
+static struct { VkDescriptorSetLayout dsl; VkPipelineLayout layout; VkDescriptorPool pool; VkDescriptorSet set[8]; VkSampler samp; VkPipeline pipe[2]; VkFormat pfmt[2]; } g_sr;   // [0] the picture as it is (present.frag), [1] super resolution
 static int g_sr_dead;   // a device that refused the objects once is not asked again: the blit presents every frame
-typedef struct { float vp[4], dst[4], uv[4], flip, sharp; } sr_push;   // sr.vert, sr.frag: the image's texel size and size, the picture rectangle in clip space, its rectangle in the image (fractions), the image's row order
+typedef struct { float vp[4], dst[4], uv[4], flip, sharp, turn; } sr_push;   // sr.vert, sr.frag: the image's texel size and size, the picture rectangle in clip space, its rectangle in the image (fractions), the image's row order
 static int sr_on(void) {
     static int env = -2;
     if (env == -2) { const char *e = getenv("DM_VK_SR"); env = e ? atoi(e) != 0 : -1; }   // DM_VK_SR=0/1: over the menu, for a device loop (read once)
@@ -1135,7 +1137,14 @@ static int sr_sharp(void) {   // the pause menu's Sharpness, percent (settings.t
     int v = e ? atoi(e) : dm_overlay_sharp();
     return v < 0 ? 0 : v > 100 ? 100 : v;
 }
-static int sr_ready(uint32_t k, vkimg_t *im) {   // the pipeline and present slot k's descriptor set; 0: the blit draws this frame instead
+// DM_VK_PRESENT_DRAW=1 (live, read every 32 presents): the picture is drawn into the swapchain image in one rendering scope, with the letterbox's clear as its load operation, the
+// overlay in the same scope, and a pre-rotated image drawn turned (g_turn), instead of a clear of the whole image, a blit, a pass for the overlay and a full-size copy for the turn
+static int present_draw_on(void) {
+    static int on, was = -1; static unsigned n;
+    if (!(n++ & 31)) { const char *e = getenv("DM_VK_PRESENT_DRAW"); on = e && atoi(e) != 0; if (on != was) { if (on || was == 1) VKLOG("[perf] the picture's output: %s", on ? "one draw (DM_VK_PRESENT_DRAW)" : "clear and blit"); was = on; } }
+    return on;
+}
+static int sr_ready(uint32_t k, vkimg_t *im, int sr) {   // sr: super resolution, else the picture as it is. The pipeline and present slot k's descriptor set; 0: the blit draws this frame instead
     if (g_sr_dead) return 0;
     if (!g_sr.dsl) {
         VkDescriptorSetLayoutBinding b = {0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, NULL};
@@ -1155,11 +1164,11 @@ static int sr_ready(uint32_t k, vkimg_t *im) {   // the pipeline and present slo
                   VkDescriptorSetAllocateInfo ai = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO, NULL, g_sr.pool, 8, l}; r = vkAllocateDescriptorSets(V.dev, &ai, g_sr.set); }
         if (r) { g_sr_dead = 1; VKRED_ONCE(113, "super resolution: descriptor set, layout, sampler or pool: %d; the blit scales the picture", r); return 0; }
     }
-    if (g_sr.pfmt != g_sfmt) {   // the pipeline renders into the swapchain's (or the rotated copy's) format
-        if (g_sr.pipe) { vkDestroyPipeline(V.dev, g_sr.pipe, NULL); g_sr.pipe = VK_NULL_HANDLE; }
+    if (g_sr.pfmt[sr] != g_sfmt) {   // the pipeline renders into the swapchain's (or the rotated copy's) format
+        if (g_sr.pipe[sr]) { vkDestroyPipeline(V.dev, g_sr.pipe[sr], NULL); g_sr.pipe[sr] = VK_NULL_HANDLE; }
         VkShaderModule vm = VK_NULL_HANDLE, fm = VK_NULL_HANDLE;
         VkShaderModuleCreateInfo vc = {VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, sizeof sr_vert_spv, sr_vert_spv};
-        VkShaderModuleCreateInfo fc = {VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, sizeof sr_frag_spv, sr_frag_spv};
+        VkShaderModuleCreateInfo fc = {VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, sr ? sizeof sr_frag_spv : sizeof present_frag_spv, sr ? sr_frag_spv : present_frag_spv};
         VkResult r = vkCreateShaderModule(V.dev, &vc, NULL, &vm); if (!r) r = vkCreateShaderModule(V.dev, &fc, NULL, &fm);
         VkPipelineShaderStageCreateInfo ss[2] = {{VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_VERTEX_BIT, vm, "main", NULL},
                                                 {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_FRAGMENT_BIT, fm, "main", NULL}};
@@ -1173,11 +1182,11 @@ static int sr_ready(uint32_t k, vkimg_t *im) {   // the pipeline and present slo
         VkDynamicState dyn[] = {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR}; VkPipelineDynamicStateCreateInfo dy = {VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO, NULL, 0, 2, dyn};
         VkPipelineRenderingCreateInfo rci = {VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO, NULL, 0, 1, &g_sfmt};
         VkGraphicsPipelineCreateInfo ci = {VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &rci, 0, 2, ss, &vi, &ia, NULL, &vs, &rs, &ms, NULL, &cbs, &dy, g_sr.layout, VK_NULL_HANDLE};
-        if (!r) r = vkCreateGraphicsPipelines(V.dev, V.pcache, 1, &ci, NULL, &g_sr.pipe);
+        if (!r) r = vkCreateGraphicsPipelines(V.dev, V.pcache, 1, &ci, NULL, &g_sr.pipe[sr]);
         vk_pipeline_cache_changed();
         if (vm) vkDestroyShaderModule(V.dev, vm, NULL); if (fm) vkDestroyShaderModule(V.dev, fm, NULL);
-        if (r) { g_sr_dead = 1; g_sr.pipe = VK_NULL_HANDLE; VKRED_ONCE(114, "super resolution: pipeline for format %d: %d; the blit scales the picture", g_sfmt, r); return 0; }
-        g_sr.pfmt = g_sfmt;
+        if (r) { g_sr_dead = 1; g_sr.pipe[sr] = VK_NULL_HANDLE; VKRED_ONCE(114, "super resolution: pipeline for format %d: %d; the blit scales the picture", g_sfmt, r); return 0; }
+        g_sr.pfmt[sr] = g_sfmt;
     }
     // the view lives with the image (img_drop frees it), so a recycled window texture's handle can never be sampled through an older image's view
     if (!im->full) {
@@ -1343,7 +1352,11 @@ static void present_window(vkimg_t *im, const int crop[4], double period, uint64
     int ovon = ov_shows(ovm, menu, onow) && overlay_ready(cb, k, menu), hud = fps && hud_ready(cb, k, onow);
     if (!V.has_dynrender && (ovon || hud) && !ov_fb(idx)) ovon = hud = 0;
     // a picture that grows by at least a sixteenth goes through SGSR 1.0; one that shrinks or fits stays with the blit (the same cost, no filter)
-    int sr = sr_on() && dw * 16 >= cw * 17 && V.has_dynrender && im->samples == 1 && im->layers == 1 && im->d == 1 && sr_ready(k, im);
+    int drawable = V.has_dynrender && im->samples == 1 && im->layers == 1 && im->d == 1, one = present_draw_on();
+    int sr = sr_on() && dw * 16 >= cw * 17 && drawable && sr_ready(k, im, 1), draw = sr || (one && drawable && sr_ready(k, im, 0));
+    int direct = turned && one && draw;   // drawn into the turned image itself, without g_rot.img
+    if (direct) { tgt = g_simg[idx]; tview = g_sview[idx]; }
+    g_turn = !direct ? 0.0f : g_pre == VK_SURFACE_TRANSFORM_ROTATE_90_BIT_KHR ? 1.0f : -1.0f;
     static int sr_was = -1, sr_ws = -1; static uint32_t sr_lw, sr_ldw;   // the log follows the switch, a new picture size and a new sharpness, not every frame
     int sh = sr ? sr_sharp() : 0;
     if (sr && (sr_was != 1 || sr_lw != im->w || sr_ldw != (uint32_t)dw || sr_ws != sh))
@@ -1351,22 +1364,23 @@ static void present_window(vkimg_t *im, const int crop[4], double period, uint64
     else if (!sr && sr_was == 1) VKLOG("[perf] super resolution off: the blit scales the picture");
     sr_was = sr; sr_lw = im->w; sr_ldw = (uint32_t)dw; sr_ws = sh;
     VkImageLayout lay;
-    if (sr) {
-        // One rendering scope for the upscale and the overlay: dynamic rendering needs no render pass, and the game's picture is read (12 taps) and
+    if (draw) {
+        // One rendering scope for the picture (upscaled or as it is) and the overlay: dynamic rendering needs no render pass, and the game's picture is read (12 taps) and
         // written once. The clear makes the letterbox black before the picture's rectangle is drawn over it
-        VkClearValue black = {{{0, 0, 0, 1}}};
+        VkClearValue black = {{{0, 0, 0, 1}}}; VkExtent2D te = direct ? g_next : g_sext;
+        int covers = one && dx <= 0 && dy <= 0 && dx + dw >= (int)g_sext.width && dy + dh >= (int)g_sext.height;   // (no letterbox: nothing to clear)
         VkRenderingAttachmentInfo ca = {VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO, NULL, tview, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, 0, NULL, VK_IMAGE_LAYOUT_UNDEFINED,
-                                        VK_ATTACHMENT_LOAD_OP_CLEAR, VK_ATTACHMENT_STORE_OP_STORE, black};
-        VkRenderingInfo ri = {VK_STRUCTURE_TYPE_RENDERING_INFO, NULL, 0, {{0, 0}, g_sext}, 1, 0, 1, &ca, NULL, NULL};
+                                        covers ? VK_ATTACHMENT_LOAD_OP_DONT_CARE : VK_ATTACHMENT_LOAD_OP_CLEAR, VK_ATTACHMENT_STORE_OP_STORE, black};
+        VkRenderingInfo ri = {VK_STRUCTURE_TYPE_RENDERING_INFO, NULL, 0, {{0, 0}, te}, 1, 0, 1, &ca, NULL, NULL};
         barrier(cb, tgt, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
         vkCmdBeginRendering(cb, &ri);
-        VkViewport vp = {0, 0, (float)g_sext.width, (float)g_sext.height, 0, 1}; VkRect2D sc = {{0, 0}, g_sext};
+        VkViewport vp = {0, 0, (float)te.width, (float)te.height, 0, 1}; VkRect2D sc = {{0, 0}, te};
         vkCmdSetViewport(cb, 0, 1, &vp); vkCmdSetScissor(cb, 0, 1, &sc);
         sr_push pc = {{1.0f / im->w, 1.0f / im->h, (float)im->w, (float)im->h},
                       {(float)dx * 2 / g_sext.width - 1, (float)dy * 2 / g_sext.height - 1, (float)(dx + dw) * 2 / g_sext.width - 1, (float)(dy + dh) * 2 / g_sext.height - 1},
                       {(float)cx / im->w, (float)cy / im->h, (float)(cx + cw) / im->w, (float)(cy + ch) / im->h},
-                      image_bottom_up(im) ? 1.0f : 0.0f, (float)sh / 100.0f};
-        vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, g_sr.pipe);
+                      image_bottom_up(im) ? 1.0f : 0.0f, (float)sh / 100.0f, g_turn};
+        vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, g_sr.pipe[sr]);
         vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, g_sr.layout, 0, 1, &g_sr.set[k], 0, NULL);
         vkCmdPushConstants(cb, g_sr.layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof pc, &pc);
         vkCmdDraw(cb, 6, 1, 0, 0);   // the picture's two triangles (sr.vert)
@@ -1401,7 +1415,7 @@ static void present_window(vkimg_t *im, const int crop[4], double period, uint64
             if (V.has_dynrender) vkCmdEndRendering(cb); else vkCmdEndRenderPass(cb);
         }
     }
-    if (turned) {
+    if (turned && !direct) {
         barrier(cb, g_rot.img, lay, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
         barrier(cb, g_simg[idx], VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
         VkRenderingAttachmentInfo ra = {VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO, NULL, g_sview[idx], VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, 0, NULL, VK_IMAGE_LAYOUT_UNDEFINED,
