@@ -32,7 +32,7 @@ def harness():
         raise AssertionError(marker)
 
     funcs = [
-        'static uint8_t *align8(', 'static void put_hdr(',
+        'static int disc_on(', 'static uint8_t *align8(', 'static void put_hdr(',
         'static void cmd_new_segment(', 'static uint8_t *hostseg_take(', 'static void hostseg_release(',
         'NVN(nvnCommandBufferInitialize,', 'NVN(nvnCommandBufferFinalize,',
         'NVN(nvnCommandBufferAddCommandMemory,', 'NVN(nvnCommandBufferAddControlMemory,',

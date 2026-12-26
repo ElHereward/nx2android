@@ -9,7 +9,7 @@
 #include <string.h>
 enum { DISC_DEPTH = 0x100, DISC_TRUST = 30, DISC_SLOTS = 256 };   // the mask: colour target i is bit i, the depth-stencil bit 8
 // ---- the recording ----
-static inline void nvn_disc_reset(nvn_disc *d) { memset(d, 0, sizeof *d); }   // BeginRecording, EndRecording: what follows the recording is not known, so an open mask is dropped
+static inline void nvn_disc_reset(nvn_disc *d) { uint8_t on = d->on; memset(d, 0, sizeof *d); d->on = on; }   // BeginRecording, EndRecording: what follows the recording is not known, so an open mask is dropped
 static inline void nvn_disc_set_rt(nvn_disc *d, p_set_rt *next) {
     p_set_rt *r = d->rt; if (r && d->mask && !d->broken) { r->discard_c = (uint8_t)d->mask; r->discard_d = (d->mask & DISC_DEPTH) != 0; }
     nvn_disc_reset(d); d->rt = next;

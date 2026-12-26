@@ -40,13 +40,14 @@ int dm_overlay_custom(int l,int c,float*x,float*y,float*s) {(void)l;(void)c;(voi
 int dm_menu_external_size_available(void) { return 0; }
 int dm_menu_audio_available(void) { return 0; }
 int dm_menu_mode_available(void) { return 1; }
-int dm_menu_rate_available(void) { return 0; }
-int dm_menu_res_available(void) { return 0; }
+int dm_menu_rate_available(void) { return 1; }
+int dm_menu_res_available(void) { return 1; }
 int dm_menu_btn_available(void) { return 1; }
 int dm_menu_btn_autohide(void) { return 0; }
 int dm_overlay_stick_zone(void) { return 0; }   // (the Stick area row's segments)
 int dm_overlay_display(void) { return 0; }   // (the Display row's segments)
 int dm_overlay_res(void) { return 0; }
+int dm_overlay_power(int item) { (void)item; return 0; }
 int dm_overlay_rate60(void) { return 0; }   // (the Frame rate row's segments)
 int dm_touch_passthrough(void) { return 0; }
 int dm_save_note(char *s,int n) { if(n)s[0]=0;return OVX_IDLE; }
@@ -60,14 +61,14 @@ int main(int argc,char **argv) {
         float p[4];ov_menu_rect(screens[k][0],screens[k][1],p);
         unsigned w=(unsigned)(p[2]/2)+1,h=(unsigned)(p[3]/2)+1;
         uint8_t *pixels=calloc((size_t)w*h,4);assert(pixels);
-        int state=(1<<8)|(((60-OV_OPACITY_MIN)/5)<<9)|(3<<13);
+        int state=ov_menu_tab_bits(OVM_T_GAME)|(((60-OV_OPACITY_MIN)/5)<<9)|(3<<13);
         ov_canvas cv={pixels,w,0,0,w,h};ov_menu_panel(&cv,state,0);
         float r[4];ov_menu_rowrect((float[4]){0,0,w,h},1,r);
         // Compare the actual body label to a reference drawn at the intended scale in this language.
         uint8_t *expected=calloc((size_t)w*h,4);assert(expected);
         ov_canvas reference={expected,w,0,0,w,h};
         int scale=(int)fmaxf(1,roundf(r[3]*.30f/PF_CAP));
-        cv_text(&reference,r[0]+r[3]*.15f,r[1]+r[3]/2,chinese?"显示帧率":"Show FPS",scale,C_DIM);
+        cv_text(&reference,r[0]+r[3]*.15f,r[1]+r[3]/2,chinese?"帧率":"Frame rate",scale,C_DIM);
         unsigned ink=0;
         for(unsigned y=(unsigned)r[1];y<r[1]+r[3];y++) for(unsigned x=(unsigned)r[0];x<r[0]+r[2]*.36f;x++) {
             size_t i=4*((size_t)y*w+x);
@@ -81,7 +82,7 @@ int main(int argc,char **argv) {
         for(int position=1;position<=OVM_SCROLL_UNITS;position+=137) {
             memset(pixels,0,(size_t)w*h*4);ov_menu_panel(&cv,state,position);
             float track[3];
-            float slot=ov_menu_scroll_slot(1,ov_menu_scroll_rows(position),3);
+            float slot=ov_menu_scroll_slot(1,ov_menu_scroll_rows(position),5);
             ov_menu_track((float[4]){0,0,w,h},slot,track);
             size_t knob=(size_t)(track[1])*w+(unsigned)(track[0]+.75f*track[2]);
             assert(memcmp(pixels+4*knob,C_WHITE,4)==0); // Sharpness at 75%, on the shifted row
@@ -119,11 +120,11 @@ int main(int argc,char **argv) {
 float dm_overlay_scale(void) { return 1; }
 int dm_overlay_layout(void) { return 0; }
 int dm_overlay_custom(int l, int c, float *x, float *y, float *s) { (void)l; (void)c; (void)x; (void)y; *s=1; return 0; }
-int dm_menu_external_size_available(void) { return 0; }
-int dm_menu_audio_available(void) { return 0; }
+int dm_menu_external_size_available(void) { return 1; }
+int dm_menu_audio_available(void) { return 1; }
 int dm_menu_mode_available(void) { return 1; }
-int dm_menu_rate_available(void) { return 0; }
-int dm_menu_res_available(void) { return 0; }
+int dm_menu_rate_available(void) { return 1; }
+int dm_menu_res_available(void) { return 1; }
 static int menu_btn_available = 1;
 int dm_menu_btn_available(void) { return menu_btn_available; }
 enum { AMOTION_EVENT_ACTION_DOWN, AMOTION_EVENT_ACTION_UP, AMOTION_EVENT_ACTION_MOVE,
@@ -159,9 +160,9 @@ int main(void) {
         float W=screens[n][0], H=screens[n][1], p[4], r[4]; ov_menu_rect(W,H,p);
         assert(p[0]>=0 && p[1]>=0 && p[2]<=W && p[3]<=H);
         atomic_store(&g_menu_tab,1); atomic_store(&g_menu_scroll,0); g_menu_ptr=-1; actions=0;
-        assert(ov_menu_body_count(1)==9 && ov_menu_scroll_limit(1)==4);   // Game: Display after Sharpness, Delete save and Sync folder make nine without External resolution
+        assert(ov_menu_body_count(1)==8 && ov_menu_scroll_limit(1)==3);   // Game: Frame rate, Mode, 3D resolution, Super resolution, Sharpness, Display, External resolution, Audio output
         menu_btn_available=1;
-        assert(ov_menu_body_count(0)==8 && ov_menu_scroll_limit(0)==3);   // Gamepad: Touch input + Menu button + Stick area make eight without the audio action
+        assert(ov_menu_body_count(0)==8 && ov_menu_scroll_limit(0)==3);   // Pad
         menu_btn_available=0;
         assert(ov_menu_body_count(0)==7 && ov_menu_scroll_limit(0)==2);
         menu_btn_available=1;
@@ -170,9 +171,9 @@ int main(void) {
             int row=slot==0?0:slot==OVM_VIEW_ROWS-1?OVM_ROWS-1:ov_menu_body_row(1,offset+slot-1);
             assert(ov_menu_scroll_row_at(r[0]+r[2]/2,r[1]+r[3]/2,W,H,1,offset)==row);
             assert(ov_menu_scroll_slot(1,offset,row)==slot);
-            assert(ov_menu_item(1,row)>=0);  // the unavailable audio action consumes no space
+            assert(ov_menu_item(1,row)>=0);
         }
-        ov_menu_rowrect(p,5,r); float x=r[0]+r[2]*.2f, y=r[1]+r[3]/2, rh=r[3];
+        ov_menu_rowrect(p,4,r); float x=r[0]+r[2]*.2f, y=r[1]+r[3]/2, rh=r[3];
         touch(AMOTION_EVENT_ACTION_DOWN,x,y,W,H);
         int previous=0;
         for(int step=0;step<3;step++) {
@@ -184,12 +185,12 @@ int main(void) {
         touch(AMOTION_EVENT_ACTION_UP,x,y-.48f*rh,W,H);
         assert(atomic_load(&g_menu_scroll)==previous && actions==0); // release does not snap
         float fraction=ov_menu_scroll_rows(previous);
-        assert(ov_menu_scroll_rowrect(p,1,fraction,5,r));
+        assert(ov_menu_scroll_rowrect(p,1,fraction,4,r));
         x=r[0]+r[2]*.2f;y=r[1]+r[3]/2;
         touch(AMOTION_EVENT_ACTION_DOWN,x,y,W,H);touch(AMOTION_EVENT_ACTION_UP,x,y,W,H);
-        assert(last_action==OVM_MODE && actions==1); // hit test follows a fractionally shifted row
+        assert(last_action==OVM_SR && actions==1); // hit test follows a fractionally shifted row
         float sharp_track[3];
-        ov_menu_track(p,ov_menu_scroll_slot(1,fraction,3),sharp_track);
+        ov_menu_track(p,ov_menu_scroll_slot(1,fraction,5),sharp_track);
         x=sharp_track[0];y=sharp_track[1];
         touch(AMOTION_EVENT_ACTION_DOWN,x,y,W,H);
         assert(atomic_load(&g_set_sharp)==0);
@@ -197,17 +198,17 @@ int main(void) {
         assert(atomic_load(&g_set_sharp)==75);
         touch(AMOTION_EVENT_ACTION_UP,x+.74f*sharp_track[2],y+rh,W,H);
         assert(atomic_load(&g_menu_scroll)==previous && actions==1);
-        atomic_store(&g_menu_hi,3);menu_key(DM_BTN_LEFT);
+        atomic_store(&g_menu_hi,5);menu_key(DM_BTN_LEFT);
         assert(atomic_load(&g_set_sharp)==50);
         atomic_store(&g_menu_scroll,0);actions=0;
-        ov_menu_rowrect(p,5,r);x=r[0]+r[2]*.2f;y=r[1]+r[3]/2;
+        ov_menu_rowrect(p,4,r);x=r[0]+r[2]*.2f;y=r[1]+r[3]/2;
         touch(AMOTION_EVENT_ACTION_DOWN,x,y,W,H);
         touch(AMOTION_EVENT_ACTION_MOVE,x,y-5.3f*rh,W,H);
         touch(AMOTION_EVENT_ACTION_UP,x,y-5.3f*rh,W,H);
-        assert(atomic_load(&g_menu_scroll)==4*OVM_SCROLL_UNITS && actions==0); // no accidental export on swipe
+        assert(atomic_load(&g_menu_scroll)==3*OVM_SCROLL_UNITS && actions==0); // no accidental press on swipe
         ov_menu_rowrect(p,5,r); x=r[0]+r[2]*.2f; y=r[1]+r[3]/2;
         touch(AMOTION_EVENT_ACTION_DOWN,x,y,W,H); touch(AMOTION_EVENT_ACTION_UP,x,y,W,H);
-        assert(last_action==OVM_SYNC && actions==1);
+        assert(last_action==OVM_AUDIO && actions==1);
         ov_menu_rowrect(p,4,r); x=r[0]+r[2]*.2f; y=r[1]+r[3]/2;
         touch(AMOTION_EVENT_ACTION_DOWN,x,y,W,H);
         touch(AMOTION_EVENT_ACTION_MOVE,x,y+20*rh,W,H);
@@ -220,9 +221,9 @@ int main(void) {
             assert(ov_menu_item(1,hi)>=0 && ov_menu_scroll_rowrect(p,1,offset,hi,r));
             if(hi>0 && hi<OVM_ROWS-1) {float slot=ov_menu_scroll_slot(1,offset,hi);assert(slot>=1 && slot+1<=OVM_VIEW_ROWS-1);}
         }
-        atomic_store(&g_menu_scroll,4*OVM_SCROLL_UNITS); atomic_store(&g_menu_hi,ov_menu_body_row(1,ov_menu_body_count(1)-1)); menu_key(DM_BTN_A);
-        assert(last_action==OVM_SYNC);
-        atomic_store(&g_menu_hi,4); menu_key(DM_BTN_RIGHT); assert(atomic_load(&g_set_display)==OV_FILL);   // the Display row: right and left step its value
+        atomic_store(&g_menu_scroll,3*OVM_SCROLL_UNITS); atomic_store(&g_menu_hi,ov_menu_body_row(1,ov_menu_body_count(1)-1)); menu_key(DM_BTN_A);
+        assert(last_action==OVM_AUDIO);
+        atomic_store(&g_menu_hi,6); menu_key(DM_BTN_RIGHT); assert(atomic_load(&g_set_display)==OV_FILL);   // the Display row: right and left step its value
         menu_key(DM_BTN_LEFT); assert(atomic_load(&g_set_display)==OV_FIT);
         menu_tab(0); assert(atomic_load(&g_menu_scroll)==0);
         ov_menu_rowrect(p,4,r); float track[3]; ov_menu_track(p,4,track);

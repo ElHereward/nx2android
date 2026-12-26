@@ -80,7 +80,7 @@ FITS(win_builder_t, NVNwindowBuilder);
 typedef struct { uint32_t magic; void *native; int32_t ntex, interval, next, crop[4]; NVNtexture *tex[4]; uint64_t presents, avail[4], pace, ticket[4], done[4]; } win_t;   // ticket[i]: ticket of the most recent present of image i; done[i]: the fence of the work before it
 FITS(win_t, NVNwindow);
 
-typedef struct { void *rt; uint32_t mask; uint8_t drawn, broken; } nvn_disc;   // nvn_discard.h. rt: the last SET_RT record of this recording; mask: the targets discarded since; drawn: something was drawn; broken: no mark for this rt
+typedef struct { void *rt; uint32_t mask; uint8_t drawn, broken, on; } nvn_disc;   // nvn_discard.h. on: DM_VK_DISCARD as this recording began; rt: the last SET_RT record of this recording; mask: the targets discarded since; drawn: something was drawn; broken: no mark for this rt
 // Command buffer: commands are written into the command memory given by the game (AddCommandMemory), handle = segment start address; when it runs out, the game is called back for more memory
 typedef struct {
     uint32_t magic, recording;

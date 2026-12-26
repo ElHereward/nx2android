@@ -273,24 +273,28 @@ static inline int fpso_scale(int base, int size) { return size == FPSO_SMALL ? (
 // ---- the pause menu: a panel in the middle of the window: a row of tabs, the open tab's rows, and Resume. Everything is placed in a panel rectangle p
 // (x, y, width, height: the window's for touches, the raster's for drawing), so the touches and the drawing agree ----
 enum { OVM_OVERLAY, OVM_OPACITY, OVM_EDIT, OVM_RUMBLE, OVM_FPS, OVM_SR, OVM_SHARP, OVM_MODE, OVM_EXPORT, OVM_IMPORT, OVM_PAD, OVM_MENU_BTN, OVM_AUDIO, OVM_TOUCH,
-       OVM_ROW_FPS, OVM_ROW_SOC, OVM_ROW_BAT, OVM_ROW_DRV, OVM_ROW_GRAPH, OVM_ROW_PWR, OVM_ROW_TIME, OVM_ROW_EPF, OVM_ROW_FT, OVM_ROW_LOW, OVM_ROW_CPU, OVM_ROW_GPU, OVM_POS, OVM_COLOUR, OVM_OUTLINE, OVM_SIZE, OVM_LAYOUT, OVM_ZONE, OVM_EXTERNAL_SIZE, OVM_DISPLAY, OVM_RATE, OVM_RES, OVM_DELETE, OVM_SYNC, OVM_RESUME, OVM_TAB, OVM_N };   // OVM_TAB: the tabs' row;
+       OVM_ROW_FPS, OVM_ROW_SOC, OVM_ROW_BAT, OVM_ROW_DRV, OVM_ROW_GRAPH, OVM_ROW_PWR, OVM_ROW_TIME, OVM_ROW_EPF, OVM_ROW_FT, OVM_ROW_LOW, OVM_ROW_CPU, OVM_ROW_GPU, OVM_POS, OVM_COLOUR, OVM_OUTLINE, OVM_SIZE, OVM_LAYOUT, OVM_ZONE, OVM_EXTERNAL_SIZE, OVM_DISPLAY, OVM_RATE, OVM_RES, OVM_PW_OUTPUT, OVM_PW_BUFFERS, OVM_PW_WAITS, OVM_DELETE, OVM_SYNC, OVM_RESUME, OVM_TAB, OVM_N };   // OVM_TAB: the tabs' row;
             // OVM_ZONE: the sticks' touch area, their circles or half the screen each (dm_overlay_stick_zone); OVM_DISPLAY: Fit, Fill or Stretch (ov_fit above);
             // OVM_ROW_*: the counter's rows on or off, in the order of their bits; OVM_POS .. OVM_LAYOUT: its corner, colour, outline, size and layout, one value on with each press (fpso_step below);
             // OVM_EDIT: the layout editor; OVM_MODE: handheld (performance) or docked (resolution); OVM_EXPORT, OVM_IMPORT, OVM_DELETE: the save manager (saves_android.c); OVM_SYNC: its sync folder (save_sync_android.c);
             // OVM_SR: Super resolution (the present pass upscales the game's picture into a larger window); OVM_SHARP: its Sharpness slider (0 to 100 percent by 25);
             // OVM_RATE: 30 or 60 fps, where the profile offers both (DM_FPS_CHOICE; hle_fpslock.c takes it at the next present);
             // OVM_RES: the 3D resolution, the share of the game's own size its scene is drawn at (DM_VK_RES_SCALE; gfx_vk_exec_res_scale.inc takes it at the next submission);
+            // OVM_PW_*: the Power tab's switches (front_android.c POWER: DM_VK_PRESENT_DRAW, DM_VK_DISCARD, DM_SVC_SPIN), each on when it saves;
             // OVM_PAD: a controller's face buttons by their position or by their label (front_android.c pad_labels);
             // OVM_TOUCH: every touch is the game's own touch screen and the gamepad is not drawn (front_android.c g_set_touch, settings.txt touch=);
             // OVM_MENU_BTN: the on-screen menu button shown or auto-hidden in play (front_android.c dm_menu_btn_autohide)
-#define OVM_TABS 4   // (a power of two: ov_menu_item masks the tab)
-#define OVM_PER_TAB 12   // (a tab's logical row capacity; the panel keeps OVM_VISIBLE body rows and scrolls)
-static const int OVM_TAB_ITEMS[OVM_TABS][OVM_PER_TAB] = {{OVM_OVERLAY, OVM_TOUCH, OVM_MENU_BTN, OVM_OPACITY, OVM_EDIT, OVM_ZONE, OVM_RUMBLE, OVM_PAD, OVM_AUDIO, -1, -1, -1},
-                                                         {OVM_FPS, OVM_SR, OVM_SHARP, OVM_DISPLAY, OVM_MODE, OVM_EXPORT, OVM_IMPORT, OVM_DELETE, OVM_SYNC, OVM_EXTERNAL_SIZE, OVM_RATE, OVM_RES},
-                                                         {OVM_ROW_FPS, OVM_ROW_PWR, OVM_ROW_TIME, OVM_ROW_LOW, OVM_ROW_FT, OVM_ROW_GRAPH, OVM_ROW_GPU, OVM_ROW_CPU, OVM_ROW_SOC, OVM_ROW_BAT, OVM_ROW_EPF, OVM_ROW_DRV},
-                                                         {OVM_LAYOUT, OVM_POS, OVM_SIZE, OVM_COLOUR, OVM_OUTLINE, -1, -1, -1, -1, -1, -1, -1}};
-static const char *const OVM_TAB_NAMES_EN[OVM_TABS] = {"Gamepad", "Game", "Counter", "Style"};
-static const char *const OVM_TAB_NAMES_ZH[OVM_TABS] = {"手柄", "游戏", "计数", "样式"};
+enum { OVM_T_PAD, OVM_T_GAME, OVM_T_POWER, OVM_T_SAVES, OVM_T_FPS, OVM_T_STYLE, OVM_TABS };   // the tabs, by what a player looks for (at most 8: three bits of dm_menu_state)
+#define OVM_PER_TAB 13   // (a tab's logical row capacity; the panel keeps OVM_VISIBLE body rows and scrolls; at most 13: the highlighted row + 1 has four bits of dm_menu_state)
+static const int OVM_TAB_ITEMS[OVM_TABS][OVM_PER_TAB] = {
+    [OVM_T_PAD]   = {OVM_OVERLAY, OVM_TOUCH, OVM_MENU_BTN, OVM_OPACITY, OVM_EDIT, OVM_ZONE, OVM_RUMBLE, OVM_PAD, -1, -1, -1, -1, -1},
+    [OVM_T_GAME]  = {OVM_RATE, OVM_MODE, OVM_RES, OVM_SR, OVM_SHARP, OVM_DISPLAY, OVM_EXTERNAL_SIZE, OVM_AUDIO, -1, -1, -1, -1, -1},
+    [OVM_T_POWER] = {OVM_PW_OUTPUT, OVM_PW_BUFFERS, OVM_PW_WAITS, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+    [OVM_T_SAVES] = {OVM_EXPORT, OVM_IMPORT, OVM_DELETE, OVM_SYNC, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+    [OVM_T_FPS]   = {OVM_FPS, OVM_ROW_FPS, OVM_ROW_PWR, OVM_ROW_TIME, OVM_ROW_LOW, OVM_ROW_FT, OVM_ROW_GRAPH, OVM_ROW_GPU, OVM_ROW_CPU, OVM_ROW_SOC, OVM_ROW_BAT, OVM_ROW_EPF, OVM_ROW_DRV},
+    [OVM_T_STYLE] = {OVM_LAYOUT, OVM_POS, OVM_SIZE, OVM_COLOUR, OVM_OUTLINE, -1, -1, -1, -1, -1, -1, -1, -1}};
+static const char *const OVM_TAB_NAMES_EN[OVM_TABS] = {"Pad", "Game", "Power", "Saves", "FPS", "Style"};   // (short: six share the panel's width)
+static const char *const OVM_TAB_NAMES_ZH[OVM_TABS] = {"手柄", "游戏", "省电", "存档", "计数", "样式"};
 int dm_touch_passthrough(void);
 #define OVM_TAB_NAMES (dm_ui_zh() ? OVM_TAB_NAMES_ZH : OVM_TAB_NAMES_EN)
 #define OVM_ROWS (OVM_PER_TAB + 2)   // logical row capacity: tabs, body actions, Resume
@@ -318,17 +322,17 @@ int dm_menu_audio_available(void);
 int dm_menu_btn_available(void);
 int dm_menu_mode_available(void);   // (front_android.c: 0 when the profile pins the operation mode, DM_OPMODE_LOCK)
 int dm_menu_rate_available(void);   // (front_android.c: 1 when the profile offers 30 and 60 fps, DM_FPS_CHOICE)
-int dm_menu_res_available(void);    // (front_android.c: 1 when the game draws through NVN, which the 3D resolution needs)
+int dm_menu_res_available(void);    // (front_android.c: 1 when the game draws through NVN, which the 3D resolution and the Power tab's Skip unused buffers need)
 #define OV_RES_N 4
 static const int OV_RES_PCT[OV_RES_N] = {100, 85, 75, 60};   // the 3D resolution's steps, percent (settings.txt render_scale=)
 static inline int ov_menu_item(int tab, int row) {
-    int item = row == 0 ? OVM_TAB : row == OVM_ROWS - 1 ? OVM_RESUME : row > 0 && row < OVM_ROWS - 1 ? OVM_TAB_ITEMS[tab & (OVM_TABS - 1)][row - 1] : -1;
+    int item = row == 0 ? OVM_TAB : row == OVM_ROWS - 1 ? OVM_RESUME : row > 0 && row < OVM_ROWS - 1 && tab >= 0 && tab < OVM_TABS ? OVM_TAB_ITEMS[tab][row - 1] : -1;
     if (item == OVM_EXTERNAL_SIZE && !dm_menu_external_size_available()) return -1;
     if (item == OVM_AUDIO && !dm_menu_audio_available()) return -1;
     if (item == OVM_MENU_BTN && !dm_menu_btn_available()) return -1;
     if (item == OVM_MODE && !dm_menu_mode_available()) return -1;
     if (item == OVM_RATE && !dm_menu_rate_available()) return -1;
-    if (item == OVM_RES && !dm_menu_res_available()) return -1;
+    if ((item == OVM_RES || item == OVM_PW_BUFFERS) && !dm_menu_res_available()) return -1;
     return item;
 }
 #define OV_MENU_ROW 0.115f   // row height, of the window's height
@@ -337,12 +341,14 @@ static inline int ov_menu_item(int tab, int row) {
 #define OV_OPACITY_MIN 20    // the gamepad's opacity, percent (the Opacity slider, settings.txt opacity=)
 #define OV_OPACITY_MAX 80
 // what the menu shows (-1 = closed): bit 0 the gamepad is on, bit 1 rumble is on, bit 2 docked, bit 3 the frame rate shown, bits 4..7 the highlighted row + 1
-// (0 = none), bit 8 the open tab's first bit and bit 19 its second (the Counter and Style tabs), bits 9..12 the opacity as steps of 5 from OV_OPACITY_MIN,
-// bits 13..15 the sharpness in 25 percent steps, bit 23 the super resolution is on, bits 20..22 the last export's outcome (OVX_*), bits 24..27 a count of
+// (0 = none), bits 8, 19 and 27 the open tab's three bits (ov_menu_tab_bits), bits 9..12 the opacity as steps of 5 from OV_OPACITY_MIN,
+// bits 13..15 the sharpness in 25 percent steps, bit 23 the super resolution is on, bits 20..22 the last export's outcome (OVX_*), bits 24..26 a count of
 // exports (its name changes with each), bit 28 the face buttons by label, bits 29..30 a count of the counter options' changes (dm_fps_opts: the panel shows
 // them); bit 31 is never set (a negative state reads as "no menu", which is how a closed one is named). Bit 16: the text entry's panel instead (its edit
 // count below); bit 17: the layout editor (OVE_ST_* below); bit 18: the save picker (OVS_ST)
 #define OVT_ST 0x10000   // the mode bits of dm_menu_state, one each: OVT_ST the text entry, OVE_ST the layout editor, OVS_ST the save picker (tests/test_menu_bits.py)
+static inline int ov_menu_tab_bits(int tab) { return (tab & 1) << 8 | (tab >> 1 & 1) << 19 | (tab >> 2 & 1) << 27; }
+static inline int ov_menu_tab_of(int st) { return (st >> 8 & 1) | (st >> 19 & 1) << 1 | (st >> 27 & 1) << 2; }
 int dm_menu_state(void);
 enum { OVX_IDLE, OVX_BUSY, OVX_DONE, OVX_NOSAVE, OVX_FAILED };   // Export save: the button; under way; the outcome's note; the game has not saved yet; failed
 int dm_save_note(char *out, int cap);   // front_android.c: the outcome (OVX_*) and the last export's note, or why it failed

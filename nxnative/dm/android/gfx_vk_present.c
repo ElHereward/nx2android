@@ -113,6 +113,7 @@ __attribute__((weak)) int dm_menu_btn_available(void) { return 1; }
 __attribute__((weak)) int dm_menu_mode_available(void) { return 1; }
 __attribute__((weak)) int dm_menu_rate_available(void) { return 0; }
 __attribute__((weak)) int dm_menu_res_available(void) { return 0; }
+__attribute__((weak)) int dm_overlay_power(int item) { (void)item; return 0; }   // front_android.c: a switch of the Power tab (OVM_PW_*)
 __attribute__((weak)) int dm_overlay_res(void) { return 0; }   // front_android.c: the 3D resolution's step (OV_RES_PCT)
 __attribute__((weak)) int dm_overlay_rate60(void) { return 0; }   // front_android.c: the pause menu's Frame rate, 1 = 60 fps
 __attribute__((weak)) int dm_menu_btn_autohide(void) { return 0; }
@@ -480,6 +481,9 @@ static const char *ovm_label(int it) {
     case OVM_DISPLAY: return TR("Display", "画面");
     case OVM_RATE: return TR("Frame rate", "帧率");
     case OVM_RES: return TR("3D resolution", "3D 分辨率");
+    case OVM_PW_OUTPUT: return TR("One-step output", "单步输出");
+    case OVM_PW_BUFFERS: return TR("Skip unused buffers", "跳过无用缓冲");
+    case OVM_PW_WAITS: return TR("Sleep while waiting", "等待时休眠");
     case OVM_TOUCH: return TR("Touch input", "触控输入");
     case OVM_ROW_FPS: return TR("FPS row", "帧率行");
     case OVM_ROW_SOC: return TR("SOC row", "SoC 行");
@@ -536,7 +540,7 @@ static int ovm_bit(int it) { return it == OVM_OVERLAY ? 0 : it == OVM_RUMBLE ? 1
 static void ov_menu_panel(const ov_canvas *cv, int st, int position) {
     float p[4] = {0, 0, (float)cv->w, (float)cv->h}, r[4]; ov_menu_rowrect(p, 0, r);
     float rh = r[3], rw = r[2], gap = rh * 0.35f, sh = rh * 0.40f, sw = sh * 1.85f;
-    int tab = (st >> 8 & 1) | (st >> 19 & 1) << 1, sel = (st >> 4 & 15) - 1, op = OV_OPACITY_MIN + 5 * (st >> 9 & 15), fo = dm_fps_opts();   // (bits 9..12: the opacity step, 13..15: the sharpness step)
+    int tab = ov_menu_tab_of(st), sel = (st >> 4 & 15) - 1, op = OV_OPACITY_MIN + 5 * (st >> 9 & 15), fo = dm_fps_opts();   // (bits 9..12: the opacity step, 13..15: the sharpness step)
     float offset = fmaxf(0, fminf(ov_menu_scroll_rows(position), ov_menu_scroll_limit(tab)));
     int is = (int)fmaxf(1, roundf(rh * 0.30f / PF_CAP));
     for (; is > 1; is--) {   // the widest row: its label, a gap and its control
@@ -571,7 +575,7 @@ static void ov_menu_panel(const ov_canvas *cv, int st, int position) {
             cv_rrect(target, r[0] + tab * tw, cy - th / 2, r[0] + (tab + 1) * tw, cy + th / 2, th / 2, C_ACCENT);
             int ts = is;
             for (int k = 0; k < OVM_TABS; k++)
-                while (ts > 1 && cv_text_w(OVM_TAB_NAMES[k], ts) > tw - sh) ts--;
+                while (ts > 1 && cv_text_w(OVM_TAB_NAMES[k], ts) > tw - sh / 2) ts--;
             for (int k = 0; k < OVM_TABS; k++) cv_text(target, r[0] + k * tw + (tw - cv_text_w(OVM_TAB_NAMES[k], ts)) / 2, cy, OVM_TAB_NAMES[k], ts, k == tab ? C_WHITE : C_DIM);
             cv_rrect(target, r[0], r[1] + rh - 1, r[0] + rw, r[1] + rh, 0.5f, C_LINE);
             continue;
@@ -607,7 +611,7 @@ static void ov_menu_panel(const ov_canvas *cv, int st, int position) {
             cv_rrect(target, x0 + cur * segw, cy - hh / 2, x0 + (cur + 1) * segw, cy + hh / 2, hh / 2, C_ACCENT);
             for (int k = 0; k < n; k++) cv_text(target, x0 + k * segw + (segw - cv_text_w(ovm_seg(it, k), is)) / 2, cy, ovm_seg(it, k), is, k == cur ? C_WHITE : C_DIM);
         } else {   // a switch
-            int on = it == OVM_TOUCH ? dm_touch_passthrough() : it >= OVM_ROW_FPS && it <= OVM_ROW_GPU ? fpso_rows(fo) >> (it - OVM_ROW_FPS) & 1 : st >> ovm_bit(it) & 1; float sx0 = x1 - sw;
+            int on = it == OVM_TOUCH ? dm_touch_passthrough() : it >= OVM_PW_OUTPUT && it <= OVM_PW_WAITS ? dm_overlay_power(it) : it >= OVM_ROW_FPS && it <= OVM_ROW_GPU ? fpso_rows(fo) >> (it - OVM_ROW_FPS) & 1 : st >> ovm_bit(it) & 1; float sx0 = x1 - sw;
             cv_rrect(target, sx0, cy - sh / 2, x1, cy + sh / 2, sh / 2, on ? C_ACCENT : C_OFF);
             cv_disc(target, on ? x1 - sh / 2 : sx0 + sh / 2, cy, sh / 2 - fmaxf(2, sh * 0.1f), on ? C_WHITE : C_KNOB_OFF);
             const char *word = on ? TR("ON", "开") : TR("OFF", "关"); cv_text(target, sx0 - gap - cv_text_w(word, is), cy, word, is, on ? C_WHITE : C_DIM);

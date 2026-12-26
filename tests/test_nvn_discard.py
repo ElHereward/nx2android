@@ -33,6 +33,7 @@ int main(void) {
     assert(RUN(OP_RENDER_COND, OP_DRAW, DS) == 0);
     memset(&a, 0, sizeof a); nvn_disc_reset(&d); nvn_disc_target(&d, 1); nvn_disc_set_rt(&d, &a); nvn_disc_set_rt(&d, &b); assert(!a.discard_c);   // a discard before any SET_RT
     nvn_disc_set_rt(&d, &a); nvn_disc_target(&d, 1); nvn_disc_reset(&d); assert(!a.discard_c);   // the recording ended: what follows is not known
+    d.on = 1; nvn_disc_reset(&d); nvn_disc_set_rt(&d, &a); assert(d.on); d.on = 0;   // the switch holds for the whole recording
     static disc_hist h; uint64_t k = 5, same_slot = 5 + DISC_SLOTS;
     for (int i = 1; i < DISC_TRUST; i++) assert(!disc_hist_note(&h, k, 1) && !disc_hist_trusted(&h, k));
     assert(disc_hist_note(&h, k, 1) == 1 && disc_hist_trusted(&h, k) && !disc_hist_trusted(&h, same_slot));

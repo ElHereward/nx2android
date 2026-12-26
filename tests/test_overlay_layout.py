@@ -100,42 +100,39 @@ int main(void) {
     assert(ov_drag_pos(1100, 600, 1013, 50) == 506.5f);
     assert(ov_drag_pos(1100, 505, 1013, 50) == 508);
 
-    // Ten logical rows a tab (five visible, scrolling): Gamepad has Touch input and Menu button after Show gamepad, Stick area after Edit layout, and Audio output (when available)
-    assert(ov_menu_item(0, OVM_ROWS - 1) == OVM_RESUME);
-    assert(ov_menu_item(1, 1) == OVM_FPS && ov_menu_item(1, 2) == OVM_SR && ov_menu_item(1, 3) == OVM_SHARP && ov_menu_item(1, 4) == OVM_DISPLAY && ov_menu_item(1, 7) == OVM_IMPORT && ov_menu_item(1, 8) == OVM_DELETE && ov_menu_item(1, OVM_ROWS - 5) == OVM_SYNC && ov_menu_item(1, OVM_ROWS - 2) == -1);
-    assert(ov_menu_item(0, 1) == OVM_OVERLAY && ov_menu_item(0, 2) == OVM_TOUCH && ov_menu_item(0, 3) == OVM_MENU_BTN && ov_menu_item(0, 4) == OVM_OPACITY && ov_menu_item(0, 5) == OVM_EDIT && ov_menu_item(0, 6) == OVM_ZONE && ov_menu_item(0, 7) == OVM_RUMBLE);
+    // Thirteen logical rows a tab (five visible, scrolling), each tab one subject: Pad, Game, Power, Saves, FPS, Style
+    assert(ov_menu_item(OVM_T_PAD, OVM_ROWS - 1) == OVM_RESUME);
+    const int pad[8] = {OVM_OVERLAY, OVM_TOUCH, OVM_MENU_BTN, OVM_OPACITY, OVM_EDIT, OVM_ZONE, OVM_RUMBLE, OVM_PAD}, saves[4] = {OVM_EXPORT, OVM_IMPORT, OVM_DELETE, OVM_SYNC};
+    for (int r = 0; r < 8; r++) assert(ov_menu_item(OVM_T_PAD, r + 1) == pad[r]);
+    for (int r = 0; r < 4; r++) assert(ov_menu_item(OVM_T_SAVES, r + 1) == saves[r]);
     menu_btn_available = 0;
-    assert(ov_menu_item(0, 3) == -1);
+    assert(ov_menu_item(OVM_T_PAD, 3) == -1);
     menu_btn_available = 1;
-    // a profile that pins the operation mode (DM_OPMODE_LOCK): the Game tab has no Mode row
-    assert(ov_menu_item(1, 5) == OVM_MODE);
-    mode_available = 0;
-    assert(ov_menu_item(1, 5) == -1 && ov_menu_body_count(1) == 8);
+    // Game: what the game, the device or the profile does not offer has no row
+    assert(ov_menu_item(OVM_T_GAME, 2) == OVM_MODE && ov_menu_item(OVM_T_GAME, 4) == OVM_SR && ov_menu_item(OVM_T_GAME, 5) == OVM_SHARP && ov_menu_item(OVM_T_GAME, 6) == OVM_DISPLAY && ov_menu_body_count(OVM_T_GAME) == 4);
+    mode_available = 0;   // a profile that pins the operation mode (DM_OPMODE_LOCK)
+    assert(ov_menu_item(OVM_T_GAME, 2) == -1 && ov_menu_body_count(OVM_T_GAME) == 3);
     mode_available = 1;
-    // a profile that offers 30 and 60 fps (DM_FPS_CHOICE)
-    rate_available = 1;
-    assert(ov_menu_item(1, OVM_ROWS - 3) == OVM_RATE && ov_menu_body_count(1) == 10);
-    // a game that draws through NVN: the 3D resolution below it
+    rate_available = 1;   // a profile that offers 30 and 60 fps (DM_FPS_CHOICE)
+    assert(ov_menu_item(OVM_T_GAME, 1) == OVM_RATE && ov_menu_body_count(OVM_T_GAME) == 5);
+    // a game that draws through NVN: the 3D resolution, and the Power tab's Skip unused buffers; the other two switches are for every game
+    assert(ov_menu_item(OVM_T_GAME, 3) == -1 && ov_menu_item(OVM_T_POWER, 1) == OVM_PW_OUTPUT && ov_menu_item(OVM_T_POWER, 2) == -1 && ov_menu_item(OVM_T_POWER, 3) == OVM_PW_WAITS && ov_menu_body_count(OVM_T_POWER) == 2);
     res_available = 1;
-    assert(ov_menu_item(1, OVM_ROWS - 2) == OVM_RES && ov_menu_body_count(1) == 11);
-    res_available = 0;
-    assert(ov_menu_item(1, OVM_ROWS - 2) == -1);
-    rate_available = 0;
-    audio_available = 0;
-    assert(ov_menu_item(0, OVM_ROWS - 5) == -1);
+    assert(ov_menu_item(OVM_T_GAME, 3) == OVM_RES && ov_menu_body_count(OVM_T_GAME) == 6 && ov_menu_item(OVM_T_POWER, 2) == OVM_PW_BUFFERS && ov_menu_body_count(OVM_T_POWER) == 3);
+    assert(ov_menu_item(OVM_T_GAME, 8) == -1);
     audio_available = 1;
-    assert(ov_menu_item(0, OVM_ROWS - 5) == OVM_AUDIO && ov_menu_item(0, OVM_ROWS - 6) == OVM_PAD);
+    assert(ov_menu_item(OVM_T_GAME, 8) == OVM_AUDIO);
     ui_zh = 0;
-    assert(!strcmp(OVM_TAB_NAMES[0], "Gamepad") && !strcmp(OVM_TAB_NAMES[1], "Game") && !strcmp(OVM_TAB_NAMES[2], "Counter") && !strcmp(OVM_TAB_NAMES[3], "Style"));
+    assert(!strcmp(OVM_TAB_NAMES[OVM_T_PAD], "Pad") && !strcmp(OVM_TAB_NAMES[OVM_T_GAME], "Game") && !strcmp(OVM_TAB_NAMES[OVM_T_POWER], "Power") && !strcmp(OVM_TAB_NAMES[OVM_T_SAVES], "Saves"));
     assert(!strcmp(FPSO_POS_NAMES[0], "Top left") && !strcmp(FPSO_SIZE_NAMES[3], "Extra large"));
     assert(!strcmp(TR("Resume", "继续游戏"), "Resume"));
     ui_zh = 1;
-    assert(!strcmp(OVM_TAB_NAMES[0], "手柄") && !strcmp(OVM_TAB_NAMES[1], "游戏") && !strcmp(OVM_TAB_NAMES[2], "计数") && !strcmp(OVM_TAB_NAMES[3], "样式"));
+    assert(!strcmp(OVM_TAB_NAMES[OVM_T_PAD], "手柄") && !strcmp(OVM_TAB_NAMES[OVM_T_GAME], "游戏") && !strcmp(OVM_TAB_NAMES[OVM_T_POWER], "省电") && !strcmp(OVM_TAB_NAMES[OVM_T_STYLE], "样式"));
     assert(!strcmp(FPSO_POS_NAMES[0], "左上") && !strcmp(FPSO_SIZE_NAMES[3], "特大"));
     assert(!strcmp(TR("Resume", "继续游戏"), "继续游戏"));
     ui_zh = 0;
     extra_available = 1;
-    assert(ov_menu_item(1, 10) == OVM_EXTERNAL_SIZE && OVM_VIEW_ROWS == 7);
+    assert(ov_menu_item(OVM_T_GAME, 7) == OVM_EXTERNAL_SIZE && OVM_VIEW_ROWS == 7);
     float panel[4], hit[4]; ov_menu_rect(1280, 720, panel);
     int offset = ov_menu_scroll_limit(1);
     assert(ov_menu_scroll_rowrect(panel, 1, offset, 8, hit));
