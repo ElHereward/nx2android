@@ -74,7 +74,7 @@ class Options:
     pipelines: Path = None             # a starter list of pipelines (devtools/pipeline_seed.py: other devices' vk_pipelines.bin merged), packed as vk_pipelines.seed.bin
     firmware: Path = None              # the player's system content files (.nca), for the profile's sysdata titles (extract_sysdata; DM_SYSDATA, dm/host/hle_fs.c)
     mt_replay: bool = False            # multithread replay: DM_VK_MT_REPLAY=1 in env.txt (dm/android/gfx_vk_dq.c), after the profile's env rows
-    prepare_shaders: bool = False      # DM_VK_PROGRAM_PREP=1 in env.txt and vk_programs.bin in the data pack (programs_file), as a profile's env row asks for it
+    prepare_shaders: bool = True       # DM_VK_PROGRAM_PREP=1 in env.txt and vk_programs.bin in the data pack (programs_file), as a profile's env row asks for it
     touch: bool = False                # a game played by touch: the on-screen gamepad starts hidden (TOUCH_SETTINGS), so it takes none of the game's touches
     no_menu_button: bool = False       # no on-screen menu button: DM_MENU_BUTTON=0 in env.txt (dm/android/front_android.c g_menu_btn); Back opens the menu (issue #397)
     menu_button: bool = False          # --menu-button: the on-screen menu button even when the configuration says menu_button off
@@ -1435,7 +1435,7 @@ class Port:
         self.data_path = dst; self.result['data'] = str(dst)
         PROG.end(f'{man["files"]:,} files, {man["bytes"] / 2**30:.1f} GB')
 
-    def programs_file(self):   # --prepare-shaders, or env DM_VK_PROGRAM_PREP=1 in android.tsv: the game's vertex / fragment pairs, which the host compiles before play (gfx_vk_exec_pipelines.inc PROGRAMS_MAGIC)
+    def programs_file(self):   # unless --no-prepare-shaders (env DM_VK_PROGRAM_PREP=1 in android.tsv beats that), for every game whose files pair its shaders (91 of the 228 profiles): the game's vertex / fragment pairs, which the host compiles before play (gfx_vk_exec_pipelines.inc PROGRAMS_MAGIC)
         if not (self.o.prepare_shaders or 'DM_VK_PROGRAM_PREP=1' in self.ap.env): return {}
         if getattr(self, 'gl', False) or getattr(self, 'vk_guest', False): say('shaders before play: not for this game, it does not render with NVN'); return {}
         # Only pairs the game's own files make. A vertex shader that is a program of its own (shader_split.py SINGLE_STAGE, separable_pairs) stands in the table with a few stand-ins, and its

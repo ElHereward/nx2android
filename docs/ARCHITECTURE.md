@@ -60,8 +60,9 @@ skip identical content by digest; incomplete snapshots and publication failures
 remain retryable. The legacy path cannot provide integrity guarantees absent from
 the old format.
 
-**Shaders prepared before play** (`porter port --prepare-shaders`, the **Prepare
-shaders** box, or `env DM_VK_PROGRAM_PREP=1` in `android.tsv`): porter
+**Shaders prepared before play** (on by default for every game whose files pair its
+shaders; `porter port --no-prepare-shaders` or the **Prepare shaders** box turns it
+off, `env DM_VK_PROGRAM_PREP=1` in `android.tsv` keeps it on): porter
 writes the game's vertex / fragment pairs (`shader_pairs.tsv`) as `vk_programs.bin`
 into the data pack. At the first start with a driver the host compiles all of them
 into the pipeline cache, on every core, while the game is held and a panel shows the

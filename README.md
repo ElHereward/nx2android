@@ -109,7 +109,7 @@ A game whose profile lists the shared font titles (`0100000000000811` and `01000
 
 A game slowed by its draw calls in busy scenes: tick **Multithread replay** on the Port tab (`--mt-replay`). The game's Vulkan commands are then recorded on a thread of their own. It stays on until you port the game again without it.
 
-A game that stutters whenever something new comes on screen: tick **Prepare shaders** on the Port tab (`--prepare-shaders`). The first start with a Vulkan driver then compiles the game's shaders for it and shows the progress; Start, Back or a tap skips the wait. It takes from half a minute to a few minutes, up to about 200 MB of storage and as much memory, and it runs again only for a new driver or a new version of the game. Of a game with very many shaders only a part is prepared. Many games pair their shaders only when they draw; for those nothing can be prepared, and the port's log says so.
+Shaders are prepared before play (**Prepare shaders** on the Port tab, on by default; `--no-prepare-shaders` turns it off), so new things on screen stutter less. The first start with a Vulkan driver then compiles the game's shaders for it and shows the progress; Start, Back or a tap skips the wait. It takes from half a minute to a few minutes, up to about 200 MB of storage and as much memory, and it runs again only for a new driver or a new version of the game. Of a game with very many shaders only a part is prepared. Many games pair their shaders only when they draw; for those nothing can be prepared, and the port's log says so.
 
 When **Show gamepad** is enabled, using a controller hides the on-screen controls. Touch the screen to bring them back. The draggable menu button stays available even with **Show gamepad** off.
 

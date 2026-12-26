@@ -131,7 +131,7 @@ class PortTab(QWidget):
         aspect = with_info(self.aspect, 'The picture\'s aspect for a mod that makes the game draw a wider scene into its 16:9 frame (an ultrawide mod: 21:9).\n'
                                         'The pause menu\'s Display Fit and Fill keep it; Stretch fills the screen. Type W:H for another.')
         self.mt_replay = QCheckBox('Multithread replay: record the game\'s Vulkan commands on a thread of their own (faster in busy scenes; port again to turn it off)')   # porter port --mt-replay
-        self.prepare_shaders = QCheckBox('Prepare shaders: the first start with a driver takes some minutes, then new places stutter less (not every game can: the log says so)')   # porter port --prepare-shaders
+        self.prepare_shaders = QCheckBox('Prepare shaders: the first start with a driver takes some minutes, then new places stutter less (only for a game whose files pair its shaders: the log says so)'); self.prepare_shaders.setChecked(True)   # porter port --no-prepare-shaders
         self.debug = QCheckBox('Development build (debuggable, debug information, DM_CTL key presses)')
         self.experimental = QCheckBox('Experimental: try a game that is not ported to Android yet (it may not start)')
         self.experimental.toggled.connect(lambda _: self.update_port_button())
@@ -299,7 +299,7 @@ class PortTab(QWidget):
         if self.no_menu_button.isChecked(): args.append('--no-menu-button')
         elif self.defaults.get('menu_button', '').lower() == 'off': args.append('--menu-button')   # unticked here over the configuration's menu_button off
         if self.mt_replay.isChecked(): args.append('--mt-replay')
-        if self.prepare_shaders.isChecked(): args.append('--prepare-shaders')
+        if not self.prepare_shaders.isChecked(): args.append('--no-prepare-shaders')
         if self.driver.text().strip(): args += ['--vulkan-driver', self.driver.text().strip()]
         elif self.defaults.get('vulkan_driver'): args += ['--vulkan-driver', 'system']   # cleared here over the configuration's driver
         args += ['--settings', self.pause_settings.text().strip()]   # always: an empty field is none, not the configuration's
