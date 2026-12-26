@@ -17,13 +17,13 @@ class ProgramPrep(unittest.TestCase):
         (d / 'shader_map.tsv').write_text('# keys\nx\t0\tvertex\t' + '0' * 15 + '1\t' + source + '\n', encoding='utf-8')
         return CLS.programs_file(SimpleNamespace(ap=SimpleNamespace(env=env), o=SimpleNamespace(prepare_shaders=option), **more, g=SimpleNamespace(table=lambda n: d / n), aw=d))
 
-    def test_list_only_for_a_profile_that_asks(self):
+    def test_off_without_the_option_and_the_profile(self):
         with tempfile.TemporaryDirectory() as t: self.assertEqual(self.files(Path(t), ['DM_VK_ASYNC_PIPE=0']), {})
 
-    def test_option(self):   # --prepare-shaders: any NVN game; a game with a driver of its own has no list
+    def test_option(self):   # on for any NVN game whose files pair its shaders; a game with a driver of its own has no list
         from porter import cli
         parse = lambda *a: pipeline.Options.from_args(cli._parser().parse_args(['port', 'x', *a])).prepare_shaders
-        self.assertTrue(parse('--prepare-shaders')); self.assertFalse(parse())
+        self.assertTrue(parse()); self.assertTrue(parse('--prepare-shaders')); self.assertFalse(parse('--no-prepare-shaders'))
         with tempfile.TemporaryDirectory() as t:
             self.assertIn('vk_programs.bin', self.files(Path(t), [], True)); self.assertEqual(self.files(Path(t), [], True, gl=True), {}); self.assertEqual(self.files(Path(t), [], True, vk_guest=True), {})
 

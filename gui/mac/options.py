@@ -5,10 +5,10 @@ from porter import config
 PAUSE = ('labels', 'rumble', 'overlay', 'fps', 'docked')   # the pause menu's first-launch settings the window offers (porter port --settings)
 TEXTS = {'language': '--language', 'driver': '--vulkan-driver', 'icon': '--icon', 'appName': '--app-name', 'package': '--package', 'version': '--version', 'aspect': '--aspect',
          'sharedFont': '--shared-font'}
-SWITCHES = {'fps60': '--fps60', 'touch': '--touch', 'mtReplay': '--mt-replay', 'prepareShaders': '--prepare-shaders', 'debug': '--debug'}
+SWITCHES = {'fps60': '--fps60', 'touch': '--touch', 'mtReplay': '--mt-replay', 'debug': '--debug'}
 NUMBERS = {'program': '--program', 'vercode': '--vercode-offset', 'aliasHeadroom': '--alias-headroom', 'stackHeadroom': '--stack-headroom'}
 INSTALL_ONLY = ('romfsAt', 'romfsPush')   # they do not change the port
-KINDS = {**dict.fromkeys((*TEXTS, 'romfsAt'), str), **dict.fromkeys((*SWITCHES, *PAUSE, 'menuButton', 'romfsPush', 'experimental'), bool), **dict.fromkeys(NUMBERS, int), 'mods': list}
+KINDS = {**dict.fromkeys((*TEXTS, 'romfsAt'), str), **dict.fromkeys((*SWITCHES, *PAUSE, 'menuButton', 'prepareShaders', 'romfsPush', 'experimental'), bool), **dict.fromkeys(NUMBERS, int), 'mods': list}
 
 
 def checked(name, value):
@@ -24,7 +24,7 @@ def checked(name, value):
 def defaults(cfg):
     try: rows = config.settings_rows(cfg)
     except ValueError: rows = {}
-    return {'language': cfg.get('language', ''), 'driver': cfg.get('vulkan_driver', ''), 'menuButton': cfg.get('menu_button', '').lower() != 'off',
+    return {'language': cfg.get('language', ''), 'driver': cfg.get('vulkan_driver', ''), 'menuButton': cfg.get('menu_button', '').lower() != 'off', 'prepareShaders': True,
             **{k: rows[k] == '1' for k in PAUSE if rows.get(k) in ('0', '1')}}
 
 
@@ -37,6 +37,7 @@ def port_args(chosen, cfg):
     for k, flag in NUMBERS.items():
         if chosen.get(k) is not None: out += [flag, str(chosen[k])]
     if chosen.get('menuButton') is not None: out.append('--menu-button' if chosen['menuButton'] else '--no-menu-button')
+    if chosen.get('prepareShaders') is False: out.append('--no-prepare-shaders')   # (on without a word: porter does it for every game whose files pair the shaders)
     for m in chosen.get('mods') or []: out += ['--mod', m]
     pause = {k: str(int(chosen[k])) for k in PAUSE if chosen.get(k) is not None}
     if pause: out += ['--settings', ' '.join(f'{k}={v}' for k, v in {**config.settings_rows(cfg), **pause}.items())]   # --settings takes the place of all the configured ones
