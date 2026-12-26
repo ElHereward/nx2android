@@ -25,7 +25,7 @@ static void hud_read(hud_info *h, int want, int64_t now) {   // the readings; th
     uint64_t n = atomic_load(&g_fps_frames), g = __atomic_load_n(&g_gpu_ns, __ATOMIC_RELAXED); int64_t dt = now - t0;
     if (!t0 || dt > 2000000000ll) { fps = low = ft = cpu = gpu = -1; cpu0 = -1; }   // the first frame, or after a pause in the presents (the menu, the background): measure anew
     else if (dt >= 500000000ll) {
-        fps = (int)((double)(n - n0) * 1e9 / (double)dt + 0.5); gpu = g > gpu0 ? (int)fmin(100, (double)(g - gpu0) * 100 / (double)dt + 0.5) : -1; low = ft = cpu = -1;
+        fps = (int)((double)(n - n0) * 1e9 / (double)dt + 0.5); gpu = g ? (int)fmin(100, (double)(g - gpu0) * 100 / (double)dt + 0.5) : -1; low = ft = cpu = -1;
         if (want & (FPSO_FT | FPSO_LOW)) {
             static float ms[FG_RING]; int c = fg_intervals(ms, want & FPSO_LOW ? FG_RING : 256), k = 0; float sum = 0, hi = 0;
             while (k < c && sum < 1000) { sum += ms[k]; hi = fmaxf(hi, ms[k]); k++; }
