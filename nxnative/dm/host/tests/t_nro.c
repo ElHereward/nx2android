@@ -13,7 +13,9 @@ static uint64_t missing;
 uint64_t resolve_import(module_t *m, const char *name) { (void)m; (void)name; return (uint64_t)&missing; }
 int hle_implements(const char *name) { (void)name; return 0; }
 void *hle_vk_import(const char *name) { (void)name; return NULL; }
-int svc_nro_deactivate(module_t *m) { m->loaded = 0; return 1; }   // no memory mappings in this fixture
+static module_t *borrowed;   // the module whose data a mapped thread stack borrows
+int svc_nro_borrowed(module_t *m) { return m == borrowed; }
+void svc_nro_deactivate(module_t *m) { m->loaded = 0; }
 
 typedef struct {
     Elf64_Sym sym[4];
@@ -87,6 +89,13 @@ int main(void) {
     unload(2);
     assert(!guest_sym("shared") && images[0].slots[0] == (uint64_t)&missing + 8);
     assert(inits == 3 && finis == 3);
+
+    // A module whose data a mapped stack borrows stays loaded, its fini not run and its data as it is; the next load takes it up again, and it unloads once the stack is gone
+    load(2); borrowed = &g_mod[2]; images[2].bss = 77;
+    h_ro_UnloadModule(&handles[1]); assert(g_mod[2].loaded && !handles[1].state && finis == 3 && (uint64_t)guest_sym("shared") == second);
+    load(2); assert(handles[1].module == &g_mod[2] && images[2].bss == 77 && inits == 4);
+    assert(h_ro_LoadModule(&handles[1], raw[1], NULL, 32, 1) != 0);
+    borrowed = NULL; unload(2); assert(finis == 4 && !guest_sym("shared"));
 
     // The last manifest slot must support the same lookup, relocation and unload lifecycle as the first ones.
     module_t *first_slot = &g_mod[1];
