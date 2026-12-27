@@ -11,6 +11,7 @@
 #include "dm_input.h"
 #include "locale_android.h"
 #include "pad_slots.h"
+#include "sysinfo_android.h"
 #include "overlay_layout.h"
 #include "stick_axis.h"
 #include "pixel_font.h"
@@ -91,7 +92,7 @@ JNIEXPORT void JNICALL Java_org_nx2a_ExternalActivity_externalSurface(JNIEnv *en
 void dm_focus_set(int st); void dm_audio_suspend(int on); void guest_clock_freeze_for(int reason, int on); void dm_gfx_suspend(int on); void dm_thread_background(int on);
 // ---- settings (the pause menu's), kept in the files folder as KEY=VALUE lines ----
 static char g_root[512];
-static _Atomic int g_set_overlay = 1, g_set_rumble = 1, g_set_fps;   // the gamepad shown; rumble and tap vibration; the frame rate counter (top left)
+static _Atomic int g_set_overlay = 1, g_set_rumble = 1;   // the gamepad shown; rumble and tap vibration
 static _Atomic int g_set_touch;   // touch passthrough: every touch is the game's own touch screen and the gamepad is not drawn (the menu's Touch input row, settings.txt touch=)
 static _Atomic int g_set_opacity = 60;   // the gamepad's opacity, percent (OV_OPACITY_MIN..MAX: the menu's Opacity slider)
 static _Atomic int g_set_sr;   // Super resolution: the game's picture upscaled into a larger window by the present pass (gfx_vk_present.c sr_ready)
@@ -133,34 +134,31 @@ static _Atomic int g_cust[2][2][DM_AOV_N][CUST_K], g_cust_ver, g_edit;
 static const char *const LAYOUT_NAMES[2] = {"tablet", "phone"};
 static int ctl_named(const char *n) { for (int i = 0; i < OV_N; i++) if (!strcmp(OV_LAYOUTS[0][i].name, n)) return i; return -1; }
 int dm_opmode(void); void dm_set_opmode(int m);   // hle_oe.c: 0 handheld, 1 docked; a change reaches the game as the Switch's operation mode notification
-// ---- the frame rate counter's options (overlay_layout.h fpso_*): settings.txt fps_rows (a bit a row: 1 FPS, 2 SOC, 4 BAT, 8 driver, 16 graph, 32 power, 64 time left, 128 energy per frame, 256 frame time, 512 1 % low, 1024 CPU, 2048 GPU), fps_pos (0 top left, 1 top right,
-// 2 bottom left, 3 bottom right), fps_colour (0 white, 1 yellow, 2 green, 3 cyan, 4 magenta), fps_outline (0 box, 1 none, 2 thin, 3 medium, 4 thick), fps_size (0 small,
-// 1 normal, 2 large, 3 extra large), fps_layout (0 table, 1 line). A value out of range is the default. g_fps_ver counts the changes (dm_menu_state: the panel is drawn again)
+// ---- the performance overlay's options (overlay_layout.h fpso_*): settings.txt fps (0: off), fps_level (1 the frame rate alone, 2 compact, 3 one line, 4 medium, 5 full), fps_pos (0 top left,
+// 1 top right, 2 bottom left, 3 bottom right), fps_colour (0 white, 1 yellow, 2 green, 3 cyan, 4 magenta), fps_outline (0 box, 1 none, 2 thin, 3 medium, 4 thick), fps_size (0 small,
+// 1 normal, 2 large, 3 extra large). A value out of range is the default. g_fps_ver counts the changes (dm_menu_state: the panel is drawn again)
 static _Atomic int g_fps_opts = FPSO_DEFAULT, g_fps_ver;
 // FPS_OPTS_BEGIN
-static int g_fps_new;   // settings.txt has fps_layout
-static int fps_opt_parse(const char *line) {   // one settings.txt line: 1 when it was one of the counter's
-    int v, o = atomic_load(&g_fps_opts), r = fpso_rows(o), p = fpso_pos(o), c = fpso_colour(o), l = fpso_outline(o), z = fpso_size(o), y = fpso_layout(o);
-    if (sscanf(line, "fps_rows=%d", &v) == 1) r = v >= 0 && v <= FPSO_ALL ? v : FPSO_ROWS_DEFAULT;
+static int g_fps_on, g_fps_level = FPSO_L_COMPACT;   // fps, and the level it comes back with after Off
+static int fps_opt_parse(const char *line) {   // one settings.txt line: 1 when it was one of the overlay's (fps_rows and fps_layout, the rows' switches before the levels, are read no more)
+    int v, o = atomic_load(&g_fps_opts), p = fpso_pos(o), c = fpso_colour(o), l = fpso_outline(o), z = fpso_size(o);
+    if (sscanf(line, "fps=%d", &v) == 1) g_fps_on = v != 0;
+    else if (sscanf(line, "fps_level=%d", &v) == 1) g_fps_level = v > FPSO_OFF && v < FPSO_LEVEL_N ? v : FPSO_L_COMPACT;
     else if (sscanf(line, "fps_pos=%d", &v) == 1) p = v >= 0 && v < FPSO_POS_N ? v : FPSO_TL;
     else if (sscanf(line, "fps_colour=%d", &v) == 1) c = v >= 0 && v < FPSO_COLOUR_N ? v : FPSO_WHITE;
     else if (sscanf(line, "fps_outline=%d", &v) == 1) l = v >= 0 && v < FPSO_OUTLINE_N ? v : FPSO_BOX;
     else if (sscanf(line, "fps_size=%d", &v) == 1) z = v >= 0 && v < FPSO_SIZE_N ? v : FPSO_NORMAL;
-    else if (sscanf(line, "fps_layout=%d", &v) == 1) y = v >= 0 && v < FPSO_LAYOUT_N ? v : FPSO_TABLE, g_fps_new = 1;
     else return 0;
-    atomic_store(&g_fps_opts, fpso_pack(r, p, c, l, z, y)); return 1;
-}
-static void fps_opt_loaded(void) {   // after the file: one without fps_layout is from before it, and its old default rows were nobody's choice
-    int o = atomic_load(&g_fps_opts);
-    if (!g_fps_new && fpso_rows(o) == FPSO_ROWS_OLD) atomic_store(&g_fps_opts, fpso_pack(FPSO_ROWS_DEFAULT, fpso_pos(o), fpso_colour(o), fpso_outline(o), fpso_size(o), fpso_layout(o)));
+    atomic_store(&g_fps_opts, fpso_pack(g_fps_on ? g_fps_level : FPSO_OFF, p, c, l, z)); return 1;
 }
 static void fps_opt_write(FILE *f) {   // (every key: a file without them is the default)
     int o = atomic_load(&g_fps_opts);
-    fprintf(f, "fps_rows=%d\nfps_pos=%d\nfps_colour=%d\nfps_outline=%d\nfps_size=%d\nfps_layout=%d\n", fpso_rows(o), fpso_pos(o), fpso_colour(o), fpso_outline(o), fpso_size(o), fpso_layout(o));
+    fprintf(f, "fps=%d\nfps_level=%d\nfps_pos=%d\nfps_colour=%d\nfps_outline=%d\nfps_size=%d\n", fpso_level(o) != FPSO_OFF, g_fps_level, fpso_pos(o), fpso_colour(o), fpso_outline(o), fpso_size(o));
 }
-static int fps_opt_press(int item) {   // a menu item of the FPS or Style tab: 1 when it changed an option
-    int o = atomic_load(&g_fps_opts), n = fpso_step(o, item);
+static int fps_opt_press(int item, int by) {   // a menu item of the FPS tab, one value on or back: 1 when it changed an option
+    int o = atomic_load(&g_fps_opts), n = fpso_step(o, item, by);
     if (n == o) return 0;
+    g_fps_on = fpso_level(n) != FPSO_OFF; if (g_fps_on) g_fps_level = fpso_level(n);
     atomic_store(&g_fps_opts, n); atomic_fetch_add(&g_fps_ver, 1); return 1;
 }
 // FPS_OPTS_END
@@ -180,13 +178,13 @@ static int power_parse(const char *line) {   // one settings.txt line: 1 when it
 static void power_write(FILE *f) { for (int k = 0; k < POWER_N; k++) if (g_power_chosen[k]) fprintf(f, "%s=%d\n", POWER[k].key, power_on(k)); }
 // POWER_END
 int dm_overlay_power(int item) { return item >= OVM_PW_OUTPUT && item <= OVM_PW_WAITS && power_on(item - OVM_PW_OUTPUT); }   // gfx_vk_present.c: the row's switch
+static int dm_fps_on(void) { return fpso_level(atomic_load(&g_fps_opts)) != FPSO_OFF; }
 int dm_fps_opts(void) { return atomic_load(&g_fps_opts); }   // gfx_vk_present.c: the counter's options, packed (fpso_*)
 static void settings_load(void) {
     char p[600]; snprintf(p, sizeof p, "%s/settings.txt", g_root); FILE *f = fopen(p, "r"); char line[128]; int seen_overlay = 0, seen_touch = 0;
     power_init();
     while (f && fgets(line, sizeof line, f)) { int v; if (sscanf(line, "overlay=%d", &v) == 1) { atomic_store(&g_set_overlay, v != 0); seen_overlay = 1; } else if (sscanf(line, "rumble=%d", &v) == 1) atomic_store(&g_set_rumble, v != 0);
         else if (sscanf(line, "touch=%d", &v) == 1) { atomic_store(&g_set_touch, v != 0); seen_touch = 1; }
-        else if (sscanf(line, "fps=%d", &v) == 1) atomic_store(&g_set_fps, v != 0);
         else if (fps_opt_parse(line) || power_parse(line)) {}
         else if (sscanf(line, "sr=%d", &v) == 1) atomic_store(&g_set_sr, v != 0);
         else if (sscanf(line, "sharpness=%d", &v) == 1) atomic_store(&g_set_sharp, v < 0 ? 0 : v > 100 ? 100 : v / 25 * 25);
@@ -211,15 +209,14 @@ static void settings_load(void) {
         else if (sscanf(line, "menu_y=%d", &v) == 1 && v >= 0 && v <= 10000) { int m = ctl_named("menu"); for (int l = 0; l < 2 && m >= 0; l++) atomic_store(&g_cust[0][l][m][1], v + 1); }   // the editor
     }
     if (f) fclose(f);
-    fps_opt_loaded();
     // A profile DM_TOUCH turns Touch input on at start, but only when the player has no saved choice: a settings.txt with either key wins.
     if (!seen_touch && !seen_overlay) { const char *e = getenv("DM_TOUCH"); if (e && !strcmp(e, "1")) { atomic_store(&g_set_touch, 1); atomic_store(&g_set_overlay, 0); } }
 }
 static void settings_save(void) {
     char p[600], tmp[610]; snprintf(p, sizeof p, "%s/settings.txt", g_root); snprintf(tmp, sizeof tmp, "%s.new", p);
     FILE *f = fopen(tmp, "w"); if (!f) { LOG("[RED] cannot write %s", tmp); return; }
-    fprintf(f, "overlay=%d\nrumble=%d\ndocked=%d\nfps=%d\nsr=%d\nsharpness=%d\nopacity=%d\ngrid=%d\nstick_zone=%d\n", atomic_load(&g_set_overlay), atomic_load(&g_set_rumble), dm_opmode() != 0,
-            atomic_load(&g_set_fps), atomic_load(&g_set_sr), atomic_load(&g_set_sharp), atomic_load(&g_set_opacity), atomic_load(&g_set_grid), atomic_load(&g_set_zone));
+    fprintf(f, "overlay=%d\nrumble=%d\ndocked=%d\nsr=%d\nsharpness=%d\nopacity=%d\ngrid=%d\nstick_zone=%d\n", atomic_load(&g_set_overlay), atomic_load(&g_set_rumble), dm_opmode() != 0,
+            atomic_load(&g_set_sr), atomic_load(&g_set_sharp), atomic_load(&g_set_opacity), atomic_load(&g_set_grid), atomic_load(&g_set_zone));
     fprintf(f, "display=%d\n", atomic_load(&g_set_display));
     if (fps_choice()) fprintf(f, "fps_target=%d\n", dm_overlay_rate60() ? 60 : 30);
     fprintf(f, "render_scale=%d\n", OV_RES_PCT[dm_overlay_res()]);
@@ -709,12 +706,14 @@ static void *pad_watch(void *a) {
     return NULL;
 }
 
-// ---- temperatures for the frame rate counter (gfx_vk_present.c ov_fps): read every 2 s while the counter is shown ----
+// ---- temperatures for the performance overlay (gfx_vk_hud.inc): read every 2 s while the counter is shown ----
 // Battery: the sticky ACTION_BATTERY_CHANGED intent's "temperature" (tenths of a degree), which any app may read. Chip: the hottest of the kernel's
 // thermal zones whose type starts with "cpu" or "gpu" and whose temp file the app may read (SELinux keeps them from apps on some phones: then none).
-static _Atomic int g_temp_soc = -1000, g_temp_bat = -1000, g_bat_pct = -1;   // whole degrees C; -1000 = not known; the battery's charge in percent, -1 not known
+static _Atomic int g_temp_soc = -1000, g_temp_gpu = -1000, g_temp_cpu = -1000, g_temp_bat = -1000, g_bat_pct = -1;   // whole degrees C; -1000 = not known; the battery's charge in percent, -1 not known
 static _Atomic int64_t g_temp_want;                           // when the counter last asked (CLOCK_MONOTONIC ns)
-void dm_android_temps(int *soc, int *bat) { atomic_store(&g_temp_want, mono_ns()); *soc = atomic_load(&g_temp_soc); *bat = atomic_load(&g_temp_bat); }
+void dm_android_temps(int *gpu, int *cpu, int *bat) { atomic_store(&g_temp_want, mono_ns()); *gpu = atomic_load(&g_temp_gpu); *cpu = atomic_load(&g_temp_cpu); *bat = atomic_load(&g_temp_bat); }
+static _Atomic int64_t g_sys_want, g_sys_full;   // when the overlay last asked for the device's readings, and for all of them (sysinfo_android.c)
+void dm_android_sysinfo(int full, dm_sysinfo *out) { int64_t t = mono_ns(); atomic_store(&g_sys_want, t); if (full) atomic_store(&g_sys_full, t); dm_sysinfo_get(out); }
 int dm_android_battery(void) { atomic_store(&g_temp_want, mono_ns()); return atomic_load(&g_bat_pct); }
 // The power and time rows, read in the same loop: BatteryManager's CURRENT_NOW (µA) and CHARGE_COUNTER (µAh) and the battery intent's voltage (mV) and plug, which any app
 // may read. The draw is the whole device's from its battery (Android gives no app's own), the game's while it runs. The current is smoothed (about 30 s), so the time left
@@ -725,7 +724,7 @@ __attribute__((weak)) uint64_t dm_frames_shown(void) { return 0; }   // gfx_vk_p
 void dm_android_power(int *mw, int *min) { atomic_store(&g_temp_want, mono_ns()); *mw = atomic_load(&g_pwr_mw); *min = atomic_load(&g_pwr_min); }
 static void *temp_watch(void *a) {
     JavaVM *vm = a; JNIEnv *E = NULL; pthread_setname_np(pthread_self(), "tempwatch");
-    char zones[64][64]; int nz = 0;
+    char zones[64][64]; int nz = 0; uint8_t zgpu[64];
     for (int i = 0; i < 200 && nz < 64; i++) {   // the chip's zones the app can read
         char p[96], t[48] = {0}; snprintf(p, sizeof p, "/sys/class/thermal/thermal_zone%d/type", i); FILE *f = fopen(p, "r"); if (!f) { if (errno == ENOENT) break; continue; }
         if (!fgets(t, sizeof t, f)) t[0] = 0; fclose(f);
@@ -734,7 +733,7 @@ static void *temp_watch(void *a) {
         snprintf(p, sizeof p, "/sys/class/thermal/thermal_zone%d/mode", i); f = fopen(p, "r");
         if (f) { char m[16] = {0}; if (!fgets(m, sizeof m, f)) m[0] = 0; fclose(f); if (!strncmp(m, "disabled", 8)) continue; }   // a zone the kernel does not poll
         snprintf(p, sizeof p, "/sys/class/thermal/thermal_zone%d/temp", i); f = fopen(p, "r"); if (!f) continue; long v; int ok = fscanf(f, "%ld", &v) == 1; fclose(f);
-        if (ok) snprintf(zones[nz++], sizeof zones[0], "%s", p);
+        if (ok) { zgpu[nz] = t[0] == 'g'; snprintf(zones[nz++], sizeof zones[0], "%s", p); }
     }
     jobject filter = NULL, bm = NULL; jmethodID mReg = NULL, mInt = NULL, mProp = NULL;
     if ((*vm)->AttachCurrentThread(vm, &E, NULL) == JNI_OK) {
@@ -753,7 +752,6 @@ static void *temp_watch(void *a) {
     }
     LOG("[perf] temperatures for the counter: %d chip zones readable, battery %s; power %s", nz, filter && mReg && mInt ? "from the battery intent" : "not readable",
         bm && filter && mReg && mInt ? "from BatteryManager" : "not readable");
-    if (!nz && !(filter && mReg && mInt)) return NULL;
     double cur_avg = -1; int64_t cur_t = 0; int logged = 0;   // the smoothed draw (µA) and when it was last sampled
     // The power log, for tuning a port's draw (a handheld's quiet fan profile wants about 3 W): every 60 s unplugged, "[perf] power" with the minute's mean draw (each 2 s
     // sample's raw current, not the smoothed one), the game's frames shown per second and the energy per frame (mJ: the draw over the frame rate, which compares two builds
@@ -765,8 +763,10 @@ static void *temp_watch(void *a) {
         struct timespec d = {2, 0}; nanosleep(&d, NULL);
         int want = mono_ns() - atomic_load(&g_temp_want) <= 5000000000ll;   // the counter is shown (its rows ask every frame)
         if (!want && !plog) continue;
-        long hi = -1000000;
-        for (int i = 0; i < nz; i++) { FILE *f = fopen(zones[i], "r"); long v; if (f) { if (fscanf(f, "%ld", &v) == 1) { if (v > 1000) v /= 1000; if (v > hi && v < 200) hi = v; } fclose(f); } }   // millidegrees on most kernels
+        { int64_t t = mono_ns(); if (t - atomic_load(&g_sys_want) <= 5000000000ll) dm_sysinfo_sample(t - atomic_load(&g_sys_full) <= 5000000000ll); }
+        long hi = -1000000, top[2] = {-1000, -1000};   // the hottest of all, of the CPU's and of the GPU's
+        for (int i = 0; i < nz; i++) { FILE *f = fopen(zones[i], "r"); long v; if (f) { if (fscanf(f, "%ld", &v) == 1) { if (v > 1000) v /= 1000; if (v < 200) { if (v > hi) hi = v; if (v > top[zgpu[i]]) top[zgpu[i]] = v; } } fclose(f); } }   // millidegrees on most kernels
+        atomic_store(&g_temp_cpu, (int)top[0]); atomic_store(&g_temp_gpu, (int)top[1]);
         if (nz) atomic_store(&g_temp_soc, hi > -1000000 ? (int)hi : -1000);
         if (filter && mReg && mInt) {
             jobject in = (*E)->CallObjectMethod(E, g_act->clazz, mReg, NULL, filter); jstring k = (*E)->NewStringUTF(E, "temperature");
@@ -813,7 +813,7 @@ static void *temp_watch(void *a) {
 }
 
 // ---- the pause menu: the game is held while it is open; touches and a controller's keys go to it. Its tabs (overlay_layout.h
-// OVM_TAB_ITEMS) hold one subject each: the gamepad, the game's picture and sound, the power switches, the saves, the overlay and its look; Resume under them ----
+// OVM_TAB_ITEMS) hold one subject each: the gamepad, the game's picture and sound, the power switches, the saves, the performance overlay; Resume under them ----
 static _Atomic int g_menu_hi = -1, g_menu_tab;   // the highlighted row (a controller's selection, or the row a finger is on), -1 none; the open tab
 static _Atomic int g_menu_scroll;
 int dm_menu_scroll_position(void) { return atomic_load(&g_menu_scroll); }
@@ -829,7 +829,7 @@ int dm_menu_state(void) {
     if (!atomic_load(&g_menu)) return -1;
     if (atomic_load(&g_edit)) return OVE_ST | atomic_load(&g_ed_st);
     if (atomic_load(&g_sp_on)) return OVS_ST | (atomic_load(&g_sp_hi) + 1) << 4 | (atomic_load(&g_sp_ver) & 255) << 20;
-    return atomic_load(&g_set_overlay) | atomic_load(&g_set_rumble) << 1 | (dm_opmode() != 0) << 2 | atomic_load(&g_set_fps) << 3 | (atomic_load(&g_menu_hi) + 1) << 4 |
+    return atomic_load(&g_set_overlay) | atomic_load(&g_set_rumble) << 1 | (dm_opmode() != 0) << 2 | dm_fps_on() << 3 | (atomic_load(&g_menu_hi) + 1) << 4 |
            ov_menu_tab_bits(atomic_load(&g_menu_tab)) | (atomic_load(&g_fps_ver) & 3) << 29 |
            (atomic_load(&g_set_opacity) - OV_OPACITY_MIN) / 5 << 9 | (atomic_load(&g_set_sharp) / 25) << 13 |
            (atomic_load(&g_sv_st) & 7) << 20 | (atomic_load(&g_sv_n) & 7) << 24 | pad_labels() << 28 | atomic_load(&g_set_sr) << 23;
@@ -849,8 +849,8 @@ int dm_ui_zh(void) {
     atomic_store(&sys, cur);
     return cur;
 }
-// gfx_vk_present.c draws the counter: not while the menu holds the game, except under the pause menu's FPS and Style tabs, where it shows what they change
-int dm_overlay_fps(void) { return atomic_load(&g_menu) ? (atomic_load(&g_menu_tab) == OVM_T_FPS || atomic_load(&g_menu_tab) == OVM_T_STYLE) && !atomic_load(&g_edit) && !atomic_load(&g_sp_on) && !atomic_load(&g_tx_on) : atomic_load(&g_set_fps); }
+// gfx_vk_present.c draws the counter: not while the menu holds the game, except under the pause menu's FPS tab, where it shows what the tab changes
+int dm_overlay_fps(void) { return dm_fps_on() && (!atomic_load(&g_menu) || (atomic_load(&g_menu_tab) == OVM_T_FPS && !atomic_load(&g_edit) && !atomic_load(&g_sp_on) && !atomic_load(&g_tx_on))); }
 int dm_overlay_sr(void) { return atomic_load(&g_set_sr); }   // gfx_vk_present.c: the present pass upscales with SGSR 1.0 when the picture grows
 int dm_overlay_sharp(void) { return atomic_load(&g_set_sharp); }   // its Sharpness, percent
 static void menu_open(int hi) {
@@ -877,7 +877,7 @@ static void menu_close(void) {
     hold_sync(); dm_haptics_suspend(4, 0); dm_overlay_redraw();
     LOG("[menu] closed: the game goes on (gamepad %s, opacity %d%%, sticks %s, rumble %s, face buttons by %s, frame rate %s %#x, super resolution %s (%d%% sharp), display %s, %s, %s)", atomic_load(&g_set_overlay) ? "on" : "off", atomic_load(&g_set_opacity),
         atomic_load(&g_set_zone) ? "half screen" : "circle",
-        atomic_load(&g_set_rumble) ? "on" : "off", pad_labels() ? "label" : "position", atomic_load(&g_set_fps) ? "shown" : "hidden", atomic_load(&g_fps_opts), atomic_load(&g_set_sr) ? "on" : "off",
+        atomic_load(&g_set_rumble) ? "on" : "off", pad_labels() ? "label" : "position", dm_fps_on() ? "shown" : "hidden", atomic_load(&g_fps_opts), atomic_load(&g_set_sr) ? "on" : "off",
         atomic_load(&g_set_sharp), (const char *[]){"fit", "fill", "stretch"}[atomic_load(&g_set_display) % OV_DISPLAY_N], dm_opmode() ? "docked" : "handheld",
         atomic_load(&g_set_touch) ? "touch passthrough: the game's touch screen" : "touch input: the gamepad");
 }
@@ -912,8 +912,7 @@ static void menu_java(jmethodID method, const char *name) {
 static void menu_do(int item) {
     if (item == OVM_OVERLAY) { int on = !atomic_load(&g_set_overlay); atomic_store(&g_set_overlay, on); if (on) atomic_store(&g_set_touch, 0); atomic_store(&g_overlay, 1); settings_save(); }   // Show gamepad on leaves touch passthrough: gamepad and Touch input are exclusive
     else if (item == OVM_RUMBLE) { int on = !atomic_load(&g_set_rumble); atomic_store(&g_set_rumble, on); dm_haptics_android_set(on); settings_save(); }
-    else if (item == OVM_FPS) { atomic_store(&g_set_fps, !atomic_load(&g_set_fps)); settings_save(); }
-    else if (fps_opt_press(item)) settings_save();   // the counter's rows, corner, colour, outline and size
+    else if (fps_opt_press(item, 1)) settings_save();   // the overlay's level, corner, colour, outline and size
     else if (item == OVM_SR) { atomic_store(&g_set_sr, !atomic_load(&g_set_sr)); settings_save(); }   // the next present draws the frame again through it
     else if (item == OVM_SHARP) return;   // (the slider is dragged, or stepped with left and right, as the opacity's)
     else if (item == OVM_MODE && !opmode_locked()) { dm_set_opmode(dm_opmode() ? 0 : 1); settings_save(); }   // the game takes it when it goes on
@@ -993,6 +992,7 @@ static void menu_key(uint64_t bit) {   // a controller key pressed while the men
     else if ((bit == DM_BTN_LEFT || bit == DM_BTN_RIGHT) && item == OVM_SHARP) { menu_sharp(atomic_load(&g_set_sharp) + (bit == DM_BTN_LEFT ? -25 : 25)); settings_save(); }
     else if ((bit == DM_BTN_LEFT || bit == DM_BTN_RIGHT) && item == OVM_DISPLAY) menu_display(atomic_load(&g_set_display) + (bit == DM_BTN_LEFT ? -1 : 1));
     else if ((bit == DM_BTN_LEFT || bit == DM_BTN_RIGHT) && item == OVM_RES) menu_res(dm_overlay_res() + (bit == DM_BTN_LEFT ? -1 : 1));
+    else if ((bit == DM_BTN_LEFT || bit == DM_BTN_RIGHT) && fps_opt_press(item, bit == DM_BTN_LEFT ? -1 : 1)) { settings_save(); dm_haptics_android_tap(); dm_overlay_redraw(); }
     else if ((bit == DM_BTN_LEFT || bit == DM_BTN_RIGHT) && item == OVM_TAB) menu_tab(tab + (bit == DM_BTN_LEFT ? -1 : 1));
     else if (bit == DM_BTN_L || bit == DM_BTN_ZL || bit == DM_BTN_R || bit == DM_BTN_ZR) {
         menu_tab(tab + (bit == DM_BTN_L || bit == DM_BTN_ZL ? -1 : 1));

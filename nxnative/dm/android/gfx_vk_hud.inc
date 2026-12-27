@@ -1,14 +1,15 @@
 // The performance overlay in the present pass (part of gfx_vk_present.c): takes the readings, has hud.h lay them out and draws the list with one instanced draw. The text is laid out
 // again only when a reading or an option changes (twice a second at most in play); the frame-time line, when shown, is rebuilt for each frame. The glyph atlas is uploaded once.
-__attribute__((weak)) void dm_android_temps(int *soc, int *bat) { (void)soc; (void)bat; }   // (front_android.c; absent in other builds)
+__attribute__((weak)) void dm_android_temps(int *gpu, int *cpu, int *bat) { (void)gpu; (void)cpu; (void)bat; }   // (front_android.c; absent in other builds)
 __attribute__((weak)) void dm_android_power(int *mw, int *min) { *mw = *min = -1; }   // (front_android.c: the draw in mW and the minutes left; -1 not known, -2 charging)
 __attribute__((weak)) int dm_android_battery(void) { return -1; }   // (front_android.c: the battery's charge, percent)
 __attribute__((weak)) double dm_perf_period_ms(void) { return 0; }   // perf_android.c: the present period in force (the game's, or the adaptive step's when longer)
+__attribute__((weak)) void dm_android_sysinfo(int full, dm_sysinfo *out) { (void)full; memset(out, 255, sizeof *out); }   // (front_android.c: the memory, the clocks, the busiest thread, the thermal status)
 extern uint64_t g_gpu_ns;   // gfx_vk_core.c: the GPU's time on the game's submissions so far (0: a game that draws through the device's own OpenGL ES or Vulkan driver)
 static struct { VkImage img; VkDeviceMemory mem; VkImageView view; VkSampler samp; VkDescriptorSetLayout dsl; VkPipelineLayout layout; VkDescriptorPool pool; VkDescriptorSet set; VkPipeline pipe; VkFormat pfmt;
-                VkBuffer buf; VkDeviceMemory bufm; uint8_t *map; int uploaded, bad; hud_font font;
+                VkBuffer buf; VkDeviceMemory bufm; uint8_t *map; int uploaded, bad;
                 hud_inst q[HUD_MAX]; int n, gn; uint32_t ver, slot[8]; hud_info info; int opts; float w, h; hud_place at; } g_hud;   // q, n: the text's quads, ver: their version, slot: the one each present slot's part of buf holds; gn: this frame's graph quads
-#define HUD_SLOT (sizeof(hud_inst) * (HUD_MAX + HUD_GRAPH_N + 1))
+#define HUD_SLOT (sizeof(hud_inst) * (HUD_MAX + HUD_GRAPH_N))
 static int64_t g_fg_menu;   // the last time the pause menu was drawn (the game is held while it is open): an interval across it is no frame drop
 static int fg_intervals(float *ms, int max) {   // newest first: the intervals (ms) between shown presents, at most max; 0 when fewer than two presents
     uint64_t h = atomic_load_explicit(&g_fg_head, memory_order_acquire), a, b = 0; int m = h > FG_RING - 1 ? FG_RING - 1 : (int)h, c = 0;   // (the oldest slot is the next one written)
@@ -20,32 +21,38 @@ static int fg_intervals(float *ms, int max) {   // newest first: the intervals (
     }
     return c;
 }
-static void hud_read(hud_info *h, int want, int64_t now) {   // the readings; those that need a span of time are taken every half second
-    static uint64_t n0, gpu0; static int64_t t0, cpu0; static int fps = -1, low = -1, ft = -1, ftw, cpu = -1, gpu = -1;
+static struct { int w, h, dw, dh, hz; } g_hud_pic;   // present_window: the part of the game's picture shown, the display's window and its refresh rate
+static void hud_read(hud_info *h, int level, int64_t now) {   // the readings a level shows; those that need a span of time are taken every half second
+    static uint64_t n0, gpu0; static int64_t t0, cpu0; static hud_info k;   // k: what the last span gave
     uint64_t n = atomic_load(&g_fps_frames), g = __atomic_load_n(&g_gpu_ns, __ATOMIC_RELAXED); int64_t dt = now - t0;
-    if (!t0 || dt > 2000000000ll) { fps = low = ft = cpu = gpu = -1; cpu0 = -1; }   // the first frame, or after a pause in the presents (the menu, the background): measure anew
+    int load = level >= FPSO_L_LINE, full = level == FPSO_L_FULL, table = full || level == FPSO_L_MEDIUM; double per = dm_perf_period_ms();
+    if (t0 && dm_menu_state() >= 0) { t0 = now; n0 = n; gpu0 = g; cpu0 = -1; }   // the pause menu over the held game: its overlay keeps the values from before
+    else if (!t0 || dt > 2000000000ll) { k.fps = k.avg = k.low = k.low01 = k.ft_min = k.ft_max = k.cpu = k.gpu = -1; cpu0 = -1; }   // the first frame, or after a pause in the presents (the menu, the background): measure anew
     else if (dt >= 500000000ll) {
-        fps = (int)((double)(n - n0) * 1e9 / (double)dt + 0.5); gpu = g ? (int)fmin(100, (double)(g - gpu0) * 100 / (double)dt + 0.5) : -1; low = ft = cpu = -1;
-        if (want & (FPSO_FT | FPSO_LOW)) {
-            static float ms[FG_RING]; int c = fg_intervals(ms, want & FPSO_LOW ? FG_RING : 256), k = 0; float sum = 0, hi = 0;
-            while (k < c && sum < 1000) { sum += ms[k]; hi = fmaxf(hi, ms[k]); k++; }
-            if (k > 1) { ft = (int)(sum / (float)k * 10 + 0.5f); ftw = (int)(hi * 10 + 0.5f); }
-            if (want & FPSO_LOW) low = hud_low_fps(ms, c);
+        k.fps = (int)((double)(n - n0) * 1e9 / (double)dt + 0.5); k.gpu = g ? (int)fmin(100, (double)(g - gpu0) * 100 / (double)dt + 0.5) : -1; k.avg = k.low = k.low01 = k.ft_min = k.ft_max = k.cpu = -1;
+        if (table) {
+            static float ms[FG_RING]; int c = fg_intervals(ms, full ? FG_RING : HUD_GRAPH_N); float sum = 0, lo = 1e9f, hi = 0;
+            for (int i = 0; i < c; i++) { sum += ms[i]; if (i < HUD_GRAPH_N) lo = fminf(lo, ms[i]), hi = fmaxf(hi, ms[i]); }
+            if (c > 1) k.ft_min = (int)(lo * 10 + 0.5f), k.ft_max = (int)(hi * 10 + 0.5f);
+            if (full && c > 1) k.avg = (int)(1000 * (float)c / sum + 0.5f), k.low = hud_low_fps(ms, c, 100), k.low01 = hud_low_fps(ms, c, 1000);
         }
     }
     if (!t0 || dt >= 500000000ll) {
-        if (want & FPSO_CPU) {   // the whole process against all cores (an app may not read the other processes' share)
+        if (load) {   // the whole process against all cores (an app may not read the other processes' share)
             struct timespec ts; clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &ts); int64_t c = (int64_t)ts.tv_sec * 1000000000 + ts.tv_nsec; static long cores; if (!cores) { cores = sysconf(_SC_NPROCESSORS_CONF); if (cores < 1) cores = 1; }
-            if (cpu0 >= 0 && dt < 2000000000ll) cpu = (int)((double)(c - cpu0) * 100 / (double)dt / (double)cores + 0.5);
+            if (cpu0 >= 0 && dt < 2000000000ll) k.cpu = (int)((double)(c - cpu0) * 100 / (double)dt / (double)cores + 0.5);
             cpu0 = c;
         } else cpu0 = -1;
         t0 = now; n0 = n; gpu0 = g;
     }
-    memset(h, 0, sizeof *h); h->fps = fps; h->low = low; h->ft = ft; h->ft_max = ftw; h->cpu = cpu; h->gpu = gpu; h->soc = h->bat = -1000; h->bat_pct = h->mw = h->min = -1;
-    if (want & (FPSO_SOC | FPSO_BAT)) dm_android_temps(&h->soc, &h->bat);
-    if (want & FPSO_BAT) h->bat_pct = dm_android_battery();
-    if (want & (FPSO_PWR | FPSO_TIME | FPSO_EPF)) dm_android_power(&h->mw, &h->min);
-    if (want & FPSO_DRV) snprintf(h->driver, sizeof h->driver, "%s", g_vk_driver);
+    memset(h, 0, sizeof *h); h->fps = k.fps; h->avg = k.avg; h->low = k.low; h->low01 = k.low01; h->ft_min = k.ft_min; h->ft_max = k.ft_max; h->cpu = k.cpu; h->gpu = k.gpu; h->target = per > 1 ? (int)(1000 / per + 0.5) : 0;
+    h->gpu_t = h->cpu_t = h->bat_t = -1000; h->bat_pct = h->mw = h->min = h->thread = h->gpu_mhz = h->cpu_mhz = h->ram = h->swap = h->pmem = h->throttle = -1;
+    if (level >= FPSO_L_COMPACT) { dm_android_power(&h->mw, &h->min); h->bat_pct = dm_android_battery(); }
+    if (load) { dm_android_temps(&h->gpu_t, &h->cpu_t, &h->bat_t); dm_sysinfo s; dm_android_sysinfo(full, &s); h->ram = s.ram; h->swap = s.swap; h->pmem = s.pmem; h->gpu_mhz = s.gpu_mhz; h->cpu_mhz = s.cpu_mhz; h->thread = s.thread; h->throttle = s.throttle; }
+    if (full) {
+        h->w = g_hud_pic.w; h->h = g_hud_pic.h; h->dw = g_hud_pic.dw; h->dh = g_hud_pic.dh; h->scale = OV_RES_PCT[dm_overlay_res()]; h->hz = g_hud_pic.hz;
+        snprintf(h->driver, sizeof h->driver, "%s", g_vk_driver);
+    }
 }
 static int hud_objects(void) {   // everything but the pipeline, once; 0: not available
     VkDescriptorSetLayoutBinding b = {0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, NULL};
@@ -55,7 +62,7 @@ static int hud_objects(void) {   // everything but the pipeline, once; 0: not av
     VkDescriptorPoolSize ps = {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1}; VkDescriptorPoolCreateInfo pi = {VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, NULL, 0, 1, 1, &ps};
     VKCHK(vkCreateDescriptorPool(V.dev, &pi, NULL, &g_hud.pool));
     VkDescriptorSetAllocateInfo da = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO, NULL, g_hud.pool, 1, &g_hud.dsl}; VKCHK(vkAllocateDescriptorSets(V.dev, &da, &g_hud.set));
-    VkSamplerCreateInfo si = {VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO, NULL, 0, VK_FILTER_NEAREST, VK_FILTER_NEAREST, VK_SAMPLER_MIPMAP_MODE_NEAREST,
+    VkSamplerCreateInfo si = {VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO, NULL, 0, VK_FILTER_LINEAR, VK_FILTER_LINEAR, VK_SAMPLER_MIPMAP_MODE_NEAREST,
         VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE}; VKCHK(vkCreateSampler(V.dev, &si, NULL, &g_hud.samp));
     VkImageCreateInfo ic = {VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, NULL, 0, VK_IMAGE_TYPE_2D, VK_FORMAT_R8_UNORM, {HUD_AW, HUD_AH, 1}, 1, 1, VK_SAMPLE_COUNT_1_BIT, VK_IMAGE_TILING_OPTIMAL,
         VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, VK_SHARING_MODE_EXCLUSIVE, 0, NULL, VK_IMAGE_LAYOUT_UNDEFINED};
@@ -72,8 +79,8 @@ static int hud_objects(void) {   // everything but the pipeline, once; 0: not av
     VkMemoryAllocateInfo bi = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, NULL, bq.size, vk_mem_type(bq.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, 0)};
     VKCHK(vkAllocateMemory(V.dev, &bi, NULL, &g_hud.bufm)); VKCHK(vkBindBufferMemory(V.dev, g_hud.buf, g_hud.bufm, 0));
     void *p; VKCHK(vkMapMemory(V.dev, g_hud.bufm, 0, VK_WHOLE_SIZE, 0, &p)); g_hud.map = p;
-    uint8_t *px = malloc((size_t)HUD_AW * HUD_AH); if (!px) return 0;
-    hud_atlas(dm_overlay_font(), px, &g_hud.font); memcpy(g_hud.map + 8 * HUD_SLOT, px, (size_t)HUD_AW * HUD_AH); free(px);
+    if (!hud_font_ok(hud_font_bin, sizeof hud_font_bin)) { VKRED_ONCE(97, "the performance overlay's letters (hud_font.bin) do not fit hud.h"); return 0; }
+    memcpy(g_hud.map + 8 * HUD_SLOT, hud_font_bin + HUD_HEAD, (size_t)HUD_AW * HUD_AH);
     return 1;
 }
 static int hud_pipeline(void) {   // for the swapchain's format (every path that changes it waited for the device: swap_destroy)
@@ -117,16 +124,16 @@ static int hud_ready(VkCommandBuffer cb, uint32_t k, int64_t now) {
         vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0, 0, NULL, 0, NULL, 1, &b);
         g_hud.uploaded = 1;
     }
-    float W = (float)g_sext.width, H = (float)g_sext.height; int o = dm_fps_opts(); hud_info h; hud_read(&h, fpso_rows(o), now);
+    float W = (float)g_sext.width, H = (float)g_sext.height; int o = dm_fps_opts(); hud_info h; hud_read(&h, fpso_level(o), now);
     if (!g_hud.ver || o != g_hud.opts || W != g_hud.w || H != g_hud.h || memcmp(&h, &g_hud.info, sizeof h)) {
         g_hud.info = h; g_hud.opts = o; g_hud.w = W; g_hud.h = H; g_hud.ver++;
-        g_hud.n = hud_build(&g_hud.font, &h, o, W, H, g_hud.q, HUD_MAX, &g_hud.at);
+        g_hud.n = hud_build(&h, o, W, H, g_hud.q, HUD_MAX, &g_hud.at);
     }
     g_hud.gn = 0; if (!g_hud.n) return 0;
     hud_inst *dst = (hud_inst *)(void *)(g_hud.map + k * HUD_SLOT);
     if (g_hud.slot[k] != g_hud.ver) { memcpy(dst, g_hud.q, (size_t)g_hud.n * sizeof *dst); g_hud.slot[k] = g_hud.ver; }
-    if (fpso_rows(o) & FPSO_GRAPH) { float ms[HUD_GRAPH_N]; hud_inst gq[HUD_GRAPH_N + 1]; int c = fg_intervals(ms, HUD_GRAPH_N);   // (built beside: the buffer is write-combined)
-        g_hud.gn = hud_graph(&g_hud.at, ms, c, (float)dm_perf_period_ms(), gq, HUD_GRAPH_N + 1); memcpy(dst + g_hud.n, gq, (size_t)g_hud.gn * sizeof *dst); }
+    if (g_hud.at.graph[2] > g_hud.at.graph[0]) { float ms[HUD_GRAPH_N]; hud_inst gq[HUD_GRAPH_N]; int c = fg_intervals(ms, HUD_GRAPH_N);   // (built beside: the buffer is write-combined)
+        g_hud.gn = hud_graph(&g_hud.at, ms, c, gq, HUD_GRAPH_N); memcpy(dst + g_hud.n, gq, (size_t)g_hud.gn * sizeof *dst); }
     return 1;
 }
 static void hud_draw(VkCommandBuffer cb, uint32_t k) {   // inside the scope; the pipeline and its set are the caller's to bind again

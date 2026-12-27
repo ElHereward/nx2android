@@ -103,6 +103,11 @@ _dex = (DM / 'android/save_picker.dex').read_bytes(); _dexh = gen / a.game / 'sa
 _text = '// generated from dm/android/save_picker.dex by build.py\nstatic const unsigned char save_picker_dex[] = {' + ','.join(map(str, _dex)) + '};\n'
 if not _dexh.exists() or _dexh.read_text(encoding='utf-8') != _text: _dexh.write_text(_text, encoding='utf-8', newline='\n')
 
+# the performance overlay's letters (dm/android/hud_font.bin, dm/tools/make_hud_font.py), embedded for gfx_vk_hud.inc
+_hf = (DM / 'android/hud_font.bin').read_bytes(); _hfh = gen / a.game / 'hud_font_bin.h'
+_text = '// generated from dm/android/hud_font.bin by build.py\nstatic const unsigned char hud_font_bin[] = {' + ','.join(map(str, _hf)) + '};\n'
+if not _hfh.exists() or _hfh.read_text(encoding='utf-8') != _text: _hfh.write_text(_text, encoding='utf-8', newline='\n')
+
 # The signatures of the host's functions for 32-bit games (host/hle_arm32.c): generated from the HLE and NVN sources, written only when they change
 _br = gen / 'arm32_bridges_gen.h'; _brt = gen / 'arm32_bridges_gen.tmp'
 subprocess.run([sys.executable, str(DM / 'tools/gen_arm32_bridges.py'), str(_brt)], check=True)

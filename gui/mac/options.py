@@ -7,8 +7,9 @@ TEXTS = {'language': '--language', 'driver': '--vulkan-driver', 'icon': '--icon'
          'sharedFont': '--shared-font'}
 SWITCHES = {'fps60': '--fps60', 'touch': '--touch', 'mtReplay': '--mt-replay', 'debug': '--debug'}
 NUMBERS = {'program': '--program', 'vercode': '--vercode-offset', 'aliasHeadroom': '--alias-headroom', 'stackHeadroom': '--stack-headroom'}
+LEVEL = 'fps_level'   # how much the performance overlay shows, 1 to 5 (overlay_layout.h FPSO_*): a pause menu setting with a number
 INSTALL_ONLY = ('romfsAt', 'romfsPush')   # they do not change the port
-KINDS = {**dict.fromkeys((*TEXTS, 'romfsAt'), str), **dict.fromkeys((*SWITCHES, *PAUSE, 'menuButton', 'prepareShaders', 'romfsPush', 'experimental'), bool), **dict.fromkeys(NUMBERS, int), 'mods': list}
+KINDS = {**dict.fromkeys((*TEXTS, 'romfsAt'), str), **dict.fromkeys((*SWITCHES, *PAUSE, 'menuButton', 'prepareShaders', 'romfsPush', 'experimental'), bool), **dict.fromkeys((*NUMBERS, LEVEL), int), 'mods': list}
 
 
 def checked(name, value):
@@ -25,7 +26,7 @@ def defaults(cfg):
     try: rows = config.settings_rows(cfg)
     except ValueError: rows = {}
     return {'language': cfg.get('language', ''), 'driver': cfg.get('vulkan_driver', ''), 'menuButton': cfg.get('menu_button', '').lower() != 'off', 'prepareShaders': True,
-            **{k: rows[k] == '1' for k in PAUSE if rows.get(k) in ('0', '1')}}
+            **{k: rows[k] == '1' for k in PAUSE if rows.get(k) in ('0', '1')}, **({LEVEL: int(rows[LEVEL])} if rows.get(LEVEL, '') in tuple('12345') else {})}
 
 
 def port_args(chosen, cfg):
@@ -39,7 +40,7 @@ def port_args(chosen, cfg):
     if chosen.get('menuButton') is not None: out.append('--menu-button' if chosen['menuButton'] else '--no-menu-button')
     if chosen.get('prepareShaders') is False: out.append('--no-prepare-shaders')   # (on without a word: porter does it for every game whose files pair the shaders)
     for m in chosen.get('mods') or []: out += ['--mod', m]
-    pause = {k: str(int(chosen[k])) for k in PAUSE if chosen.get(k) is not None}
+    pause = {k: str(int(chosen[k])) for k in (*PAUSE, LEVEL) if chosen.get(k) is not None}
     if pause: out += ['--settings', ' '.join(f'{k}={v}' for k, v in {**config.settings_rows(cfg), **pause}.items())]   # --settings takes the place of all the configured ones
     return out
 

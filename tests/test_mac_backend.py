@@ -122,6 +122,10 @@ class Options(unittest.TestCase):
     def test_one_pause_setting_keeps_the_configured_others(self):
         self.assertEqual(options.port_args({'rumble': True}, self.CFG), ['--settings', 'overlay=0 rumble=1 labels=1'])
 
+    def test_overlay_level(self):
+        self.assertEqual(options.port_args({'fps': True, 'fps_level': 4}, self.CFG), ['--settings', 'overlay=0 rumble=0 labels=1 fps=1 fps_level=4'])
+        self.assertEqual(options.defaults({'settings': 'fps_level=5'})['fps_level'], 5); self.assertNotIn('fps_level', options.defaults(self.CFG))
+
     def test_power_switches_and_shaders(self):
         a = options.port_args({'power_output': True, 'power_waits': False, 'prepareShaders': False}, self.CFG)
         self.assertIn('--no-prepare-shaders', a); words = a[a.index('--settings') + 1].split()

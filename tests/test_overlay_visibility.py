@@ -51,7 +51,7 @@ static int g_menu_reveal_ptr = -1;
 #define MENU_REVEAL_NS 4000000000ll
 #define MENU_FADE_NS    500000000ll
 static _Atomic int g_cust[2][2][OV_N][4];
-static _Atomic int g_set_rumble, g_set_fps, g_set_sr, g_set_labels, g_menu_tab, g_sv_st, g_set_zone, g_set_touch, g_set_display, g_fps_ver, g_stick_at[2][2], g_menu;
+static _Atomic int g_set_rumble, g_set_sr, g_set_labels, g_menu_tab, g_sv_st, g_set_zone, g_set_touch, g_set_display, g_fps_ver, g_stick_at[2][2], g_menu;
 static int layout, saves;
 int dm_menu_external_size_available(void) { return 0; }
 int dm_menu_audio_available(void) { return 0; }   // (dm_menu_mode_available: front_android.c's own, in the copied part)
@@ -75,7 +75,7 @@ static void menu_res(int i) { res_set(i); }
 static int power_state[3];   // the Power tab's switches (tests/test_power_menu.py has the real ones)
 static void power_set(int k, int on) { power_state[k] = on; }
 int dm_overlay_power(int item) { return power_state[item - OVM_PW_OUTPUT]; }
-static int fps_opt_press(int item) { (void)item; return 0; }
+static int fps_opt_press(int item, int by) { (void)item; (void)by; return 0; }
 static void ed_open(void) {}
 static void sp_open(void) {}
 static void sp_delete(void) {}

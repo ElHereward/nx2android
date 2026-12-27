@@ -141,6 +141,7 @@ static _Atomic int g_edit, g_sp_on, g_set_sharp, g_set_opacity = 60, g_set_displ
 static void menu_display(int v) { atomic_store(&g_set_display, v); }
 int dm_overlay_res(void) { return 0; }
 static void menu_res(int i) { (void)i; }
+static int fps_opt_press(int item, int by) { (void)by; return item == OVM_FPS; }
 static int actions, last_action = -1;
 static void dm_overlay_redraw(void) {}
 static void dm_haptics_android_tap(void) {}
