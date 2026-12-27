@@ -30,7 +30,7 @@ Read the profile's porting log in the comment header of [`android.tsv`](android.
 
 ## Frame rate
 
-- 30 fps by default. The pause menu's Game tab has a **Frame rate** row for 60 fps; the logo film and the way to the menu take the same time at both.
+- 30 fps by default. The pause menu's Game tab has a **Frame rate** row for 60 fps; the logo film takes the same time at both, the loading after it about a second longer at 30.
 
 ## Tested devices
 
