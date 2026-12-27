@@ -36,8 +36,8 @@ SETTINGS = {'overlay': ('0', '1'), 'rumble': ('0', '1'), 'docked': ('0', '1'), '
             'render_scale': ('100', '85', '75', '60'),                                             # 3D resolution, percent (overlay_layout.h OV_RES_PCT)
             'power_output': ('0', '1'), 'power_buffers': ('0', '1'), 'power_waits': ('0', '1'),    # the Power tab's switches (front_android.c POWER)
             'sharpness': tuple(str(v) for v in range(0, 101, 25)),                                 # super resolution's, percent by 25
-            'fps_layout': ('0', '1'), 'fps_rows': tuple(str(v) for v in range(4096)), 'fps_pos': tuple('0123'), 'fps_colour': tuple('01234'),   # the frame rate counter's rows (a bit each: 1 FPS, 2 SOC, 4 BAT,
-            'fps_outline': tuple('01234'), 'fps_size': tuple('0123')}                                               # 8 driver, 16 graph, 32 power, 64 time left, 128 energy per frame, 256 frame time, 512 1 % low, 1024 CPU, 2048 GPU), corner, colour, outline, size and layout (overlay_layout.h fpso_*)
+            'fps_level': tuple('12345'), 'fps_pos': tuple('0123'), 'fps_colour': tuple('01234'),   # the performance overlay's level (1 the frame rate alone, 2 compact, 3 one line, 4 medium, 5 full),
+            'fps_outline': tuple('01234'), 'fps_size': tuple('0123')}                              # corner, colour, outline and size (overlay_layout.h fpso_*)
 REQUIRES = ('bcn',)
 # pacing <preset>: the profile's frame-pacing policy in one row (docs/ARCHITECTURE.md, Frame pacing; nxnative/dm/host/dm_pacing.c reads the switches).
 # Each preset is env rows the data pack's env.txt gets before the profile's own env rows; a profile may not also set one of them.

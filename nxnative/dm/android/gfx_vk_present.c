@@ -21,6 +21,8 @@
 #include "hud_vert.spv.h"
 #include "hud_frag.spv.h"
 #include "hud.h"
+#include "hud_font_bin.h"
+#include "sysinfo_android.h"
 
 __attribute__((weak)) ANativeWindow *dm_front_window(void) { return NULL; }
 __attribute__((weak)) int dm_external_active(void) { return 0; }
@@ -120,7 +122,7 @@ __attribute__((weak)) int dm_menu_btn_autohide(void) { return 0; }
 __attribute__((weak)) float dm_menu_btn_fade(int64_t now) { (void)now; return 1.0f; }
 __attribute__((weak)) int dm_fps_opts(void) { return FPSO_DEFAULT; }   // front_android.c: the counter's options, packed (overlay_layout.h fpso_*)
 __attribute__((weak)) int dm_menu_external_size_available(void) { return 0; }
-__attribute__((weak)) int dm_overlay_fps(void) { return 0; }   // front_android.c: the pause menu's Show FPS
+__attribute__((weak)) int dm_overlay_fps(void) { return 0; }   // front_android.c: the pause menu's FPS tab: a level but Off
 __attribute__((weak)) int dm_overlay_sr(void) { return 0; }   // front_android.c: the pause menu's Super resolution (settings.txt sr=)
 __attribute__((weak)) int dm_overlay_sharp(void) { return 0; }   // front_android.c: and its Sharpness (settings.txt sharpness=, percent)
 __attribute__((weak)) int dm_save_note(char *out, int cap) { if (cap > 0) out[0] = 0; return OVX_IDLE; }   // front_android.c: the save manager's rows
@@ -465,7 +467,7 @@ static const char *ovm_label(int it) {
     case OVM_OPACITY: return TR("Opacity", "透明度");
     case OVM_EDIT: return TR("Edit layout", "编辑布局");
     case OVM_RUMBLE: return TR("Rumble", "震动");
-    case OVM_FPS: return TR("Show FPS", "显示帧率");
+    case OVM_FPS: return TR("Details", "详细程度");
     case OVM_SR: return TR("Super resolution", "超级分辨率");
     case OVM_SHARP: return TR("Sharpness", "锐度");
     case OVM_MODE: return TR("Mode", "模式");
@@ -485,20 +487,7 @@ static const char *ovm_label(int it) {
     case OVM_PW_BUFFERS: return TR("Skip unused buffers", "跳过无用缓冲");
     case OVM_PW_WAITS: return TR("Sleep while waiting", "等待时休眠");
     case OVM_TOUCH: return TR("Touch input", "触控输入");
-    case OVM_ROW_FPS: return TR("FPS row", "帧率行");
-    case OVM_ROW_SOC: return TR("SOC row", "SoC 行");
-    case OVM_ROW_BAT: return TR("BAT row", "电量行");
-    case OVM_ROW_DRV: return TR("Driver row", "驱动行");
-    case OVM_ROW_GRAPH: return TR("Graph row", "帧时图");
-    case OVM_ROW_PWR: return TR("Power row", "功耗行");
-    case OVM_ROW_TIME: return TR("Time left row", "续航行");
-    case OVM_ROW_EPF: return TR("Energy per frame row", "每帧能耗行");
-    case OVM_ROW_FT: return TR("Frame time row", "帧时间行");
-    case OVM_ROW_LOW: return TR("1% low row", "1% 低帧行");
-    case OVM_ROW_CPU: return TR("CPU row", "CPU 行");
-    case OVM_ROW_GPU: return TR("GPU row", "GPU 行");
     case OVM_POS: return TR("Position", "位置");
-    case OVM_LAYOUT: return TR("Layout", "排列");
     case OVM_COLOUR: return TR("Colour", "颜色");
     case OVM_OUTLINE: return TR("Outline", "描边");
     case OVM_SIZE: return TR("Size", "大小");
@@ -527,16 +516,16 @@ static const char *ovm_seg(int it, int i) { return it == OVM_DISPLAY ? ovm_displ
 static int ovm_segs(int it) { return it == OVM_DISPLAY ? OV_DISPLAY_N : it == OVM_MODE || it == OVM_PAD || it == OVM_ZONE || it == OVM_MENU_BTN || it == OVM_RATE ? 2 : 0; }   // its segments (0: not a segmented row)
 static float ovm_seg_w(int it, int is) { float w = 0; for (int k = 0; k < ovm_segs(it); k++) w = fmaxf(w, cv_text_w(ovm_seg(it, k), is)); return w; }   // the widest one's text
 static const char *const OVM_RES_NAMES[OV_RES_N] = {"100%", "85%", "75%", "60%"};
-static int ov_val_n(int it) { return it == OVM_RES ? OV_RES_N : it == OVM_POS ? FPSO_POS_N : it == OVM_COLOUR ? FPSO_COLOUR_N : it == OVM_OUTLINE ? FPSO_OUTLINE_N : it == OVM_SIZE ? FPSO_SIZE_N : it == OVM_LAYOUT ? FPSO_LAYOUT_N : 0; }   // the choice rows' values
+static int ov_val_n(int it) { return it == OVM_RES ? OV_RES_N : it == OVM_POS ? FPSO_POS_N : it == OVM_COLOUR ? FPSO_COLOUR_N : it == OVM_OUTLINE ? FPSO_OUTLINE_N : it == OVM_SIZE ? FPSO_SIZE_N : it == OVM_FPS ? FPSO_LEVEL_N : 0; }   // the choice rows' values
 static const char *ov_val_name(int it, int v) {
     if (it == OVM_RES) return OVM_RES_NAMES[v];
-    return it == OVM_POS ? FPSO_POS_NAMES[v] : it == OVM_COLOUR ? FPSO_COLOUR_NAMES[v] : it == OVM_OUTLINE ? FPSO_OUTLINE_NAMES[v] : it == OVM_LAYOUT ? FPSO_LAYOUT_NAMES[v] : FPSO_SIZE_NAMES[v];
+    return it == OVM_POS ? FPSO_POS_NAMES[v] : it == OVM_COLOUR ? FPSO_COLOUR_NAMES[v] : it == OVM_OUTLINE ? FPSO_OUTLINE_NAMES[v] : it == OVM_FPS ? FPSO_LEVEL_NAMES[v] : FPSO_SIZE_NAMES[v];
 }
-static int ov_val_cur(int it, int o) { return it == OVM_RES ? dm_overlay_res() : it == OVM_POS ? fpso_pos(o) : it == OVM_COLOUR ? fpso_colour(o) : it == OVM_OUTLINE ? fpso_outline(o) : it == OVM_LAYOUT ? fpso_layout(o) : fpso_size(o); }
+static int ov_val_cur(int it, int o) { return it == OVM_RES ? dm_overlay_res() : it == OVM_POS ? fpso_pos(o) : it == OVM_COLOUR ? fpso_colour(o) : it == OVM_OUTLINE ? fpso_outline(o) : it == OVM_FPS ? fpso_level(o) : fpso_size(o); }
 static float ov_val_w(int it, int is) {   // the widest value's width
     float w = 0; for (int v = 0; v < ov_val_n(it); v++) w = fmaxf(w, cv_text_w(ov_val_name(it, v), is)); return w;
 }
-static int ovm_bit(int it) { return it == OVM_OVERLAY ? 0 : it == OVM_RUMBLE ? 1 : it == OVM_SR ? 23 : 3; }   // the switch's bit in dm_menu_state (overlay_layout.h)
+static int ovm_bit(int it) { return it == OVM_OVERLAY ? 0 : it == OVM_RUMBLE ? 1 : 23; }   // the switch's bit in dm_menu_state (overlay_layout.h)
 static void ov_menu_panel(const ov_canvas *cv, int st, int position) {
     float p[4] = {0, 0, (float)cv->w, (float)cv->h}, r[4]; ov_menu_rowrect(p, 0, r);
     float rh = r[3], rw = r[2], gap = rh * 0.35f, sh = rh * 0.40f, sw = sh * 1.85f;
@@ -597,7 +586,7 @@ static void ov_menu_panel(const ov_canvas *cv, int st, int position) {
             snprintf(v, sizeof v, "%s", x == OVX_BUSY ? TR("Exporting...", "导出中...") : x == OVX_DONE ? nm : x == OVX_NOSAVE ? TR("No save yet", "还没有存档") : TR("Failed", "失败"));
             while (vs > 1 && cv_text_w(v, vs) > rw - cv_text_w(lbl, is) - gap - rh * 0.3f) vs--;
             cv_text(target, x1 - cv_text_w(v, vs), cy, v, vs, x == OVX_FAILED ? C_ACCENT : C_WHITE);
-        } else if (ov_val_n(it)) {   // the 3D resolution, the counter's layout, corner, size, colour and outline: the value in a pill
+        } else if (ov_val_n(it)) {   // the 3D resolution, the overlay's level, corner, size, colour and outline: the value in a pill
             int cur = ov_val_cur(it, fo); const char *nm = ov_val_name(it, cur); float pw = ov_val_w(it, is) + 2 * sh, hh = rh * 0.46f;
             cv_rrect(target, x1 - pw, cy - hh / 2, x1, cy + hh / 2, hh / 2, C_OFF);
             const uint8_t *tc = C_WHITE, rgb[4] = {FPSO_RGB[fpso_colour(fo)][0], FPSO_RGB[fpso_colour(fo)][1], FPSO_RGB[fpso_colour(fo)][2], 255};
@@ -611,7 +600,7 @@ static void ov_menu_panel(const ov_canvas *cv, int st, int position) {
             cv_rrect(target, x0 + cur * segw, cy - hh / 2, x0 + (cur + 1) * segw, cy + hh / 2, hh / 2, C_ACCENT);
             for (int k = 0; k < n; k++) cv_text(target, x0 + k * segw + (segw - cv_text_w(ovm_seg(it, k), is)) / 2, cy, ovm_seg(it, k), is, k == cur ? C_WHITE : C_DIM);
         } else {   // a switch
-            int on = it == OVM_TOUCH ? dm_touch_passthrough() : it >= OVM_PW_OUTPUT && it <= OVM_PW_WAITS ? dm_overlay_power(it) : it >= OVM_ROW_FPS && it <= OVM_ROW_GPU ? fpso_rows(fo) >> (it - OVM_ROW_FPS) & 1 : st >> ovm_bit(it) & 1; float sx0 = x1 - sw;
+            int on = it == OVM_TOUCH ? dm_touch_passthrough() : it >= OVM_PW_OUTPUT && it <= OVM_PW_WAITS ? dm_overlay_power(it) : st >> ovm_bit(it) & 1; float sx0 = x1 - sw;
             cv_rrect(target, sx0, cy - sh / 2, x1, cy + sh / 2, sh / 2, on ? C_ACCENT : C_OFF);
             cv_disc(target, on ? x1 - sh / 2 : sx0 + sh / 2, cy, sh / 2 - fmaxf(2, sh * 0.1f), on ? C_WHITE : C_KNOB_OFF);
             const char *word = on ? TR("ON", "开") : TR("OFF", "关"); cv_text(target, sx0 - gap - cv_text_w(word, is), cy, word, is, on ? C_WHITE : C_DIM);
@@ -817,7 +806,7 @@ static void ov_render(VkCommandBuffer cb, uint32_t k, int mode, int menu, int hu
     if (menu >= 0) g_fg_menu = now;   // (the frame-time line skips the interval across the menu)
     if (menu >= 0 && !edit) {   // paused: the frame dimmed, the panel, and the menu button (which closes it)
         ov_rect(cb, 0, 0, W, H, bx - 2, by - 2, bx + 2, by + 2, 0.55f);
-        if (hud && !(menu & OVT_ST)) { hud_draw(cb, k); ov_bind(cb); }   // (the counter's preview on the Counter and Style tabs: under the panel, which stays readable; not over a game's text entry, OVT_ST)
+        if (hud && !(menu & OVT_ST)) { hud_draw(cb, k); ov_bind(cb); }   // (the overlay's preview on the FPS tab: under the panel, which stays readable; not over a game's text entry, OVT_ST)
         float r[4]; ov_menu_rect(W, H, r);
         ov_rect(cb, r[0], r[1], r[0] + r[2], r[1] + r[3], 0, (float)(g_ov.h + g_ov.sh), (float)g_ov.pw, (float)(g_ov.h + g_ov.sh + g_ov.ph), 1);
     } else if (edit) {
@@ -1350,7 +1339,8 @@ static void present_window(vkimg_t *im, const int crop[4], double period, uint64
     if (im->layout == VK_IMAGE_LAYOUT_UNDEFINED) { barrier(cb, im->img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL); im->layout = VK_IMAGE_LAYOUT_GENERAL; }   // an imported frame buffer, first shown (gl_android.c)
     int external = dm_external_active();
     int ovm = external ? 0 : dm_overlay_visible(), menu = external ? -1 : dm_menu_state(), fps = dm_overlay_fps();
-    atomic_store_explicit(&g_fg_on, fps && (fpso_rows(dm_fps_opts()) & (FPSO_GRAPH | FPSO_FT | FPSO_LOW)), memory_order_relaxed);
+    atomic_store_explicit(&g_fg_on, fps && fpso_level(dm_fps_opts()) >= FPSO_L_LINE, memory_order_relaxed);
+    g_hud_pic.w = cw; g_hud_pic.h = ch; g_hud_pic.dw = (int)g_sext.width; g_hud_pic.dh = (int)g_sext.height; g_hud_pic.hz = g_refresh_ns ? (int)(1e9 / (double)g_refresh_ns + 0.5) : 0;
     // the panel's raster is uploaded before the target's rendering scope starts, so the overlay can draw inside it
     struct timespec ot; clock_gettime(CLOCK_MONOTONIC, &ot); int64_t onow = (int64_t)ot.tv_sec * 1000000000 + ot.tv_nsec;
     int ovon = ov_shows(ovm, menu, onow) && overlay_ready(cb, k, menu), hud = fps && hud_ready(cb, k, onow);

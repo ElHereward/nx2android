@@ -113,7 +113,7 @@ class PortTab(QWidget):
         self.pause_settings = QLineEdit(); self.pause_settings.setPlaceholderText('the profile\'s (e.g. labels=1 rumble=0 overlay=0)')   # porter port --settings
         self.pause_settings.setToolTip('The pause menu\'s settings on the app\'s first launch, name=value separated by spaces, over the profile\'s:\n'
                                        'labels=1 face buttons by their label (A is A, a Switch-layout controller), rumble=0 no rumble, overlay=0 no on-screen gamepad,\n'
-                                       'fps=1 frame rate counter, docked=0 handheld mode. The app keeps the player\'s own choices made later in its pause menu.')
+                                       'fps=1 performance overlay (fps_level=1 to 5: how much it shows), docked=0 handheld mode. The app keeps the player\'s own choices made later in its pause menu.')
         self.driver = QLineEdit(); self.driver.setPlaceholderText('the device\'s own')   # porter port --vulkan-driver
         self.driver.setToolTip('A Vulkan driver library (.so), or a driver\'s folder whose meta.json names it, to pack in the APK and use instead of the device\'s own,\n'
                                'such as Mesa\'s Turnip for Adreno GPUs. Empty: the device\'s driver.\n'

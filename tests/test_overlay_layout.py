@@ -100,7 +100,7 @@ int main(void) {
     assert(ov_drag_pos(1100, 600, 1013, 50) == 506.5f);
     assert(ov_drag_pos(1100, 505, 1013, 50) == 508);
 
-    // Thirteen logical rows a tab (five visible, scrolling), each tab one subject: Pad, Game, Power, Saves, FPS, Style
+    // Thirteen logical rows a tab (five visible, scrolling), each tab one subject: Pad, Game, Power, Saves, FPS
     assert(ov_menu_item(OVM_T_PAD, OVM_ROWS - 1) == OVM_RESUME);
     const int pad[8] = {OVM_OVERLAY, OVM_TOUCH, OVM_MENU_BTN, OVM_OPACITY, OVM_EDIT, OVM_ZONE, OVM_RUMBLE, OVM_PAD}, saves[4] = {OVM_EXPORT, OVM_IMPORT, OVM_DELETE, OVM_SYNC};
     for (int r = 0; r < 8; r++) assert(ov_menu_item(OVM_T_PAD, r + 1) == pad[r]);
@@ -127,7 +127,7 @@ int main(void) {
     assert(!strcmp(FPSO_POS_NAMES[0], "Top left") && !strcmp(FPSO_SIZE_NAMES[3], "Extra large"));
     assert(!strcmp(TR("Resume", "继续游戏"), "Resume"));
     ui_zh = 1;
-    assert(!strcmp(OVM_TAB_NAMES[OVM_T_PAD], "手柄") && !strcmp(OVM_TAB_NAMES[OVM_T_GAME], "游戏") && !strcmp(OVM_TAB_NAMES[OVM_T_POWER], "省电") && !strcmp(OVM_TAB_NAMES[OVM_T_STYLE], "样式"));
+    assert(!strcmp(OVM_TAB_NAMES[OVM_T_PAD], "手柄") && !strcmp(OVM_TAB_NAMES[OVM_T_GAME], "游戏") && !strcmp(OVM_TAB_NAMES[OVM_T_POWER], "省电") && !strcmp(OVM_TAB_NAMES[OVM_T_FPS], "计数"));
     assert(!strcmp(FPSO_POS_NAMES[0], "左上") && !strcmp(FPSO_SIZE_NAMES[3], "特大"));
     assert(!strcmp(TR("Resume", "继续游戏"), "继续游戏"));
     ui_zh = 0;

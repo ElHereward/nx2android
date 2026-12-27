@@ -232,13 +232,15 @@ typedef struct { int layout, w, h; uint8_t *px; float dh, scale, travel, alpha; 
 const ov_theme *dm_overlay_theme(int layout);   // the theme's sprites for a layout, NULL when the app has none (it keeps its pixels until dm_overlay_theme_done)
 void dm_overlay_theme_done(const ov_theme *t);   // the pixels are on the GPU: their memory can go
 
-// ---- the frame rate counter's options (settings.txt fps_rows, fps_pos, fps_colour, fps_outline, fps_size), packed in one int for the backend (dm_fps_opts) ----
-enum { FPSO_FPS = 1, FPSO_SOC = 2, FPSO_BAT = 4, FPSO_DRV = 8, FPSO_GRAPH = 16, FPSO_PWR = 32, FPSO_TIME = 64, FPSO_EPF = 128, FPSO_FT = 256, FPSO_LOW = 512, FPSO_CPU = 1024, FPSO_GPU = 2048,
-       FPSO_ALL = 4095, FPSO_ROWS_DEFAULT = FPSO_FPS | FPSO_PWR | FPSO_TIME, FPSO_ROWS_OLD = FPSO_FPS | FPSO_SOC | FPSO_BAT };   // fps_rows: the rows shown, a bit each (hud.h hud_rows); by default the frame rate, the draw and the play time left; FPSO_ROWS_OLD: the default before, which every settings.txt of then holds
+// ---- the performance overlay's options (settings.txt fps, fps_level, fps_pos, fps_colour, fps_outline, fps_size), packed in one int for the backend (dm_fps_opts) ----
+enum { FPSO_OFF, FPSO_L_FPS, FPSO_L_COMPACT, FPSO_L_LINE, FPSO_L_MEDIUM, FPSO_L_FULL, FPSO_LEVEL_N };   // fps_level: how much it shows (hud.h hud_rows), as MangoHud's presets; FPSO_OFF is fps=0, which keeps the level chosen
+static const char *const FPSO_LEVEL_NAMES_EN[FPSO_LEVEL_N] = {"Off", "FPS only", "Compact", "One line", "Medium", "Full"};
+static const char *const FPSO_LEVEL_NAMES_ZH[FPSO_LEVEL_N] = {"关", "仅帧率", "精简", "单行", "中等", "全部"};
+#define FPSO_LEVEL_NAMES (dm_ui_zh() ? FPSO_LEVEL_NAMES_ZH : FPSO_LEVEL_NAMES_EN)
 enum { FPSO_TL, FPSO_TR, FPSO_BL, FPSO_BR, FPSO_POS_N };   // fps_pos: the corner (top left, top right, bottom left, bottom right)
-enum { FPSO_WHITE, FPSO_YELLOW, FPSO_GREEN, FPSO_CYAN, FPSO_MAGENTA, FPSO_COLOUR_N };   // fps_colour: the text (a temperature too hot stays red)
-enum { FPSO_BOX, FPSO_NONE, FPSO_THIN, FPSO_MEDIUM, FPSO_THICK, FPSO_OUTLINE_N };   // fps_outline: the dark block behind the rows; nothing; a black outline round each letter, 1, 2 or 3 font texels
-enum { FPSO_SMALL, FPSO_NORMAL, FPSO_LARGE, FPSO_XL, FPSO_SIZE_N };   // fps_size: the letters' scale = base - 1, base, base + 1, 2 * base (base: 2.2% of the window's height / PF_CAP, at least 2)
+enum { FPSO_WHITE, FPSO_YELLOW, FPSO_GREEN, FPSO_CYAN, FPSO_MAGENTA, FPSO_COLOUR_N };   // fps_colour: the values (one too hot stays red, the frame rate goes by how the game holds its rate)
+enum { FPSO_BOX, FPSO_NONE, FPSO_THIN, FPSO_MEDIUM, FPSO_THICK, FPSO_OUTLINE_N };   // fps_outline: MangoHud's look, a dark block and a black outline round each letter; nothing; the outline alone, thin to thick
+enum { FPSO_SMALL, FPSO_NORMAL, FPSO_LARGE, FPSO_XL, FPSO_SIZE_N };   // fps_size: 0.72, 1, 1.25 and 1.6 of a line of 1/30 of the window's height (hud.h hud_build)
 static const char *const FPSO_POS_NAMES_EN[FPSO_POS_N] = {"Top left", "Top right", "Bottom left", "Bottom right"};
 static const char *const FPSO_POS_NAMES_ZH[FPSO_POS_N] = {"左上", "右上", "左下", "右下"};
 #define FPSO_POS_NAMES (dm_ui_zh() ? FPSO_POS_NAMES_ZH : FPSO_POS_NAMES_EN)
@@ -251,31 +253,22 @@ static const char *const FPSO_OUTLINE_NAMES_ZH[FPSO_OUTLINE_N] = {"黑底", "无
 static const char *const FPSO_SIZE_NAMES_EN[FPSO_SIZE_N] = {"Small", "Normal", "Large", "Extra large"};
 static const char *const FPSO_SIZE_NAMES_ZH[FPSO_SIZE_N] = {"小", "标准", "大", "特大"};
 #define FPSO_SIZE_NAMES (dm_ui_zh() ? FPSO_SIZE_NAMES_ZH : FPSO_SIZE_NAMES_EN)
-enum { FPSO_TABLE, FPSO_LINE, FPSO_LAYOUT_N };   // fps_layout: a row under the other, or all in one line
-static const char *const FPSO_LAYOUT_NAMES_EN[FPSO_LAYOUT_N] = {"Table", "Line"};
-static const char *const FPSO_LAYOUT_NAMES_ZH[FPSO_LAYOUT_N] = {"表格", "单行"};
-#define FPSO_LAYOUT_NAMES (dm_ui_zh() ? FPSO_LAYOUT_NAMES_ZH : FPSO_LAYOUT_NAMES_EN)
 static const uint8_t FPSO_RGB[FPSO_COLOUR_N][3] = {{255, 255, 255}, {255, 220, 0}, {64, 255, 96}, {0, 230, 255}, {255, 64, 255}};
-// (the power row: the device's draw from its battery in watts; the time row: the play time its charge left lasts at that draw, front_android.c dm_android_power;
-//  the energy row: that draw over the frame rate, millijoules a frame, which compares builds and settings at different frame rates)
-// (the frame time row: the mean and the longest interval between the presents of the last second, the graph's samples as numbers; a settings.txt from before the layout key holds the old default rows, which become the new ones: front_android.c fps_opt_loaded)
-// (packed: rows 0 to 7 in bits 0..7, the corner 8..9, the colour 10..12, the outline 13..15, the size 16..17, rows 8 to 11 in 18..21, the layout 22)
-#define FPSO_PACK(rows, pos, colour, outline, size, layout) (((rows) & 255) | ((rows) >> 8 & 15) << 18 | (pos) << 8 | (colour) << 10 | (outline) << 13 | (size) << 16 | (layout) << 22)
-#define FPSO_DEFAULT FPSO_PACK(FPSO_ROWS_DEFAULT, FPSO_TL, FPSO_WHITE, FPSO_BOX, FPSO_NORMAL, FPSO_TABLE)
-static inline int fpso_rows(int o) { return (o & 255) | (o >> 18 & 15) << 8; }
+// (packed: the level in bits 0..2, the corner 8..9, the colour 10..12, the outline 13..15, the size 16..17)
+#define FPSO_PACK(level, pos, colour, outline, size) ((level) | (pos) << 8 | (colour) << 10 | (outline) << 13 | (size) << 16)
+#define FPSO_DEFAULT FPSO_PACK(FPSO_OFF, FPSO_TL, FPSO_WHITE, FPSO_BOX, FPSO_NORMAL)
+static inline int fpso_level(int o) { return o & 7; }
 static inline int fpso_pos(int o) { return o >> 8 & 3; }
 static inline int fpso_colour(int o) { return o >> 10 & 7; }
 static inline int fpso_outline(int o) { return o >> 13 & 7; }
 static inline int fpso_size(int o) { return o >> 16 & 3; }
-static inline int fpso_layout(int o) { return o >> 22 & 1; }
-static inline int fpso_pack(int rows, int pos, int colour, int outline, int size, int layout) { return FPSO_PACK(rows, pos, colour, outline, size, layout); }
-static inline int fpso_scale(int base, int size) { return size == FPSO_SMALL ? (base > 1 ? base - 1 : 1) : size == FPSO_LARGE ? base + 1 : size == FPSO_XL ? 2 * base : base; }
+static inline int fpso_pack(int level, int pos, int colour, int outline, int size) { return FPSO_PACK(level, pos, colour, outline, size); }
 // ---- the pause menu: a panel in the middle of the window: a row of tabs, the open tab's rows, and Resume. Everything is placed in a panel rectangle p
 // (x, y, width, height: the window's for touches, the raster's for drawing), so the touches and the drawing agree ----
 enum { OVM_OVERLAY, OVM_OPACITY, OVM_EDIT, OVM_RUMBLE, OVM_FPS, OVM_SR, OVM_SHARP, OVM_MODE, OVM_EXPORT, OVM_IMPORT, OVM_PAD, OVM_MENU_BTN, OVM_AUDIO, OVM_TOUCH,
-       OVM_ROW_FPS, OVM_ROW_SOC, OVM_ROW_BAT, OVM_ROW_DRV, OVM_ROW_GRAPH, OVM_ROW_PWR, OVM_ROW_TIME, OVM_ROW_EPF, OVM_ROW_FT, OVM_ROW_LOW, OVM_ROW_CPU, OVM_ROW_GPU, OVM_POS, OVM_COLOUR, OVM_OUTLINE, OVM_SIZE, OVM_LAYOUT, OVM_ZONE, OVM_EXTERNAL_SIZE, OVM_DISPLAY, OVM_RATE, OVM_RES, OVM_PW_OUTPUT, OVM_PW_BUFFERS, OVM_PW_WAITS, OVM_DELETE, OVM_SYNC, OVM_RESUME, OVM_TAB, OVM_N };   // OVM_TAB: the tabs' row;
+       OVM_POS, OVM_COLOUR, OVM_OUTLINE, OVM_SIZE, OVM_ZONE, OVM_EXTERNAL_SIZE, OVM_DISPLAY, OVM_RATE, OVM_RES, OVM_PW_OUTPUT, OVM_PW_BUFFERS, OVM_PW_WAITS, OVM_DELETE, OVM_SYNC, OVM_RESUME, OVM_TAB, OVM_N };   // OVM_TAB: the tabs' row;
             // OVM_ZONE: the sticks' touch area, their circles or half the screen each (dm_overlay_stick_zone); OVM_DISPLAY: Fit, Fill or Stretch (ov_fit above);
-            // OVM_ROW_*: the counter's rows on or off, in the order of their bits; OVM_POS .. OVM_LAYOUT: its corner, colour, outline, size and layout, one value on with each press (fpso_step below);
+            // OVM_FPS: how much the performance overlay shows, off included; OVM_POS .. OVM_SIZE: its corner, colour, outline and size, one value on with each press (fpso_step below);
             // OVM_EDIT: the layout editor; OVM_MODE: handheld (performance) or docked (resolution); OVM_EXPORT, OVM_IMPORT, OVM_DELETE: the save manager (saves_android.c); OVM_SYNC: its sync folder (save_sync_android.c);
             // OVM_SR: Super resolution (the present pass upscales the game's picture into a larger window); OVM_SHARP: its Sharpness slider (0 to 100 percent by 25);
             // OVM_RATE: 30 or 60 fps, where the profile offers both (DM_FPS_CHOICE; hle_fpslock.c takes it at the next present);
@@ -284,17 +277,16 @@ enum { OVM_OVERLAY, OVM_OPACITY, OVM_EDIT, OVM_RUMBLE, OVM_FPS, OVM_SR, OVM_SHAR
             // OVM_PAD: a controller's face buttons by their position or by their label (front_android.c pad_labels);
             // OVM_TOUCH: every touch is the game's own touch screen and the gamepad is not drawn (front_android.c g_set_touch, settings.txt touch=);
             // OVM_MENU_BTN: the on-screen menu button shown or auto-hidden in play (front_android.c dm_menu_btn_autohide)
-enum { OVM_T_PAD, OVM_T_GAME, OVM_T_POWER, OVM_T_SAVES, OVM_T_FPS, OVM_T_STYLE, OVM_TABS };   // the tabs, by what a player looks for (at most 8: three bits of dm_menu_state)
+enum { OVM_T_PAD, OVM_T_GAME, OVM_T_POWER, OVM_T_SAVES, OVM_T_FPS, OVM_TABS };   // the tabs, by what a player looks for (at most 8: three bits of dm_menu_state)
 #define OVM_PER_TAB 13   // (a tab's logical row capacity; the panel keeps OVM_VISIBLE body rows and scrolls; at most 13: the highlighted row + 1 has four bits of dm_menu_state)
 static const int OVM_TAB_ITEMS[OVM_TABS][OVM_PER_TAB] = {
     [OVM_T_PAD]   = {OVM_OVERLAY, OVM_TOUCH, OVM_MENU_BTN, OVM_OPACITY, OVM_EDIT, OVM_ZONE, OVM_RUMBLE, OVM_PAD, -1, -1, -1, -1, -1},
     [OVM_T_GAME]  = {OVM_RATE, OVM_MODE, OVM_RES, OVM_SR, OVM_SHARP, OVM_DISPLAY, OVM_EXTERNAL_SIZE, OVM_AUDIO, -1, -1, -1, -1, -1},
     [OVM_T_POWER] = {OVM_PW_OUTPUT, OVM_PW_BUFFERS, OVM_PW_WAITS, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
     [OVM_T_SAVES] = {OVM_EXPORT, OVM_IMPORT, OVM_DELETE, OVM_SYNC, -1, -1, -1, -1, -1, -1, -1, -1, -1},
-    [OVM_T_FPS]   = {OVM_FPS, OVM_ROW_FPS, OVM_ROW_PWR, OVM_ROW_TIME, OVM_ROW_LOW, OVM_ROW_FT, OVM_ROW_GRAPH, OVM_ROW_GPU, OVM_ROW_CPU, OVM_ROW_SOC, OVM_ROW_BAT, OVM_ROW_EPF, OVM_ROW_DRV},
-    [OVM_T_STYLE] = {OVM_LAYOUT, OVM_POS, OVM_SIZE, OVM_COLOUR, OVM_OUTLINE, -1, -1, -1, -1, -1, -1, -1, -1}};
-static const char *const OVM_TAB_NAMES_EN[OVM_TABS] = {"Pad", "Game", "Power", "Saves", "FPS", "Style"};   // (short: six share the panel's width)
-static const char *const OVM_TAB_NAMES_ZH[OVM_TABS] = {"手柄", "游戏", "省电", "存档", "计数", "样式"};
+    [OVM_T_FPS]   = {OVM_FPS, OVM_POS, OVM_SIZE, OVM_COLOUR, OVM_OUTLINE, -1, -1, -1, -1, -1, -1, -1, -1}};
+static const char *const OVM_TAB_NAMES_EN[OVM_TABS] = {"Pad", "Game", "Power", "Saves", "FPS"};   // (short: five share the panel's width)
+static const char *const OVM_TAB_NAMES_ZH[OVM_TABS] = {"手柄", "游戏", "省电", "存档", "计数"};
 int dm_touch_passthrough(void);
 #define OVM_TAB_NAMES (dm_ui_zh() ? OVM_TAB_NAMES_ZH : OVM_TAB_NAMES_EN)
 #define OVM_ROWS (OVM_PER_TAB + 2)   // logical row capacity: tabs, body actions, Resume
@@ -304,18 +296,17 @@ int dm_touch_passthrough(void);
 int dm_menu_scroll_position(void);
 static inline float ov_menu_scroll_rows(int position) { return (float)position / OVM_SCROLL_UNITS; }
 static inline uint64_t ov_menu_raster_key(int state, int position) { return state < 0 ? UINT64_MAX : (uint64_t)(uint32_t)state << 32 | (uint32_t)position; }
-static inline int fpso_step(int o, int item) {   // the options after a press on a menu item: a row's bit flips, the others go to their next value (and round)
-    int r = fpso_rows(o), p = fpso_pos(o), c = fpso_colour(o), l = fpso_outline(o), z = fpso_size(o), y = fpso_layout(o);
-    if (item >= OVM_ROW_FPS && item <= OVM_ROW_GPU) r ^= 1 << (item - OVM_ROW_FPS);
+static inline int fpso_step(int o, int item, int by) {   // the options after a press on a menu item: its next value (by 1) or the one before (by -1), and round
+    int v = fpso_level(o), p = fpso_pos(o), c = fpso_colour(o), l = fpso_outline(o), z = fpso_size(o);
     switch (item) {
-    case OVM_POS: p = (p + 1) % FPSO_POS_N; break;
-    case OVM_COLOUR: c = (c + 1) % FPSO_COLOUR_N; break;
-    case OVM_OUTLINE: l = (l + 1) % FPSO_OUTLINE_N; break;
-    case OVM_SIZE: z = (z + 1) % FPSO_SIZE_N; break;
-    case OVM_LAYOUT: y = (y + 1) % FPSO_LAYOUT_N; break;
+    case OVM_FPS: v = (v + by + FPSO_LEVEL_N) % FPSO_LEVEL_N; break;
+    case OVM_POS: p = (p + by + FPSO_POS_N) % FPSO_POS_N; break;
+    case OVM_COLOUR: c = (c + by + FPSO_COLOUR_N) % FPSO_COLOUR_N; break;
+    case OVM_OUTLINE: l = (l + by + FPSO_OUTLINE_N) % FPSO_OUTLINE_N; break;
+    case OVM_SIZE: z = (z + by + FPSO_SIZE_N) % FPSO_SIZE_N; break;
     default: break;
     }
-    return fpso_pack(r, p, c, l, z, y);
+    return fpso_pack(v, p, c, l, z);
 }
 int dm_menu_external_size_available(void);
 int dm_menu_audio_available(void);

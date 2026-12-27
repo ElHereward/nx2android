@@ -97,7 +97,8 @@ struct OptionsCard: View {
             path("sharedFont", text("Font of the device", "Schrift des Geräts"))
         }
         row(text("Touch game", "Touch-Spiel"), text("Every touch goes to the game.", "Jede Berührung geht an das Spiel.")) { toggle("touch") }
-        row(text("Frame counter", "Bildzähler")) { choice("fps") }
+        row(text("Performance overlay", "Leistungsanzeige")) { choice("fps") }
+        row(text("Overlay details", "Umfang der Anzeige"), text("The FPS tab of the pause menu changes it while the game runs.", "Der Reiter „FPS“ im Pausenmenü ändert ihn, während das Spiel läuft.")) { overlayLevel }
         row(text("Docked mode", "TV-Modus")) { choice("docked") }
         row(text("One-step output", "Bildausgabe in einem Schritt"), text("Can save battery. The Power tab of the pause menu changes this and the next two while the game runs.",
                                                                          "Kann Akku sparen. Der Reiter „Power“ im Pausenmenü ändert dies und die nächsten zwei, während das Spiel läuft.")) { choice("power_output") }
@@ -146,6 +147,16 @@ struct OptionsCard: View {
             Text(standard(standardValue.map { $0 ? on : off } ?? "")).tag(-1)
             Text(on).tag(1)
             Text(off).tag(0)
+        }
+        .labelsHidden().fixedSize()
+    }
+
+    private static let levels = [text("FPS only", "Nur FPS"), text("Compact", "Kompakt"), text("One line", "Eine Zeile"), text("Medium", "Mittel"), text("Full", "Alles")]
+    private var overlayLevel: some View {   // fps_level, 1 to 5; Compact is the app's own default
+        let standardLevel = min(max(defaults["fps_level"]?.int ?? 2, 1), 5)
+        return Picker("", selection: Binding(get: { game.options["fps_level"]?.int ?? 0 }, set: { store.set("fps_level", $0 == 0 ? nil : .int($0), of: game) })) {
+            Text(standard(Self.levels[standardLevel - 1])).tag(0)
+            ForEach(1..<6) { Text(Self.levels[$0 - 1]).tag($0) }
         }
         .labelsHidden().fixedSize()
     }
