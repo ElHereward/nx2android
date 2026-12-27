@@ -21,6 +21,10 @@ modules	main subsdk2 sdk
 romfs_marker	mafia/sounds/music/music.wav
 zip_store	.db:.mp4:.png:.ttf:.wav:.metallib
 
+# ---- Frame rate ----
+# it presents at 60: held at 30, lifted by 60 in the pause menu (DM_FPS_CHOICE, which needs this row: gl_android.c frame_vsyncs)
+fps_ceiling	30
+
 # ---- Memory ----
 # main sets a heap of at most the pool − 64 MB − 732 MB of bss (counted as used memory): a 2560 MB heap region
 mem_reserve	0xd0000000

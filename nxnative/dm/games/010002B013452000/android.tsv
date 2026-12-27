@@ -6,7 +6,8 @@
 # - 107 s of sound recorded (DM_AUDREN_DUMP), 46 s of it not silent, Doodle Mafia's music and voices: no repeated block, no gap, no clipping, 0 underruns. Doodle God's was not recorded.
 # - DM_GL_WINDOW=1280x720: it makes its vi layer without a size and cuts its menus with a 1280x720 scissor in both modes; in a 1920x1080 window the main menu's buttons were cut off
 #   above and at the right, the fourth one missing.
-# - 30 or 60 fps: at both the logo film ends 11.2 to 11.3 s after the start, and the menu comes at the same time.
+# - 30 or 60 fps (2026-12-27, Doodle God, SurfaceFlinger's frame times): 33.3 ms and 16.7 ms a frame; the logo film takes the same time, the loading after it about 1 s longer at 30.
+#   Before game.tsv had fps_ceiling the choice did nothing: 60 at both. The speed in play at 30 is not compared.
 # - Two apps (the app rows; app1.py, app2.py): each starts its own game, with no save and with the bundle's save in which the other game was the last one; Exit in the menu asks and ends
 #   the app, the save written, no [RED] line. Doodle Mafia's main menu takes the stick and touch only, not the D-pad: its own layout file (mafia/.../main_menu.xml) has no action for it.
 # Not played: new elements, anything past the first pages, the shop, docked mode, touch beyond the menu.
