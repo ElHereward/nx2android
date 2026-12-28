@@ -28,7 +28,7 @@ python -m gui
 
 On a Mac there is also a native app, for this computer only: `python -m gui.mac` compiles it to `dist/nx2android.app` when a source changed and opens it (needs `xcode-select --install`, no Xcode). It shows the games in `.gamedump/`, ports and installs them, and handles icons, options, saves, engine and driver: [MAC_APP_GUIDE.md](MAC_APP_GUIDE.md).
 
-In the desktop app, check the **Setup** tab, choose the game's folder (the base game NSP, XCI, NSZ or XCZ, its update and DLC) on the **Port** tab, and click **Port**.
+In the desktop app, check the **Setup** tab, choose the game's folder (the base game NSP, XCI, NSZ or XCZ, its update and DLC, or a NUP container) on the **Port** tab, and click **Port**.
 
 The base game, its update and the DLC may be separate files, or one merged dump (a rebuilt card, "(1G+1U)"): porter reads every title a dump carries from its tickets and
 content-meta headers and takes the update and the DLC from the same file (nx_extract picks the NCAs from the dump's content metas). As with a separate update file, the update

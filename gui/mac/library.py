@@ -5,10 +5,10 @@ from pathlib import Path
 
 from gui.mac import options
 from gui.mac.porter_cli import PorterError
-from porter.dumps import EXTS
+from porter.dumps import ALL_EXTS
 from porter.paths import REPO
 
-DUMPS = tuple('.' + e for e in EXTS)
+DUMPS = tuple('.' + e for e in ALL_EXTS)
 MANIFEST = 'nx2a-data.json'
 
 
@@ -55,7 +55,7 @@ def read_json(p):
 
 
 def bare_title(name):   # "Game [0100…][v0](eShop).nsp" → "Game"
-    return re.sub(r'\s+', ' ', re.sub(r'\[[^\]]*\]|\([^)]*\)', ' ', re.sub(r'\.(nsp|nsz|xci|xcz)$', '', name, flags=re.I))).strip() or name
+    return re.sub(r'\s+', ' ', re.sub(r'\[[^\]]*\]|\([^)]*\)', ' ', re.sub(r'\.(nsp|nsz|xci|xcz|nup)$', '', name, flags=re.I))).strip() or name
 
 
 class Library:
@@ -176,7 +176,7 @@ class Library:
                 if root in p.parents: return p.relative_to(root).parts[0]   # already here
                 if p == root or p in root.parents: raise AddError(f'{p}: holds the games folder itself', 'no_dump')
                 files += [f for f in sorted(p.rglob('*')) if is_dump(f)] if p.is_dir() else [p] if is_dump(p) else []
-            if not files: raise AddError('no NSP, XCI, NSZ or XCZ file', 'no_dump')
+            if not files: raise AddError('no NSP, XCI, NSZ, XCZ or NUP file', 'no_dump')
             self.root.mkdir(parents=True, exist_ok=True)
             stage = self.root / f'.adding-{secrets.token_hex(4)}'; stage.mkdir(); links = []
             try:
