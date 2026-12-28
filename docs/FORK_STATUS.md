@@ -59,6 +59,7 @@ Odin 3 = AYN Odin 3 (Adreno 830, Android 15), Thor = AYN Thor (Adreno 740, Andro
 
 - **32-bit games** run through code translated to 64-bit (ARCHITECTURE.md, 32-bit games). Use this way for any further one. The branches `worse/arm32-native`, `worse/rune-factory-4-native` and `worse/rune-factory-4-native-debug` keep the native way, which lost: a GPU hang in about 1 of 16 starts, the system driver only, no Odin 3.
 - **Vulkan games:** their calls go to the device's driver; a loader looked up by name; a game that also imports the NVN loader is recognised; NVN's window origin is kept off their frames.
+- **NUP containers** (`porter/nup.py`, 2026-12-28): porter and the Mac app take a `.nup` in place of the NSPs, without keys. Read whole and checked on one real container (41 files); no game was ported from one yet.
 - **Rewriter:** code segments longer than a branch reaches, jump tables far from the patch area.
 - **Porter and GUI:** a checkout's own defaults (`porter.local.json`), a Vulkan driver given as a folder (`.drivers/`), fallback to English, Unreal version 11 paks with inline Oodle shaders, Falcom FAFULLFS packs, the 2 GB stack region for new Unity profiles (`pipeline.unity_stack`), `--icon` for an app's own icon.
 - **Big RomFS folders are split on the device** (2026-12-23, ARCHITECTURE.md, below `porter install`): a folder of more than 4,096 files goes into subfolders that the host hides from the game, because some kernels need up to 77 ms for each new file in a big folder. Checked with Animal Crossing (60,166 files in `Model`): the install takes 4:03 min on the Odin 3; on the Thor its earlier unsplit copy stayed and still works. Only apps built since read split folders.
@@ -133,6 +134,8 @@ State of 2026-12-28: 70 open, all without conflicts with its `main` (edb8b502), 
 - **Held back:** profiles that were only started, not played (GRANDIA and GRANDIA II, Super Mario 64, Sunshine and Galaxy, Diablo III, BLUE REFLECTION, Tactics Ogre, FINAL FANTASY TACTICS, Tetris Effect, Trails in the Sky 1st Chapter); what waits for 804 (Vulkan for 32-bit games); `pr/porter-device-logs`.
 
 ## Open
+
+- **Switch 2 games cannot be ported yet** (2026-12-28). porter reads their files and says so; the shader translator (NVN2 control sections, Ampere code) and the host (NVN2, the Switch 2 services) are missing. The branch `switch2` of the public fork DeathKhan/nx2android has all of it on this code base (split off at d4bccf0d) with profiles of 12 such games, Pokemon Pokopia (2.0.1) among them. A trial merge into `dev`, nothing written: 315 files conflict, about 130 of them outside the game profiles. Its own NUP reader replaces the NSP one, which must stay here. Nothing of it has been run here.
 
 - **Not in `dev`, no gain shown: `perf/yield-timed-polls`** (a poll that times its own yields backs off; from nxnative be4196e5, 2026-12-22). It does no harm, but no game here has the pattern yet:
   - Atelier Sophie DX, Thor, debug build, switched on and off in one run, standing in the atelier: 3.33 G CPU cycles in 5 s with it, 3.44 G without, three pairs whose ranges overlap. Its counter stayed at 0 through the intro, the opening and the atelier.

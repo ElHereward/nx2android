@@ -200,7 +200,7 @@ class PortTab(QWidget):
 
     def pick_dump(self):
         p = QFileDialog.getOpenFileName(self, 'Game dump (a merged NSP / XCI carries the base game, update and DLC)', self.folder.text() or str(Path.home()),
-                                        'Game dumps (*.nsp *.xci *.nsz *.xcz)')[0]
+                                        'Game dumps (*.nsp *.xci *.nsz *.xcz *.nup)')[0]
         if p: self.folder.setText(p); self.inspect()
 
     def pick_driver(self):
