@@ -114,8 +114,10 @@ static int g_spin_on = 1; static unsigned g_spin_us = 30;
 static _Atomic uint64_t g_spin_ok, g_spin_parked;   // block()'s spins: ended by the wake, ended by the time limit
 __attribute__((weak)) double dm_perf_period_ms(void) { return 0; }   // perf_android.c: the present period in force, ms; 0: not known
 static int spin_wanted(const char *e, double period_ms) { int v = e && *e ? atoi(e) : 1; return v == 2 ? period_ms < 30 : v != 0; }
+static _Atomic int g_sleep_once;   // DM_SLEEP_ONCE (dm_guest_sleep_ns)
 static void spin_cfg(void) {   // every 4096th SVC reads the switches again
     static _Atomic unsigned k; if (atomic_fetch_add(&k, 1) & 4095) return;
+    const char *o = getenv("DM_SLEEP_ONCE"); g_sleep_once = o && atoi(o) > 0;
     const char *e = getenv("DM_SVC_SPIN"), *u = getenv("DM_SVC_SPIN_US"); g_spin_on = spin_wanted(e, dm_perf_period_ms()); g_spin_us = u && atoi(u) >= 0 ? (unsigned)atoi(u) : 30;
 }
 static inline void cpu_relax(void) {
@@ -1075,7 +1077,10 @@ void dm_guest_sleep_ns(int64_t ns) {
         return;
     }
     thr_t *me = pthread_getspecific(g_keythr); if (me) me->sleeping = 1;
-    sleep_precise(now_ns() + (uint64_t)ns);
+    // Under 100 us one plain nanosleep, as sleep_precise's last step: it returns at once within 20 us of the end, so a SleepThread(20000) did not sleep at all and a loop polling
+    // with it kept a core busy (nxnative 7ce52bbc). DM_SLEEP_ONCE=1: every sleep is one, a single wake-up instead of four or five for a millisecond; it ends some 50 us late
+    if (ns < 100000 || g_sleep_once) { struct timespec ts = {(time_t)(ns / 1000000000), (long)(ns % 1000000000)}; nanosleep(&ts, 0); }
+    else sleep_precise(now_ns() + (uint64_t)ns);
     if (me) me->sleeping = 0;
 }
 // A host hook's bounded wait on a host condition variable (m held), a sleep to a garbage collector's pause like dm_guest_sleep_ns; the caller checks its condition and the clock
