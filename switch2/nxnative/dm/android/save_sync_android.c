@@ -24,7 +24,7 @@
 uint64_t dm_fs_commit_count(void);   // hle_fs.c: commits so far
 static pthread_mutex_t g_mu = PTHREAD_MUTEX_INITIALIZER;   // orders the syncs; guards what follows
 static ANativeActivity *g_act;
-static char g_uri[1024]; static uint64_t g_last, g_pushed; static int g_mine, g_writing;
+static char g_uri[1024]; static uint64_t g_last, g_pushed, g_first; static int g_mine, g_writing;
 static _Atomic int g_on, g_state;
 static pthread_mutex_t g_label_mu = PTHREAD_MUTEX_INITIALIZER; static char g_label[128];   // of its own: the menu draws it while a slow place holds g_mu
 
@@ -80,7 +80,7 @@ static int push(const char *why) {   // the app's save to the folder, unless ano
     unlink(out); unlink(in); return r;
 }
 static void *watch_run(void *a) {   // the folder follows the game's saves: a player who swipes the app away gives no other sign
-    (void)a; uint64_t seen = dm_fs_commit_count(), tried = seen; time_t last = 0;
+    (void)a; uint64_t seen = g_first, tried = seen; time_t last = 0;
     for (;;) {
         sleep(QUIET_S); if (!atomic_load(&g_on)) continue;
         uint64_t c = dm_fs_commit_count(); struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t);
@@ -111,6 +111,7 @@ void dm_sync_start(ANativeActivity *act) {
         unlink(in);
     }
     pthread_mutex_unlock(&g_mu);
+    g_first = dm_fs_commit_count();   // read here, not in the thread: a save before the thread runs was taken for an old one
     pthread_t t; if (pthread_create(&t, NULL, watch_run, NULL)) LOG("[RED] [saves] sync folder: cannot watch the game's saves"); else pthread_detach(t);
 }
 int dm_sync_on(void) { return atomic_load(&g_on); }
