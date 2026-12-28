@@ -54,6 +54,9 @@ def read_json(p):
     return d if isinstance(d, dict) else None
 
 
+def is_switch2(title_id): return str(title_id or '').startswith('04')   # a Switch 2 game: ported with an engine of its own, which has not every option
+
+
 def bare_title(name):   # "Game [0100…][v0](eShop).nsp" → "Game"
     return re.sub(r'\s+', ' ', re.sub(r'\[[^\]]*\]|\([^)]*\)', ' ', re.sub(r'\.(nsp|nsz|xci|xcz|nup)$', '', name, flags=re.I))).strip() or name
 
@@ -82,7 +85,7 @@ class Library:
         for m in d.glob(f'*-data/{MANIFEST}'):
             apk, man = m.parent.with_name(m.parent.name.removesuffix('-data') + '.apk'), read_json(m)
             if not man or not apk.is_file(): continue
-            out.append({'name': apk.name, 'apk': str(apk), 'data': str(m.parent), 'title': man.get('name', ''), 'package': man.get('package', ''), 'version': man.get('version', ''),
+            out.append({'name': apk.name, 'apk': str(apk), 'data': str(m.parent), 'title': man.get('name', ''), 'titleID': man.get('title_id', ''), 'package': man.get('package', ''), 'version': man.get('version', ''),
                         'display': man.get('display', ''), 'language': man.get('language', ''), 'made': man.get('made', ''), 'bytes': (man.get('bytes') or 0) + apk.stat().st_size})
         return sorted(out, key=lambda p: p['made'], reverse=True)
 
@@ -100,18 +103,18 @@ class Library:
 
     def built(self, game, cfg, dumps):   # after a successful port
         p = next(iter(self.ports(self.folder(game))), None)
-        if p: self.store.set('port', game, p['name']); self.store.set('builds', f'{game}/{p["name"]}', {'made': p['made'], 'dumps': dumps, 'options': options.fingerprint(self.options(game), cfg)})
+        if p: self.store.set('port', game, p['name']); self.store.set('builds', f'{game}/{p["name"]}', {'made': p['made'], 'dumps': dumps, 'options': options.fingerprint(self.options(game), cfg, is_switch2(p['titleID']))})
 
     def outdated(self, game, port, dumps, info, cfg):
         """Why a port is not what a port now would be: 'files', 'options', 'version', or None"""
         chosen, was = self.options(game), self.store.get('builds', f'{game}/{port["name"]}')
         if was and was.get('made') == port['made']:
             if dumps and was.get('dumps') != dumps: return 'files'
-            return 'options' if was.get('options') != json.loads(json.dumps(options.fingerprint(chosen, cfg))) else None
+            return 'options' if was.get('options') != json.loads(json.dumps(options.fingerprint(chosen, cfg, is_switch2(port['titleID'])))) else None
         # made in a terminal: only the version is known
         want = chosen.get('version') or (info or {}).get('pack')
         if want and port['version'] and want != port['version']: return 'version'
-        return 'options' if options.port_args(chosen, cfg) else None
+        return 'options' if options.port_args(chosen, cfg, is_switch2(port['titleID'])) else None
 
     def entry(self, d, cfg):
         game, dumps, ports = d.name, self.dumps(d), self.ports(d)
@@ -127,7 +130,7 @@ class Library:
             else:
                 info = got; android = info.get('android') or {}
                 out.update(state='ok', title=info.get('name') or out['title'],
-                           info={'titleID': info['title_id'], 'supported': info['supported'], 'experimental': bool(info.get('experimental')), 'status': android.get('status', ''), 'tested': android.get('tested', ''),
+                           info={'titleID': info['title_id'], 'switch2': is_switch2(info['title_id']), 'needsKeys': any(not n.lower().endswith('.nup') for n, _, _ in dumps), 'supported': info['supported'], 'experimental': bool(info.get('experimental')), 'status': android.get('status', ''), 'tested': android.get('tested', ''),
                                  'package': android.get('package', ''), 'reason': info.get('reason', ''), 'pack': info.get('pack') or '', 'versions': info.get('versions') or [],
                                  'display': (info.get('registered') or {}).get(info.get('pack')) or '', 'updates': len(info['updates']), 'dlc': len(info['dlc']), 'compressed': len(info.get('compressed') or [])})
         want = self.store.get('port', game)

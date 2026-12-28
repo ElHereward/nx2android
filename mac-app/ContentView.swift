@@ -21,7 +21,7 @@ struct ContentView: View {
             ToolbarItem { DeviceMenu() }
             ToolbarItem {
                 Button { chooseGame(store) } label: { Label(text("Add a game", "Spiel hinzufügen"), systemImage: "plus") }
-                    .help(text("Add the NSP, NSZ, XCI or XCZ files of a game", "NSP-, NSZ-, XCI- oder XCZ-Dateien eines Spiels hinzufügen"))
+                    .help(text("Add the NSP, NSZ, XCI, XCZ or NUP files of a game", "NSP-, NSZ-, XCI-, XCZ- oder NUP-Dateien eines Spiels hinzufügen"))
             }
         }
         .dropDestination(for: URL.self) { files, _ in
@@ -111,8 +111,8 @@ private struct Welcome: View {
         ContentUnavailableView {
             Label(text("Port your first game", "Portiere dein erstes Spiel"), systemImage: "gamecontroller")
         } description: {
-            Text(text("Drop the NSP, NSZ, XCI or XCZ files of a game into this window, with its updates and DLC.",
-                      "Zieh die NSP-, NSZ-, XCI- oder XCZ-Dateien eines Spiels in dieses Fenster, mit Updates und DLC."))
+            Text(text("Drop the NSP, NSZ, XCI or XCZ files of a game into this window, with its updates and DLC. A Switch 2 game comes as a NUP file.",
+                      "Zieh die NSP-, NSZ-, XCI- oder XCZ-Dateien eines Spiels in dieses Fenster, mit Updates und DLC. Ein Switch-2-Spiel kommt als NUP-Datei."))
         } actions: {
             Button(text("Choose Files…", "Dateien auswählen …")) { chooseGame(store) }.buttonStyle(.borderedProminent)
         }
@@ -218,7 +218,7 @@ struct SupportedGames: View {
                     Spacer()
                     StatusBadge(status: profile.status)
                 }
-                Text([profile.id, profile.tested].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                Text([profile.switch2 ? "Switch 2" : "", profile.id, profile.tested].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).lineLimit(2)
             }
             .textSelection(.enabled).padding(.vertical, 2)
         }

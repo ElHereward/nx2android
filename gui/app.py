@@ -76,7 +76,7 @@ class PortTab(QWidget):
         self.porter = Porter(self); self.porter.event.connect(self.on_event); self.porter.finished.connect(self.on_finished)
         v = QVBoxLayout(self)
 
-        self.folder = QLineEdit(); self.folder.setPlaceholderText("the game's folder, or one dump file (a merged NSP / XCI carries the base game, update and DLC)")
+        self.folder = QLineEdit(); self.folder.setPlaceholderText("the game's folder, or one dump file (a merged NSP / XCI or a NUP carries the base game, update and DLC)")
         self.folder.editingFinished.connect(self.inspect)
         g = QGroupBox('Game'); gl = QVBoxLayout(g)
         gl.addWidget(path_row(self.folder, self.pick_folder, self.pick_dump, 'File…'))
@@ -244,7 +244,7 @@ class PortTab(QWidget):
         err = info
         self.info = info = None if info and info.get('error') else info
         if not info:
-            message = (err or {}).get('error') or 'No game found in this folder (an NSP, XCI, NSZ or XCZ with a title ID).'
+            message = (err or {}).get('error') or 'No game found in this folder (an NSP, XCI, NSZ or XCZ with a title ID, or a NUP container).'
             self.card.setText('<span style="color:#c62828">' + html.escape(message).replace('\n', '<br>') + '</span>'); return
         a = info.get('android') or {}
         st = a.get('status', 'ios only' if info.get('profile') else 'not supported')
@@ -259,6 +259,7 @@ class PortTab(QWidget):
         self.card.setText('<br>'.join(rows))
         self.app_name.setPlaceholderText(info.get('name') or 'the game\'s name')
         self.package.setPlaceholderText(a.get('package') or 'the profile\'s package')
+        for w in (self.mods, self.aspect, self.prepare_shaders): w.setEnabled(info.get('console') != 'switch2')   # porter refuses these three for a Switch 2 game
         self.update_port_button()
 
     def update_port_button(self):   # a supported game, or any game with Experimental ticked
@@ -279,7 +280,8 @@ class PortTab(QWidget):
     # ---- the port ----
     def start(self):
         cfg = config.load()
-        if not cfg.get('keys'):
+        p = Path(self.folder.text().strip()); dumps = [p] if p.is_file() else [f for f in p.glob('*') if f.suffix.lower() in ('.nsp', '.nsz', '.xci', '.xcz', '.nup')]
+        if not cfg.get('keys') and not (dumps and all(f.suffix.lower() == '.nup' for f in dumps)):   # a NUP container is not encrypted
             QMessageBox.warning(self, 'prod.keys', 'Set the path of your prod.keys on the Setup tab first.'); self.win.tabs.setCurrentIndex(1); return
         args = ['port', self.folder.text().strip(), '--progress', 'json']
         if self.app_name.text().strip(): args += ['--app-name', self.app_name.text().strip()]
@@ -299,14 +301,15 @@ class PortTab(QWidget):
         if self.no_menu_button.isChecked(): args.append('--no-menu-button')
         elif self.defaults.get('menu_button', '').lower() == 'off': args.append('--menu-button')   # unticked here over the configuration's menu_button off
         if self.mt_replay.isChecked(): args.append('--mt-replay')
-        if not self.prepare_shaders.isChecked(): args.append('--no-prepare-shaders')
+        switch2 = (self.info or {}).get('console') == 'switch2'
+        if not switch2 and not self.prepare_shaders.isChecked(): args.append('--no-prepare-shaders')
         if self.driver.text().strip(): args += ['--vulkan-driver', self.driver.text().strip()]
         elif self.defaults.get('vulkan_driver'): args += ['--vulkan-driver', 'system']   # cleared here over the configuration's driver
         args += ['--settings', self.pause_settings.text().strip()]   # always: an empty field is none, not the configuration's
         if self.shared_font.text().strip(): args += ['--shared-font', self.shared_font.text().strip()]
-        for m in filter(None, (x.strip() for x in self.mods.text().split(MOD_SEP.strip()))): args += ['--mod', m]
+        for m in filter(None, (x.strip() for x in self.mods.text().split(MOD_SEP.strip())) if not switch2 else ()): args += ['--mod', m]
         aspect = self.aspect.currentData() if self.aspect.currentText() == self.aspect.itemText(self.aspect.currentIndex()) else self.aspect.currentText().strip()
-        if aspect: args += ['--aspect', aspect]
+        if aspect and not switch2: args += ['--aspect', aspect]
         if self.debug.isChecked(): args.append('--debug')
         if self.experimental.isChecked() and not self.info.get('supported'): args.append('--experimental')
         self.run(args)

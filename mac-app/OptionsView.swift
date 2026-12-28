@@ -8,6 +8,7 @@ struct OptionsCard: View {
     let game: Game
     @Local private var showsAdvanced = false  // not remembered: macOS would focus the first text field and scroll down to it
 
+    private var isSwitch2: Bool { game.info?.switch2 ?? (game.currentPort?.titleID.hasPrefix("04") == true) }
     private var defaults: [String: OptionValue] { store.state.defaults }
     private var chosen: Int { game.options.keys.filter { $0 != "icon" && $0 != "experimental" }.count }
 
@@ -69,7 +70,7 @@ struct OptionsCard: View {
             text("Without it, the Back gesture or the Home button of a controller opens the pause menu.", "Ohne sie öffnet die Zurück-Geste oder die Home-Taste eines Controllers das Pausenmenü.")) { choice("menuButton") }
         row("60 fps", text("Needs a frame-rate cap in the game's profile or an online patch for its version. Costs battery.",
                            "Braucht eine passende Einstellung im Profil des Spiels oder einen Online-Patch für seine Version. Kostet Akku.")) { toggle("fps60") }
-        row("Mods") { mods }
+        if !isSwitch2 { row("Mods") { mods } }
     }
 
     @ViewBuilder private var advanced: some View {
@@ -86,12 +87,16 @@ struct OptionsCard: View {
                 .labelsHidden().fixedSize()
             }
         }
-        row(text("Game of a collection", "Spiel einer Sammlung"), text("1 for the first game of a bundle whose games start from a menu. Give each its own name and icon.",
-                                                                "1 für das erste Spiel einer Sammlung, deren Spiele aus einem Menü starten. Gib jedem einen eigenen Namen und ein eigenes Icon.")) {
-            NumberOption(game: game, option: "program", range: 1...15, prompt: "–")
+        if !isSwitch2 {
+            row(text("Game of a collection", "Spiel einer Sammlung"), text("1 for the first game of a bundle whose games start from a menu. Give each its own name and icon.",
+                                                                    "1 für das erste Spiel einer Sammlung, deren Spiele aus einem Menü starten. Gib jedem einen eigenen Namen und ein eigenes Icon.")) {
+                NumberOption(game: game, option: "program", range: 1...15, prompt: "–")
+            }
         }
-        row(text("Picture aspect", "Seitenverhältnis"), text("Only for a mod that makes the game draw a wider scene.", "Nur für eine Mod, die das Spiel breiter zeichnen lässt.")) {
-            TextOption(game: game, option: "aspect", prompt: "21:9", width: 80)
+        if !isSwitch2 {
+            row(text("Picture aspect", "Seitenverhältnis"), text("Only for a mod that makes the game draw a wider scene.", "Nur für eine Mod, die das Spiel breiter zeichnen lässt.")) {
+                TextOption(game: game, option: "aspect", prompt: "21:9", width: 80)
+            }
         }
         row(text("System font", "Systemschrift"), text("A .ttf with Chinese or Korean characters for games that use the font of the system.", "Eine .ttf mit chinesischen oder koreanischen Zeichen für Spiele, die die Systemschrift verwenden.")) {
             path("sharedFont", text("Font of the device", "Schrift des Geräts"))
@@ -105,8 +110,10 @@ struct OptionsCard: View {
         row(text("Skip unused buffers", "Unnötige Puffer auslassen"), text("Can save battery, only in games that say which buffers they need no more.", "Kann Akku sparen, nur in Spielen, die nicht mehr benötigte Puffer melden.")) { choice("power_buffers") }
         row(text("Sleep while waiting", "Beim Warten schlafen"), text("Can save battery at 30 fps.", "Kann bei 30 fps Akku sparen.")) { choice("power_waits") }
         row(text("Record drawing on its own thread", "Zeichnen in eigenem Thread"), text("Faster in busy scenes, costs more battery.", "Schneller in vollen Szenen, kostet mehr Akku.")) { toggle("mtReplay") }
-        row(text("Prepare shaders", "Shader vorbereiten"), text("The first start with a driver takes some minutes, then new places stutter less. Not every game can do it; the log of the port says so.",
-                                                                "Der erste Start mit einem Treiber dauert einige Minuten, danach ruckeln neue Orte weniger. Nicht jedes Spiel kann das; das Protokoll der Portierung sagt es dann.")) { choice("prepareShaders") }
+        if !isSwitch2 {
+            row(text("Prepare shaders", "Shader vorbereiten"), text("The first start with a driver takes some minutes, then new places stutter less. Not every game can do it; the log of the port says so.",
+                                                                    "Der erste Start mit einem Treiber dauert einige Minuten, danach ruckeln neue Orte weniger. Nicht jedes Spiel kann das; das Protokoll der Portierung sagt es dann.")) { choice("prepareShaders") }
+        }
         row(text("Game data on the device", "Spieldaten auf dem Gerät"), text("The SD card is slower to install. A folder must hold exactly the data of this version.",
                                                                        "Die Installation auf die SD-Karte dauert länger. Ein Ordner muss genau die Daten dieser Version enthalten.")) { DataPlace(game: game) }
         row(text("Version offset", "Versionszuschlag"), text("Raise it when the device refuses an older version.", "Erhöhe ihn, wenn das Gerät eine ältere Version ablehnt.")) {
@@ -115,8 +122,10 @@ struct OptionsCard: View {
         row(text("Extra address space", "Zusätzlicher Adressraum"), text("Only when the log says “AllocateAddressRegion refused”.", "Nur wenn im Protokoll „AllocateAddressRegion refused“ steht.")) {
             NumberOption(game: game, option: "aliasHeadroom", range: 0...48, prompt: "auto", unit: "GB")
         }
-        row(text("Extra stack space", "Zusätzlicher Stapelspeicher"), text("Only for a game that ends about a second after its start.", "Nur für ein Spiel, das etwa eine Sekunde nach dem Start endet.")) {
-            NumberOption(game: game, option: "stackHeadroom", range: 0...8, prompt: "0", unit: "GB")
+        if !isSwitch2 {
+            row(text("Extra stack space", "Zusätzlicher Stapelspeicher"), text("Only for a game that ends about a second after its start.", "Nur für ein Spiel, das etwa eine Sekunde nach dem Start endet.")) {
+                NumberOption(game: game, option: "stackHeadroom", range: 0...8, prompt: "0", unit: "GB")
+            }
         }
         row(text("Development build", "Entwicklungsversion")) { toggle("debug") }
     }
@@ -293,7 +302,7 @@ private struct DataPlace: View {
             })) {
                 Text(text("As before", "Wie bisher")).tag("")
                 Text(text("In the app", "In der App")).tag("app")
-                Text(text("On the SD card", "Auf der SD-Karte")).tag("sd")
+                if game.info?.switch2 != true || place == "sd" { Text(text("On the SD card", "Auf der SD-Karte")).tag("sd") }
                 Text(text("In a folder of the device", "In einem Ordner des Geräts")).tag("folder")
             }
             .labelsHidden().fixedSize()

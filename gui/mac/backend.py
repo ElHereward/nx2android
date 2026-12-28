@@ -7,7 +7,7 @@ from pathlib import Path
 from gui.mac import artwork, options, porter_cli
 from gui.mac.jobs import Busy, Runner, Step, plain, reason_of
 from gui.mac.journal import Cleaner, Journal, describe_computer
-from gui.mac.library import AddError, Library, Store, games_folder
+from gui.mac.library import AddError, Library, Store, games_folder, is_switch2
 from gui.mac.porter_cli import Answers, PorterError, stop_asking
 from porter import config
 from porter.paths import user_dir
@@ -125,14 +125,16 @@ class Backend:
         if 'port' in steps:
             dumps = self.library.dumps(d)
             if not dumps: raise RequestError('no game files in the folder', 'no_dump')
-            args = ['port', d, '-o', d, '--progress', 'json', *options.port_args(chosen, cfg)]
-            if chosen.get('experimental') and not self.ask('inspect', d, '--json')['supported']: args.append('--experimental')
+            try: info = self.ask('inspect', d, '--json')
+            except PorterError: info = {'title_id': '', 'supported': False}   # the port says why itself, in its log
+            args = ['port', d, '-o', d, '--progress', 'json', *options.port_args(chosen, cfg, is_switch2(info['title_id']))]
+            if chosen.get('experimental') and not info['supported']: args.append('--experimental')
             todo.append(Step('port', args, config=cfg, dumps=dumps))
         elif not self.library.port(game): raise RequestError('no port of this game yet', 'no_port')
         if 'install' in steps:
             def install():   # when it starts: after the port, whose result it installs
                 p = self.library.port(game)
-                return ['install', p['data'], '--apk', p['apk'], '--device', serial, '--progress', 'json', *options.install_args(chosen), *(['--replace-signer'] if replaceSigner else [])]
+                return ['install', p['data'], '--apk', p['apk'], '--device', serial, '--progress', 'json', *options.install_args(chosen, is_switch2(p['titleID'])), *(['--replace-signer'] if replaceSigner else [])]
             todo.append(Step('install', install))
         self._start(game, todo, serial)
 
@@ -213,7 +215,7 @@ class Backend:
     def do_check_setup(self): self.answers.forget('doctor')
     def do_tool_downloads(self): return self.ask('tools', '--json')
     def do_download_tools(self): self._start('', [Step('tools', ['tools', '--download', '--progress', 'json'])])
-    def do_profiles(self): return [{k: r[k] for k in ('id', 'name', 'status', 'tested')} for r in self.ask('profiles', '--json')]
+    def do_profiles(self): return [{k: r[k] for k in ('id', 'name', 'status', 'tested')} | {'switch2': is_switch2(r['id'])} for r in self.ask('profiles', '--json')]
 
     def do_set_key(self, key):
         key = key.strip()
