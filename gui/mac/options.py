@@ -8,6 +8,7 @@ TEXTS = {'language': '--language', 'driver': '--vulkan-driver', 'icon': '--icon'
 SWITCHES = {'fps60': '--fps60', 'touch': '--touch', 'mtReplay': '--mt-replay', 'debug': '--debug'}
 NUMBERS = {'program': '--program', 'vercode': '--vercode-offset', 'aliasHeadroom': '--alias-headroom', 'stackHeadroom': '--stack-headroom'}
 LEVEL = 'fps_level'   # how much the performance overlay shows, 1 to 5 (overlay_layout.h FPSO_*): a pause menu setting with a number
+NOT_SWITCH2 = ('program', 'mods', 'aspect', 'stackHeadroom', 'prepareShaders')   # what porter refuses for a Switch 2 game (porter/switch2.py): not shown, and not passed
 INSTALL_ONLY = ('romfsAt', 'romfsPush')   # they do not change the port
 KINDS = {**dict.fromkeys((*TEXTS, 'romfsAt'), str), **dict.fromkeys((*SWITCHES, *PAUSE, 'menuButton', 'prepareShaders', 'romfsPush', 'experimental'), bool), **dict.fromkeys((*NUMBERS, LEVEL), int), 'mods': list}
 
@@ -29,7 +30,8 @@ def defaults(cfg):
             **{k: rows[k] == '1' for k in PAUSE if rows.get(k) in ('0', '1')}, **({LEVEL: int(rows[LEVEL])} if rows.get(LEVEL, '') in tuple('12345') else {})}
 
 
-def port_args(chosen, cfg):
+def port_args(chosen, cfg, switch2=False):
+    if switch2: chosen = {k: v for k, v in chosen.items() if k not in NOT_SWITCH2}
     out = []
     for k, flag in TEXTS.items():
         if chosen.get(k): out += [flag, chosen[k]]
@@ -45,9 +47,10 @@ def port_args(chosen, cfg):
     return out
 
 
-def install_args(chosen):
+def install_args(chosen, switch2=False):
+    if switch2 and chosen.get('romfsAt') == 'sd': return []   # its porter has no place on the SD card
     return (['--romfs-at', chosen['romfsAt']] if chosen.get('romfsAt') else []) + (['--romfs-push'] if chosen.get('romfsPush') and chosen.get('romfsAt') else [])
 
 
-def fingerprint(chosen, cfg):   # what a build was made with: another one now means the port is outdated
-    return [port_args(chosen, cfg), {k: cfg.get(k, '') for k in ('language', 'vulkan_driver', 'menu_button', 'settings')}]
+def fingerprint(chosen, cfg, switch2=False):   # what a build was made with: another one now means the port is outdated
+    return [port_args(chosen, cfg, switch2), {k: cfg.get(k, '') for k in ('language', 'vulkan_driver', 'menu_button', 'settings')}]

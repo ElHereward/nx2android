@@ -88,6 +88,13 @@ ap = (R / 'nxnative/dm/android/tools/android_profile.py').read_text(encoding='ut
 missing = [k for k in KEYS if f"'{k}'" not in ap]
 check('android_profile.py reads every documented key', not missing, ', '.join(missing))
 
+# 3b. Switch 2 games: an engine and profiles of their own in switch2/ (porter/switch2.py), nothing shared with the Switch engine
+s2 = [m for m in (re.match(r'switch2/nxnative/dm/games/([^/]+)/(.+)', f) for f in files) if m]
+bad = [m.group(0) for m in s2 if not re.fullmatch(r'04[0-9A-F]{14}', m.group(1)) or m.group(2).endswith(('.c', '.h', '.m', '.cs', '.sh')) or (m.group(2).endswith('.py') and m.group(2) != 'patches.py')]
+check('switch2/ holds only Switch 2 profiles, data only', bool(s2) and not bad, ', '.join(bad[:5]))
+hits = [f for f in files if f.endswith('.py') and re.match(r'(porter|gui|nxnative)/', f) and f not in ('porter/switch2.py', 'porter/paths.py') and re.search(r"['\"/]switch2/", strip_py((R / f).read_text(encoding='utf-8', errors='replace')))]
+check('only porter/switch2.py reaches into switch2/', not hits, ', '.join(hits))
+
 # 4. Port pipeline: no UI
 def imports(path):
     try: t = ast.parse((R / path).read_text(encoding='utf-8'))
@@ -129,7 +136,7 @@ for st in ('inputs', 'extract', 'rewrite', 'shaders', 'host', 'apk', 'data', 'in
 check('all documented stages exist in pipeline.py', all(re.search(rf'def {st}\(self', pipe) for st in ('inputs', 'extract', 'rewrite', 'shaders', 'host', 'apk', 'data', 'install')))
 check('host stage: --release unless --debug', "['--release']" in pipe and 'host-debug' in pipe)
 check('porter imports upstream build_ipa_from_nsp (not a copy)', any('build_ipa_from_nsp' in (R / f).read_text(encoding='utf-8') for f in porter)
-      and not any(Path(f).name == 'build_ipa_from_nsp.py' for f in files if not f.startswith('nxnative/')))
+      and not any(Path(f).name == 'build_ipa_from_nsp.py' for f in files if not f.startswith(('nxnative/', 'switch2/nxnative/'))))
 
 # 8. Toolchains: not shipped, checked by doctor
 ship = [f for f in files if re.search(r'(^|/)(android-ndk|platform-tools|dotnet)(/|$)', f) or f.startswith('tools/')]
@@ -140,7 +147,7 @@ check('doctor checks NDK, .NET, adb, keys', all(w in tc for w in ('ndk', 'dotnet
 # 9. Keys and game files never in the repository
 leak = [f for f in files if re.search(r'\.(nsp|nsz|xci|nca|keys)$|prod\.keys|title\.keys|signing-key', f, re.I)]
 check('no keys, game files or signing keys committed', not leak, ', '.join(leak))
-gen = [f for f in files if Path(f).name in ('game_profile.h', 'android_profile.h')]
+gen = [f for f in files if Path(f).name in ('game_profile.h', 'android_profile.h') and '/tests/' not in f]
 check('generated profile headers not committed', not gen, ', '.join(gen))
 
 # 10. Repository layout

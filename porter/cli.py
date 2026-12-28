@@ -141,9 +141,16 @@ def cmd_doctor(a):
     return 0 if all(r.ok or not r.required for r in rows) else 1
 
 
+def switch2_entries(every):
+    from porter import profiles, switch2
+    from porter.upstream import BuildError
+    try: return [profiles.Entry(**r) for r in switch2.ask('profiles', *(['--all'] if every else []))]
+    except BuildError as e: print(f'[RED] the Switch 2 games are not listed: {e}', file=sys.stderr); return []
+
+
 def cmd_profiles(a):
     from porter import profiles
-    rows = profiles.all_entries(android_only=not a.all)
+    rows = profiles.all_entries(android_only=not a.all) + switch2_entries(a.all)
     if a.json: _print_json([r.as_dict() for r in rows]); return 0
     for r in rows: print(f'{r.id}  {r.status:12} {r.name}' + (f'  ({r.tested})' if r.tested else ''))
     return 0
@@ -208,13 +215,17 @@ def cmd_port(a):
 
 
 def cmd_install(a):
-    from porter import config, datapack, install, toolchain
+    from porter import config, datapack, install, switch2, toolchain
     from porter.upstream import BuildError, PROG
     def go():
         data = Path(a.data).resolve()
         apk = Path(a.apk) if a.apk else data.with_name(data.name.removesuffix('-data') + '.apk')
-        PROG.plan(1)
         cfg = config.load()
+        if switch2.is_title((datapack.read_manifest(data) or {}).get('title_id')):   # its pack and app are the Switch 2 engine's
+            code = switch2.install(a, data, apk, cfg)
+            if code: raise SystemExit(code)
+            return
+        PROG.plan(1)
         install.install(apk, data, toolchain.find_adb(cfg), a.device or cfg.get('device'), replace_signer=a.replace_signer, romfs_at=a.romfs_at, romfs_push=a.romfs_push)
     return _with_progress(a.progress, go)
 
@@ -315,16 +326,18 @@ def cmd_logs(a):
 
 def cmd_driver(a):   # porter driver and porter host: the installed APK rebuilt without the game files
     import contextlib
-    from porter import config, driver, host, paths, saves, toolchain
+    from porter import config, driver, host, paths, saves, switch2, toolchain
     from porter.adb import AdbError
     from porter.upstream import BuildError
     try:
         with contextlib.redirect_stdout(sys.stderr if a.json else sys.stdout):   # with --json, stdout is the one JSON document
             cfg = config.load(); adb = saves.connect(toolchain.find_adb(cfg), a.device or cfg.get('device'))
+            pkg = saves.pick_app(adb, a.package)
+            if switch2.is_title(saves._title_id(adb, pkg)): return switch2.rebuild(a, pkg, cfg)   # its app is the Switch 2 engine's
             lock = adb.hold(paths.user_dir())   # they reinstall the APK: not while porter install runs on the device
             try:
-                out = driver.swap(adb, saves.pick_app(adb, a.package), None if a.system else a.library) if a.cmd == 'driver' else \
-                      host.update(adb, saves.pick_app(adb, a.package), a.jobs)
+                out = driver.swap(adb, pkg, None if a.system else a.library) if a.cmd == 'driver' else \
+                      host.update(adb, pkg, a.jobs)
             finally:
                 if lock: lock.close()
     except (BuildError, AdbError) as e:   # AdbError: the device went away on the way (a pulled cable, adb killed)

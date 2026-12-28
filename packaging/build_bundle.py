@@ -22,7 +22,8 @@ def main():
         import build_bootloader
         if not build_bootloader.is_local(): sys.exit('PyInstaller has its prebuilt bootloader, which antivirus engines flag: run python packaging/build_bootloader.py first')
     subprocess.run([sys.executable, '-m', 'PyInstaller', '--noconfirm', '--clean', '--distpath', str(DIST), '--workpath', str(WORK), str(ROOT / 'packaging/nx2android.spec')], check=True)
-    files = tracked('nxnative')   # the committed engine and profiles only: no local builds, keys or game files
+    # the committed engines and profiles only: no local builds, keys or game files; switch2/ is the Switch 2 games' engine (porter/switch2.py), without its tests
+    files = tracked('nxnative') + [f for f in tracked('switch2') if not f.startswith('switch2/tests/')]
     for f in files:
         d = APP / f; d.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(ROOT / f, d)
     # The translator of 32-bit games' code, built here: a player has no C compiler (build_ipa_from_nsp.py rewrite32)
@@ -37,7 +38,7 @@ def main():
     z = DIST / f'nx2android-{ver}-{PLATFORM}.zip'; z.unlink(missing_ok=True)
     if sys.platform == 'darwin': subprocess.run(['ditto', '-c', '-k', '--keepParent', str(APP), str(z)], check=True)   # keeps the Qt frameworks' symlinks, which zipfile copies as files
     else: shutil.make_archive(str(z.with_suffix('')), 'zip', DIST, 'nx2android')
-    print(f'{APP} ({len(files)} nxnative files)\n{z} ({z.stat().st_size / 2**20:.0f} MB)')
+    print(f'{APP} ({len(files)} engine files)\n{z} ({z.stat().st_size / 2**20:.0f} MB)')
 
 
 if __name__ == '__main__':

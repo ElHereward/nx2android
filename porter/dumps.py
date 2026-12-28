@@ -8,7 +8,8 @@ from pathlib import Path
 
 from porter.upstream import BuildError
 
-EXTS = ('nsp', 'xci', 'nsz', 'xcz')   # the dumps a game folder may hold
+EXTS = ('nsp', 'xci', 'nsz', 'xcz')   # the dumps nx_extract reads (NSZ / XCZ once decompressed)
+ALL_EXTS = (*EXTS, 'nup')   # the dumps a game folder may hold (NUP: porter.nup)
 COMPRESSED = ('.nsz', '.xcz')
 NCA_HEAD = 0x4000   # an NCZ's first 0x4000 bytes are the NCA's, as they are (its header)
 CHUNK = 4 << 20

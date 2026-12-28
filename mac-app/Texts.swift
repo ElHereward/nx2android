@@ -23,6 +23,7 @@ func stepName(_ step: StepKind) -> String {
 func stageName(_ name: String) -> String {
     let known: [(String, String, String)] = [
         ("build nx_extract", "Prepare the unpacker", "Entpacker vorbereiten"),
+        ("pack DLC", "Pack the DLC", "DLC packen"),
         ("extract DLC", "Unpack the DLC", "DLC entpacken"),
         ("extract system data", "Unpack system data", "Systemdaten entpacken"),
         ("extract", "Unpack the game", "Spiel entpacken"),
@@ -112,10 +113,13 @@ func explanation(of reason: String?) -> String? {
     case "no_game":
         return text("The folder of this game is no longer there.", "Der Ordner dieses Spiels ist nicht mehr da.")
     case "no_dump":
-        return text("There is no game in it. nx2android reads NSP, NSZ, XCI and XCZ files.", "Darin ist kein Spiel. nx2android liest NSP-, NSZ-, XCI- und XCZ-Dateien.")
+        return text("There is no game in it. nx2android reads NSP, NSZ, XCI, XCZ and NUP files.", "Darin ist kein Spiel. nx2android liest NSP-, NSZ-, XCI-, XCZ- und NUP-Dateien.")
     case "no_base":
         return text("The game itself is missing: this is only an update or DLC. Add the file of the base game too.",
                     "Das Spiel selbst fehlt: Das ist nur ein Update oder DLC. Füge auch die Datei des Grundspiels hinzu.")
+    case "needs_nup":
+        return text("This is a Switch 2 game. nx2android reads those only as a NUP file (.nup); its DLC may lie beside it as NSP.",
+                    "Das ist ein Switch-2-Spiel. nx2android liest solche nur als NUP-Datei (.nup), DLC darf als NSP daneben liegen.")
     case "no_title":
         return text("The files do not say which game they are. Set prod.keys in the settings, or write the title ID into the file name, like [0100…].",
                     "Den Dateien ist nicht anzusehen, welches Spiel sie enthalten. Stelle prod.keys in den Einstellungen ein oder schreibe die Title-ID in den Dateinamen, etwa [0100…].")

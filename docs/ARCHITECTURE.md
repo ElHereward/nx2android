@@ -361,6 +361,7 @@ unchanged.
 | Stage | What | Output (in `<game folder>/<title ID>_build/`) |
 |---|---|---|
 | inputs | Find the base game, updates and DLC (NSP / XCI / NSZ / XCZ files, regardless of extension case), match the profile, pick the version; check the game folder's drive has room (about twice the game files, NSZ / XCZ counted decompressed and once more for their NSP, less an earlier port's build folder) | |
+| NUP container | Instead of the base game's dumps a folder may hold one `.nup` file (`porter/nup.py`): base game, updates and DLC as plain or zstd files with a SHA-256 each. inputs reads its table, extract writes the same `extract/<version>/` and `aoc/<index>/` as nx_extract and checks every file; no keys are needed. DLC NSPs beside it are taken, other NSPs left out. Not with `--program`, `romfs_programs` or an experimental port without a profile. A Switch 2 game (title ID 04…) goes to its own engine (Switch 2 games, below) |
 | decompress | Only with NSZ / XCZ files that a stage below will read (a reused extraction reads none): each becomes an NSP (an XCZ: an NSP of its secure partition, with or without the leading 0x1000-byte card key area), its NCZs expanded and encrypted again with the keys their section tables carry, every NCA checked against its SHA-256 name (`porter/dumps.py`). Deleted once the DLC are extracted, or when the port fails | `tmp/dumps/` (temporary) |
 | extract | `nx_extract` (built with the .NET SDK); XCI cards may also retain their leading 0x1000-byte key area, and an NSP's PFS0 header takes precedence over card-magic bytes in its payload | `extract/<version>/{ExeFS,RomFS}`, `aoc/` |
 | system data | Only for a profile with `sysdata` and a `--firmware` folder (the player's own system content files, `.nca`): `nx_extract --sysdata` writes each title's RomFS; without the folder the port says so in red and the host's stand-in is used (for the font titles, the host's own stand-in fonts); a profile with `0100000000000811` (FontStandard) stops the port before the extraction instead, unless `--shared-font` gives a font: the game looks up U+25A1 at start and crashes without it | `sysdata/<title ID>/` |
@@ -406,6 +407,28 @@ to an existing APK; selecting a mode does not rewrite an old APK.
 `--vulkan-driver <lib.so>` packs a Vulkan driver (Mesa's Turnip) in the APK under a `lib*.so` name, beside libadrenotools and its hook libraries, and the data pack's `env.txt` names it (`DM_VK_DRIVER`; `gfx_vk_core.c` loads it through adrenotools, and falls back to the device's driver when it does not load). `python -m porter driver <lib.so> [--package …]` changes the driver of a port already on the device without the game's files (`porter/driver.py`): the installed APK is pulled, written again by `dm/android/apk/apkdriver.py` with the new library in place of the old (every other entry kept, page-aligned and signed again with the player's key by `apksign.py`, the ZIP writer and v2 signer `mkapk.py` uses), installed over the app (its saves stay), and `env.txt`'s `DM_VK_DRIVER` row names it; `--system` drops the library and the row (the device's driver). An APK ported without `--vulkan-driver` has no libadrenotools and is refused: it needs one port with a driver first.
 
 `python -m porter host [--package …]` brings a port on the device to this checkout's host without the game's files (`porter/host.py`): `libdmhost.so` is built again by `dm/android/build.py` from the repository's profile (the title ID from the data pack's `nx2a-data.json`; a debug build for a debuggable app) and put in the installed APK by `apkdriver.py --host`, the driver library kept, with the overlay's font and its license files (`assets/font/`, `pipeline.ui_font_assets`; `--asset` replaces or adds them), which an APK ported before the font came lacks. The game's rewritten modules on the device must fit it: `mods/build_src.sha256` (patch_nso.py) holds the hashes of the rewriter and the patch files that made them, and when any of them differs from this checkout's (the rewriter, `sdk_patches.py`, the game's own `patches.py`, or patches registered for it since) the update is refused and the game needs a port again; other games' patch files are keyed by their own build IDs and do not count, and a changed `sdk_patches.py` does not either when it and the game's `patches.py` still give each of the port's modules (by the build ID in `mods/<module>.cuts.tsv`) the cuts and observation gates its `.cuts.tsv` and `.obs.tsv` list, as after a cut added for another SDK build. The port must also have been made from the repository's profile, since `DM_GAME_MEM_ALIAS` and the rest of `game_profile.h` are compiled into `libdmhost.so`: its version (`nx2a-data.json` `version`) must be one the profile's `build` rows register, and `nx2a-data.json` `profile_h` (the sha256 of the `game_profile.h` the port's host was built with, which `porter port` writes) must equal this checkout's, or differ from it only by defines added to `game_profile.h` since then (`ADDED_DEFINES` in `porter/host.py`) that are at their off value, which change neither the layout nor the data pack (a new define that is off by default goes in that list); a port made on Windows before game.py wrote the header as bytes hashed the same header with CRLF newlines (still UTF-8), and that form is accepted too; a derived profile's port (a version the profile does not register, with its automatic alias headroom, issue #26), an `--alias-headroom` or `--stack-headroom` port, any other profile change since and a pack from before `profile_h` are refused, and the game needs a port again. The title ID must be 16 hexadecimal digits. Nothing else in the data pack changes (`env.txt`, `shaders.dmsv`): a new shader translator or profile row needs a port again.
+
+## Switch 2 games
+
+A Switch 2 game (title ID `04…`) needs another graphics interface (NVN2), other shader code (NVIDIA Ampere) and newer services. `switch2/` holds an engine for it, with its own
+`nxnative/`, `porter/` and `tests/`. **It shares no code with the Switch engine**, so a change on one side cannot reach a port of the other. The price: a fix that both need is made twice.
+
+`porter/switch2.py` is the only door (`tests/arch_rules.py` checks it). It runs `switch2/run.py` as a process of its own and passes its output, progress lines and exit code through:
+
+| Command | What this side does | What goes over |
+|---|---|---|
+| `inspect` | reads the container and the DLC beside it, adds `console: switch2` | the profile's facts |
+| `port` | the configuration (language, driver, menu button, settings), the tools, the DLC NSPs (`<title ID>_build/dlc/<index>/`) | everything else |
+| `install`, `host`, `driver` | finds the title ID in the data pack or on the device | the step itself |
+| `saves`, `logs`, `devices` | all: the app has the same package names and folders | nothing |
+
+- **Settings:** the child gets the same user folder (`NX2A_HOME`: one signing key) and in `NX2A_CONFIG` the language, the device and the paths of the tools, `porter.local.json` included.
+- **Its shader translator** is built to `tools/dmsh_xlate_switch2` in the user folder, beside the other one.
+- **Options it does not have:** `--program`, `--mod`, `--aspect`, `--pipelines`, `--stack-headroom`, `--no-prepare-shaders`, and `install --romfs-at sd`. porter refuses them with a reason; the apps hide or disable them.
+- **Files:** one NUP container, and DLC NSPs beside it (only those need `prod.keys`).
+- **Profile key of its own:** `shaders seen` packs only the shaders of `shader_seen.tsv` and those captured on the device, for a game with far more shaders than it draws with.
+
+Profiles are in `switch2/nxnative/dm/games/`; only those with an `android.tsv` are supported, the others are what an experimental port starts from.
 
 ## Android text input
 
@@ -618,6 +641,7 @@ nx2android/
   requirements.txt       the Python modules the tool needs
   probes/                first on-device probes (research)
   nxnative/              our fork: engine, Android runtime, profiles
+  switch2/               the engine, porter, profiles and tests for Switch 2 games; reached only through porter/switch2.py
   RESEARCH.md            feasibility study
 ```
 

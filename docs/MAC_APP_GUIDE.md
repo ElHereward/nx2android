@@ -16,6 +16,8 @@ mac-app/                                           gui/mac/             porter/
 
 `python -m gui.mac` compiles the app when a source changed and opens it.
 
+A Switch 2 game (a `.nup` file) shows "Switch 2" beside its version. Options its engine does not have are hidden and never sent (`NOT_SWITCH2` in `gui/mac/options.py`); all else is the same.
+
 ## What it does
 
 | In the window | porter command | Comes from |

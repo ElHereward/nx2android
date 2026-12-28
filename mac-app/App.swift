@@ -66,15 +66,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) { store?.backend.stop() }
 }
 
-let dumpEndings = ["nsp", "nsz", "xci", "xcz"]
+let dumpEndings = ["nsp", "nsz", "xci", "xcz", "nup"]
 
 @MainActor
 func chooseGame(_ store: Store) {
     let panel = NSOpenPanel()
     panel.canChooseDirectories = true
     panel.allowsMultipleSelection = true
-    panel.message = text("Choose the NSP, NSZ, XCI or XCZ files of a game with its updates and DLC, or their folder",
-                         "Wähle die NSP-, NSZ-, XCI- oder XCZ-Dateien eines Spiels mit Updates und DLC, oder ihren Ordner")
+    panel.message = text("Choose the NSP, NSZ, XCI, XCZ or NUP files of a game with its updates and DLC, or their folder",
+                         "Wähle die NSP-, NSZ-, XCI-, XCZ- oder NUP-Dateien eines Spiels mit Updates und DLC, oder ihren Ordner")
     if panel.runModal() == .OK { store.open(panel.urls) }
 }
 

@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from porter.driver import library as driver_lib
-from porter import config, datapack, dumps, fpslocker, install, mods, nso_zbic, paths, profiles, product_cache, romfs_pack, toolchain
+from porter import config, datapack, dumps, nup, fpslocker, install, mods, nso_zbic, paths, profiles, product_cache, romfs_pack, switch2, toolchain
 from porter.adb import NO_ADB, Adb, AdbError
 from porter.paths import DM, NXNATIVE
 from porter.upstream import BuildError, PROG, android_profile, game, nacp, nsp, profile_guess, say, trinity, uepak
@@ -290,12 +290,41 @@ def lost_patches(builds, exefs, mods, table=None):
     return out
 
 
+def scan(folder, keys, only=None):
+    """(title ID, dump family) of a game folder or the one dump `only` (nsp.scan_nsps). A NUP container stands for the base game, every update and the DLC it holds (fam['nup'] is its
+    path); of the NSPs beside it only the game's DLC is taken, which containers are often made without"""
+    box = only if only is not None and nup.is_nup(only) else nup.find(folder) if only is None else None
+    if box is None: return nsp.scan_nsps(folder, dumps.EXTS, keys, only=only)
+    with nup.Nup(box) as n:
+        app = n.app()
+        fam = {'base': box, 'nup': box, 'updates': sorted((k.version, box) for v, k in n.versions().items() if v != 'v0'), 'dlc': [(t, None, box) for t in sorted(n.dlc())]}
+    hk = nsp.header_key(keys) if keys and Path(keys).is_file() else None
+    for p in sorted(folder.iterdir()) if only is None else ():
+        if not p.is_file() or p.suffix.lower()[1:] not in dumps.EXTS or not p.stat().st_size: continue
+        for t in nsp.titles_of(p, hk) or [nsp.title_of(p, hk)]:
+            if t is not None and 0 < t - app - 0x1000 <= 2000:
+                if all(t != x for x, _, _ in fam['dlc']): fam['dlc'].append((t, nsp.version_of(p), p))
+            else: say(f'leaving out {p.name}: the NUP container {box.name} is the game')
+    return app, fam
+
+
+def nup_only(folder, only=None):   # every dump to be read is a NUP container, whose files are not encrypted
+    if only is not None: return nup.is_nup(only)
+    return nup.find(folder) is not None and not any(f.is_file() and f.suffix.lower()[1:] in dumps.EXTS for f in folder.iterdir())
+
+
+def versions_of(fam, builds):   # nsp.nsp_versions, for a NUP container the versions it holds files of
+    if not fam.get('nup'): return nsp.nsp_versions(fam, builds)
+    with nup.Nup(fam['nup']) as n: return {v: fam['nup'] for v in n.versions()}
+
+
 def inspect(folder, keys=None):
     """What a game folder holds, without extracting anything: the GUI's game card and `porter inspect`. folder: the game's folder, or one dump file (a merged NSP / XCI carries the base
     game, update and DLC in one file). keys: prod.keys (default: the configured one), which reads the title ID of a dump with neither a ticket nor a [title ID] tag (an untagged cartridge
     dump) from its NCA headers"""
     p = Path(folder).expanduser().resolve()
-    app, fam = nsp.scan_nsps(p if p.is_dir() else p.parent, dumps.EXTS, keys or config.load().get('keys'), only=None if p.is_dir() else p)
+    app, fam = scan(p if p.is_dir() else p.parent, keys or config.load().get('keys'), only=None if p.is_dir() else p)
+    if switch2.is_title(app): return switch2.inspect(app, fam)
     g, ap = profiles.by_title(app)
     files = [fam['base'], *(p for _, p in fam['updates']), *(p for _, _, p in fam['dlc'])]
     info = dict(title_id=f'{app:016X}', base=fam['base'].name, updates=[{'version': f'v{v}' if v is not None else None, 'file': p.name} for v, p in fam['updates']],
@@ -306,7 +335,7 @@ def inspect(folder, keys=None):
         info['reason'] = f'no game profile for {app:016X}: this game is not supported yet (an experimental port surveys it and guesses a profile; it may not start)'
         return info
     builds = g.builds()
-    have = nsp.nsp_versions(fam, builds)
+    have = versions_of(fam, builds)
     pack = max(have, key=nsp.vnum)
     info.update(profile=g.id, name=g.get('name', g.id), versions=sorted(have, key=nsp.vnum), pack=pack,
                 registered={v: b.get('display', '') for v, b in builds.items()}, derived=pack not in builds)
@@ -396,9 +425,10 @@ class Port:
             o.firmware = Path(fw).expanduser().resolve()
             if not o.firmware.is_dir(): raise BuildError(f'--firmware: not a folder: {o.firmware}')
         keys = o.keys or self.cfg.get('keys')
-        if not keys: raise BuildError('no prod.keys: give -k / --keys, or set it once with `porter config keys <path>`')
-        o.keys = Path(keys).expanduser().resolve()
-        try: self.tools = toolchain.require(self.cfg, str(o.keys), adb=o.install)
+        plain = nup_only(o.folder, getattr(o, 'dump', None)) and not o.firmware   # nothing to decrypt
+        if not keys and not plain: raise BuildError('no prod.keys: give -k / --keys, or set it once with `porter config keys <path>`')
+        o.keys = Path(keys).expanduser().resolve() if keys else None
+        try: self.tools = toolchain.require(self.cfg, str(o.keys) if keys else None, adb=o.install, need_keys=not plain)
         except toolchain.ToolError as e: raise BuildError(str(e)) from e
         o.out = Path(o.out or self.cfg.get('out') or o.folder).expanduser().resolve()
         # the chosen dotnet first on PATH, in this process too: Windows finds a program by the parent's PATH, not the one passed to the child (upstream runs `dotnet` by name)
@@ -407,6 +437,8 @@ class Port:
         # PYTHONUTF8: the engine's tools write their tables with open() and no encoding, which is the ANSI code page on Windows (shader_split.py's "→" failed)
         self.env = dict(os.environ, J=str(o.jobs), PYTHONIOENCODING='utf-8', PYTHONUTF8='1', DOTNET_CLI_TELEMETRY_OPTOUT='1')
 
+        app, fam = scan(o.folder, o.keys, only=getattr(o, 'dump', None))
+        if switch2.is_title(app): return switch2.port(self, app, fam)
         try:
             self.inputs()
             PROG.plan(1 + len(self.versions) + bool(self.fam['dlc']) + bool(o.firmware and self.ap.sysdata) + bool(o.fps60) + bool(o.mods) + 6 + bool(o.install))   # nx_extract, the versions, the DLC, the system data, 60 fps, mods, rewrite / split / Vulkan shaders / host / APK / data, install (unpack adds its own)
@@ -444,7 +476,7 @@ class Port:
     def inputs(self):
         o = self.o
         say(f'game folder: {o.folder}')
-        self.app, self.fam = nsp.scan_nsps(o.folder, dumps.EXTS, o.keys, only=getattr(o, 'dump', None))
+        self.app, self.fam = scan(o.folder, o.keys, only=getattr(o, 'dump', None))
         # --program N: program N of a multi-program application (Piczle Lines DX Bundle: its launcher, program 0, starts games 1 and 2 with oe::ExecuteProgram, and the host runs one
         # program), ported as an app of its own: the profile, work folder and package are title ID + N's, and nx_extract takes that program's NCA
         nsp.PROGRAM = getattr(o, 'program', 0) or 0
@@ -452,6 +484,7 @@ class Port:
             if not 0 < nsp.PROGRAM < 16: raise BuildError(f'--program {nsp.PROGRAM}: a program index is 1 to 15')
             self.pick_app(nsp.PROGRAM)
         if nsp.PROGRAM:
+            if self.fam.get('nup'): raise BuildError('--program reads NSP / XCI dumps only, not a NUP container')
             self.app += nsp.PROGRAM; say(f'program {nsp.PROGRAM} of the application: title ID {self.app:016X}')
         tid = f'{self.app:016X}'
         self.work = o.folder / f'{tid}_build'
@@ -473,7 +506,7 @@ class Port:
             else: say("[RED] the profile asks for Mesa's Turnip driver (vulkan_driver turnip), and none was found: the device's own driver is used. "
                       "Give one with --vulkan-driver <libvulkan_freedreno.so>, or porter config turnip <path>")
         builds, need = g.builds(), g.words('shader_versions')
-        have = nsp.nsp_versions(self.fam, builds)
+        have = versions_of(self.fam, builds)
         self.derived, self.derived_mem, self.lost = '', '', []
         if self.provisional:   # the version the survey saw
             self.pkg_ver = o.version or g.get('package')
@@ -497,7 +530,7 @@ class Port:
         Viractal 2.7 of 1.4), less what an earlier port left there, plus a margin; an NSZ / XCZ counts as decompressed, and once more for its NSP while it is extracted.
         One dump selected instead of a folder: only it counts — the other dumps in its folder are not being ported"""
         dump = getattr(self.o, 'dump', None)
-        files = [dump] if dump is not None else [f for f in self.o.folder.iterdir() if f.is_file() and f.suffix.lower()[1:] in dumps.EXTS]
+        files = [dump] if dump is not None else [f for f in self.o.folder.iterdir() if f.is_file() and f.suffix.lower()[1:] in dumps.ALL_EXTS]
         game, temp = sum(dumps.size(f) for f in files), sum(dumps.size(f) for f in files if dumps.compressed(f))
         built = sum(f.stat().st_size for f in self.work.rglob('*') if f.is_file()) if self.work.is_dir() else 0
         need, free = max(0, 2 * game + temp - built) + 2**30, shutil.disk_usage(self.o.folder).free
@@ -517,6 +550,7 @@ class Port:
             if (d / 'game.tsv').is_file():
                 nsp.require_64bit(self.o.folder / f'{tid}_survey/extract/ExeFS', f'{tid}')   # a provisional profile an older porter wrote for a 32-bit game (issue #161)
                 say(f'no game profile for {tid}: reusing the provisional profile from the last run ({d}; delete it to survey again)')
+            elif self.fam.get('nup'): raise BuildError(f'no game profile for {tid}: an experimental port surveys NSP / XCI dumps only so far, not a NUP container')
             else:
                 ups = [p for _, p in sorted(self.fam['updates'], key=lambda u: u[0] or 0)[-1:]]   # the survey reads the base game and the newest update
                 m = self.unpack([self.fam['base'], *ups])
@@ -539,8 +573,9 @@ class Port:
 
     # ---- extract: nx_extract, each version the shaders come from, the DLC ----
     def extract(self):
-        o, g = self.o, self.g
-        picks = nsp.pick_nsps(self.fam, self.have, self.versions)
+        o, g, box = self.o, self.g, self.fam.get('nup')
+        if box and g.get('romfs_programs', '').split(): raise BuildError('this game reads other programs of its application: give its NSP / XCI dumps, not a NUP container')
+        picks = {v: (box, None) for v in self.versions} if box else nsp.pick_nsps(self.fam, self.have, self.versions)
         ex = self.work / 'extract'; ex.mkdir(parents=True, exist_ok=True)
         need = sum(dumps.size(p) * (2 if dumps.compressed(p) else 1) for p in {p for b, u in picks.values() for p in (b, u) if p}) / 2**30 + 6
         if nsp.free_gb(self.work) < need and not all((ex / v).exists() for v in self.versions): raise BuildError(f'less than {need:.0f} GB free on the volume of {self.work}')
@@ -555,15 +590,17 @@ class Port:
         m = self.unpack([p for v in self.versions if not fresh(v) for p in picks[v] if p] + ([] if dlc_reused else zdlc)
                         + ([self.fam['base']] if not dlc_reused and self.fam['base'] in zdlc else []))   # the merged dump is its DLC's source: extract_aoc compares its paths against the base's, so the base is decompressed too — even when every version's extraction is reused
         picks = {v: tuple(m.get(p, p) if p else None for p in bu) for v, bu in picks.items()}
-        PROG.stage('build nx_extract')
-        nx = nsp.build_nx_extract(NXNATIVE, self.work, self.logs, self.env)
-        PROG.end()
-        self.dirs = {ver: nsp.extract(nx, o.keys, ex, ver, *picks[ver], None, self.logs, g) for ver in self.versions}
+        nx = None   # a NUP container is read here (porter.nup): nx_extract only for NSP DLC beside it, or the console's system data
+        if not box or any(p != box for _, _, p in self.fam['dlc']) or o.firmware and self.ap.sysdata:
+            PROG.stage('build nx_extract')
+            nx = nsp.build_nx_extract(NXNATIVE, self.work, self.logs, self.env)
+            PROG.end()
+        self.dirs = self.extract_nup(ex) if box else {ver: nsp.extract(nx, o.keys, ex, ver, *picks[ver], None, self.logs, g) for ver in self.versions}
         for ver, d in self.dirs.items():
             try: z = nso_zbic.unpack(d / 'ExeFS')
             except nso_zbic.Error as e: raise BuildError(f'{ver}: {e}') from e
             if z: say(f'{ver}: {", ".join(z)} stored without its ZBIC compression')
-        for ver in self.versions: self.program_romfs(nx, ex, ver, picks[ver])
+        for ver in self.versions if not box else (): self.program_romfs(nx, ex, ver, picks[ver])
         for d in self.dirs.values(): nsp.require_64bit(d / 'ExeFS', f'{g.get("name", g.id)} ({g.id})', g)
         bad = [] if self.derived else [f'{v}: {x}' for v in self.versions for x in nsp.build_mismatch(self.dirs[v], v, g)]
         if bad and self.provisional: raise BuildError(f'not the builds the provisional profile registers: {"; ".join(bad)}')
@@ -592,6 +629,7 @@ class Port:
         else: self.mem_profile()
         if dlc_reused:
             PROG.stage('extract DLC'); self.aoc = self.work / 'aoc'; PROG.end(f'{len(self.fam["dlc"])} DLC, reused (inputs unchanged)')
+        elif box: self.aoc = self.nup_dlc(nx)
         else:
             self.aoc = nsp.extract_aoc(nx, o.keys, NXNATIVE, self.work, self.app,
                                        dict(self.fam, base=m.get(self.fam['base'], self.fam['base']),   # with compressed DLC, extract_aoc tells a merged dump from a DLC NSP by comparing its paths against the base's: hand it the decompressed ones
@@ -606,6 +644,38 @@ class Port:
         self.languages = nacp.languages(self.game / 'control.nacp') or nacp.languages(self.base / 'control.nacp')
         self.lang = pick_language(o.language, self.cfg.get('language'), self.languages)
         say(f'app: {self.app_name} {self.display} ({self.package}), game language {self.lang}')
+
+    def extract_nup(self, ex):
+        """Every version of the NUP container → extract/<version>/, laid out as nx_extract does; a version extracted whole by an earlier run is kept, as nsp.extract keeps it"""
+        out = {}
+        with nup.Nup(self.fam['nup']) as n:
+            for ver in self.versions:
+                dst, tmp = ex / ver, ex / (ver + '.partial'); out[ver] = dst
+                PROG.stage(f'extract {ver}', unit='B', total=sum(n.size(d) for d in n.parts(ver)))
+                if (dst / 'ExeFS/main').exists() and (dst / 'RomFS' / self.g.get('romfs_marker')).exists():
+                    say(f'reusing the extracted {ver}: {dst}'); PROG.end('reused'); continue
+                say(f'{ver}: {n.path.name}'); nsp.rmtree(tmp); got = [0]
+                def done(k): got[0] += k; PROG.set(done=got[0])
+                files, size = n.extract(ver, tmp, done)
+                nsp.swap_in(tmp, dst); PROG.end(f'{files:,} files, {nsp.amount(size, "B")}, checked against their SHA-256')
+        return out
+
+    def nup_dlc(self, nx):
+        """The DLC of a NUP container and of the NSPs beside it → aoc/<index>/ (as nsp.extract_aoc), None without DLC"""
+        dlc = self.fam['dlc']; dst, tmp, kf = self.work / 'aoc', self.work / 'aoc.partial', self.work / 'aoc.key'
+        if not dlc: return None
+        PROG.stage('extract DLC')
+        key = nsp.fingerprint(sorted((t, p.name, p.stat().st_size, p.stat().st_mtime_ns) for t, _, p in dlc), ('files', [Path(nup.__file__)]))
+        if dst.is_dir() and nsp.reused(kf, key) is not None: PROG.end(f'{len(dlc)} DLC, reused (inputs unchanged)'); return dst
+        nsp.rmtree(tmp); nsp.rmtree(kf); m = self.unpack([p for _, _, p in dlc if dumps.compressed(p)])
+        with nup.Nup(self.fam['nup']) as n:
+            own = n.dlc()
+            for t, _, p in sorted(dlc, key=lambda e: e[0]):
+                i = t - self.app - 0x1000; say(f'DLC index {i}: {p.name}')
+                if p == n.path: (tmp / str(i)).mkdir(parents=True); n.extract_tree(own[t].romfs, tmp / str(i))
+                else: nsp.run([nx, self.o.keys, '--aoc', m.get(p, p), tmp / str(i), f'{t:x}'], self.logs / f'aoc_{i}.log', env=self.env)
+        nsp.swap_in(tmp, dst); kf.write_text(f'{key}\n{len(dlc)} DLC\n'); PROG.end(f'{len(dlc)} DLC')
+        return dst
 
     def mem_profile(self):
         """The player's --alias-headroom on a version the profile was brought up on (or a provisional or experimental profile): a copy of the profile in
@@ -1489,5 +1559,6 @@ class Port:
                         romfs_at=self.o.romfs_at, romfs_push=self.o.romfs_push)
 
 
-def emit_result(r):   # the last JSON event of a port (the GUI's done screen); a summary line in the other modes
+def emit_result(r):   # the last JSON event of a port (the GUI's done screen); a summary line in the other modes. None: the Switch 2 porter has sent its own
+    if r is None: return
     if PROG.mode == 'json': PROG._json({'ev': 'result', **r})

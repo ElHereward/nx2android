@@ -43,7 +43,7 @@ struct GameView: View {
                 Text(game.title).font(.title).fontWeight(.semibold).lineLimit(2)
                 HStack(spacing: 8) {
                     if let info = game.info { StatusBadge(status: info.status) }
-                    Text([version, game.info?.titleID].compactMap { $0 }.joined(separator: " · ")).foregroundStyle(.secondary).textSelection(.enabled)
+                    Text([game.info?.switch2 == true ? "Switch 2" : nil, version, game.info?.titleID].compactMap { $0 }.joined(separator: " · ")).foregroundStyle(.secondary).textSelection(.enabled)
                 }
                 if let tested = game.info?.tested, !tested.isEmpty {
                     Text(text("Tested: ", "Getestet: ") + tested).font(.caption).foregroundStyle(.secondary).lineLimit(2)
@@ -69,7 +69,7 @@ struct GameView: View {
         } else {
             Button { store.start(remaining, of: game) } label: { Text(mainTitle).frame(minWidth: 90) }
                 .buttonStyle(.borderedProminent).controlSize(.large)
-                .disabled(store.isBusy || remaining.contains(.port) && !store.state.isReady)
+                .disabled(store.isBusy || remaining.contains(.port) && !store.state.missing(for: game.info).isEmpty)
         }
     }
 
@@ -101,7 +101,8 @@ struct GameView: View {
         } else if let info = game.info, !info.reason.isEmpty {
             Notice(symbol: "info.circle.fill", color: .blue, title: text("Good to know", "Gut zu wissen"), message: info.reason)
         }
-        if !store.state.isReady, let missing = store.state.setup?.filter({ !$0.ok && $0.required }) {
+        let missing = store.state.missing(for: game.info)
+        if !missing.isEmpty {
             HStack {
                 Notice(symbol: "wrench.and.screwdriver.fill", color: .orange, title: text("Something is missing for a port", "Zum Portieren fehlt noch etwas"),
                        message: missing.map(\.name).joined(separator: ", "))
@@ -133,7 +134,7 @@ struct GameView: View {
     private var appCard: some View {
         StepCard(title: "App", symbol: "hammer", state: cardState(.port, done: game.currentPort != nil && game.outdated == nil), detail: appDetail) {
             Button(game.currentPort == nil ? stepName(.port) : text("Port Again", "Neu portieren")) { store.start([.port], of: game) }
-                .disabled(store.isBusy || !game.canPort || !store.state.isReady)
+                .disabled(store.isBusy || !game.canPort || !store.state.missing(for: game.info).isEmpty)
             if game.currentPort != nil {
                 Button { showApp() } label: { Image(systemName: "folder") }.help(text("Show the APK and its data in the Finder", "APK und Spieldaten im Finder zeigen"))
             }

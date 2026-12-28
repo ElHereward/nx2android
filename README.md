@@ -87,6 +87,14 @@ These games play on Android. Click a game for its page: its status, the game upd
 | [![ŌKAMI HD](docs/images/okami-hd.jpg)](nxnative/dm/games/0100276009872000/README.md)<br>[ŌKAMI HD](nxnative/dm/games/0100276009872000/README.md) |  |  |
 <!-- end of the games table -->
 
+**Nintendo Switch 2:** the same steps port a Switch 2 game, from a NUP container.
+
+| Game | State |
+|---|---|
+| [![Pokémon Pokopia](docs/images/pokemon-pokopia.jpg)](switch2/nxnative/dm/games/0400A3A01EE4C000/README.md)<br>[Pokémon Pokopia](switch2/nxnative/dm/games/0400A3A01EE4C000/README.md) | plays at 60 fps, only its beginning was played |
+
+The engine also has Android profiles for The Legend of Zelda: Ocarina of Time, Donkey Kong Bananza and Nintendo Switch 2 Welcome Tour. They come from another fork and were not run here.
+
 A game's page names the latest nx2android version the game was tested on (`v0.1.3`). Older games are not tested again for each release: if a later version breaks one, a patch release fixes it. A version newer than the [latest release](https://github.com/shirai91/nx2android/releases/latest) is the next release, and the game needs the development checkout until it ships.
 
 A game that is not in this list is not supported yet. The games we look at next, and the ones done: [docs/PORT_CHECKLIST.md](docs/PORT_CHECKLIST.md).
@@ -95,7 +103,7 @@ A game that is not in this list is not supported yet. The games we look at next,
 
 1. Download `nx2android-<version>-windows-x64.zip` (Windows), `nx2android-<version>-macos-arm64.zip` (Mac with Apple silicon), `nx2android-<version>-linux-x64.zip` (Linux on a PC) or `nx2android-<version>-linux-arm64.zip` (Linux on ARM) from [Releases](https://github.com/shirai91/nx2android/releases/latest), unzip it and start **nx2android** (on a Mac, see [packaging/INSTALL.md](packaging/INSTALL.md#1-start-the-app) first). On Linux you can take the `nx2android-<version>-linux-x64.AppImage` or `-linux-arm64.AppImage` instead: make it executable and start it.
 2. **Setup** tab: click **Download missing tools** (the Android NDK, the .NET SDK and platform-tools, about 1 GB, from Google and Microsoft), then set your **prod.keys**. Every line turns green.
-3. **Port** tab: choose the folder with the game's NSP, XCI, NSZ or XCZ files (base game, update, DLC) and click **Port**.
+3. **Port** tab: choose the folder with the game's NSP, XCI, NSZ or XCZ files (base game, update, DLC), or its NUP container and click **Port**.
 4. Tick **Install on the device when done** with the device plugged in and USB debugging on, or copy the APK and the data folder yourself.
 
 Pokémon Legends: Arceus and Pokémon Legends: Z-A keep their shaders in Oodle-compressed archives, which the port decodes with the game's own decoder. On a Mac with Apple silicon and the Xcode command-line tools the port runs that decoder in the Mac host it builds itself, so nothing has to be plugged in; on Windows, on Linux, and on a Mac without them the decoder runs on the Android device: have platform-tools (adb) from step 2, and plug in the device with USB debugging on before you click **Port**.

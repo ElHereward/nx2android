@@ -7,7 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from gui.mac import artwork, backend, jobs, options, porter_cli
 from gui.mac.backend import Backend, RequestError, serve
 from gui.mac.jobs import Job, Runner, Step, error_of, reason_of
-from gui.mac.library import AddError
+from gui.mac.library import AddError, is_switch2
 from gui.mac.porter_cli import PorterError
 
 HERE = Path(__file__).resolve().parent.parent
@@ -138,6 +138,14 @@ class Options(unittest.TestCase):
         self.assertEqual(options.port_args({'language': 'en', 'driver': 'system', 'menuButton': True, 'mods': ['/a b', '/c'], 'program': 2}, self.CFG),
                          ['--language', 'en', '--vulkan-driver', 'system', '--program', '2', '--menu-button', '--mod', '/a b', '--mod', '/c'])
 
+    def test_a_switch_2_game_gets_only_what_its_porter_has(self):   # porter/switch2.py MISSING
+        chosen = {'rumble': True, 'mods': ['/a'], 'program': 2, 'aspect': '21:9', 'stackHeadroom': 1, 'prepareShaders': False, 'debug': True}
+        self.assertEqual(options.port_args(chosen, self.CFG, switch2=True), ['--debug', '--settings', 'overlay=0 rumble=1 labels=1'])
+        self.assertEqual((options.install_args({'romfsAt': 'sd'}, True), options.install_args({'romfsAt': 'app'}, True)), ([], ['--romfs-at', 'app']))
+        self.assertTrue(is_switch2('0400A3A01EE4C000')); self.assertFalse(is_switch2('0100A3A01EE4C000')); self.assertFalse(is_switch2(None))
+        view = (Path(__file__).resolve().parents[1] / 'mac-app/OptionsView.swift').read_text(encoding='utf-8')
+        for k in options.NOT_SWITCH2: self.assertIn(f'"{k}"', view.split('if !isSwitch2 {', 1)[1])
+
     def test_every_argument_is_one_of_porters(self):
         from porter import cli
         chosen = {**dict.fromkeys(options.TEXTS, 'x'), **dict.fromkeys(options.SWITCHES, True), **dict.fromkeys(options.NUMBERS, 1), 'menuButton': False, 'labels': True, 'mods': ['m']}
@@ -228,10 +236,15 @@ class Adding(Case):
     def test_a_new_game_is_linked_not_copied(self):
         a, b = self.src('A_base.nsp', 'A_dlc.nsz'); self.assertEqual(self.b.do_add([a, b]), 'Game One')
         t = self.games / 'Game One'; self.assertTrue(os.path.samefile(a, t / 'A_base.nsp')); self.assertEqual(len(list(t.iterdir())), 2); self.clean()
+        self.assertTrue(self.entry('Game One')['info']['needsKeys'])
         self.assertEqual(self.b.do_add([a]), 'Game One'); self.clean()   # again: nothing changes
         self.assertTrue(Path(a).exists() and Path(b).exists())
 
     def test_a_folder(self): self.src('A_base.nsp', 'readme.txt'); self.assertEqual(self.b.do_add([str(self.tmp / 'downloads')]), 'Game One'); self.assertEqual(len(list((self.games / 'Game One').iterdir())), 1)
+
+    def test_a_nup_container(self):
+        self.assertEqual(self.b.do_add(self.src('A_base.nup')), 'Game One'); self.assertTrue((self.games / 'Game One/A_base.nup').is_file())
+        self.assertEqual(self.entry('Game One')['info']['switch2'], False); self.assertFalse(self.entry('Game One')['info']['needsKeys'])
 
     def test_an_update_alone_finds_its_game(self):
         self.game('Mine', ('A_base.nsp',)); self.game('Other', ('B_base.nsp',)); u, = self.src('A_update.nsp')

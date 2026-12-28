@@ -28,7 +28,7 @@ python -m gui
 
 On a Mac there is also a native app, for this computer only: `python -m gui.mac` compiles it to `dist/nx2android.app` when a source changed and opens it (needs `xcode-select --install`, no Xcode). It shows the games in `.gamedump/`, ports and installs them, and handles icons, options, saves, engine and driver: [MAC_APP_GUIDE.md](MAC_APP_GUIDE.md).
 
-In the desktop app, check the **Setup** tab, choose the game's folder (the base game NSP, XCI, NSZ or XCZ, its update and DLC) on the **Port** tab, and click **Port**.
+In the desktop app, check the **Setup** tab, choose the game's folder (the base game NSP, XCI, NSZ or XCZ, its update and DLC, or a NUP container) on the **Port** tab, and click **Port**.
 
 The base game, its update and the DLC may be separate files, or one merged dump (a rebuilt card, "(1G+1U)"): porter reads every title a dump carries from its tickets and
 content-meta headers and takes the update and the DLC from the same file (nx_extract picks the NCAs from the dump's content metas). As with a separate update file, the update
@@ -138,6 +138,7 @@ It refuses when the game's code on the device was rewritten with other rewriter 
 - `porter/`: the port pipeline (`python -m porter`).
 - `gui/`: the desktop app (`python -m gui`); `gui/mac/` and `mac-app/`: the Mac app (`python -m gui.mac`).
 - `nxnative/`: our fork of nxnative (see [nxnative](#nxnative)), with the Android runtime in `nxnative/dm/android/` and the game profiles in `nxnative/dm/games/`.
+- `switch2/`: the engine, porter and profiles for Switch 2 games, a world of its own ([ARCHITECTURE.md](ARCHITECTURE.md), Switch 2 games). `python -m porter` hands them over; its tests run in that folder: `cd switch2 && python -m unittest discover tests`.
 - `packaging/`: the player's bundle (`python packaging/build_bundle.py`).
 - `devtools/`: scripts for bringing up a game on a connected device (`devtools/device.json` names the device: `{"serial": "...", "package": "..."}`).
 - `probes/`, `RESEARCH.md`: the feasibility study and the first on-device probes.

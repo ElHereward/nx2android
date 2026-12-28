@@ -14,7 +14,11 @@ struct AppState: Decodable, Equatable {
     /// The folder with the user's pictures of devices
     var pictures = ""
 
-    var isReady: Bool { setup?.allSatisfy { $0.ok || !$0.required } ?? true }
+    var isReady: Bool { missing(for: nil).isEmpty }
+    /// What a port of this game still needs.
+    func missing(for game: GameInfo?) -> [Requirement] {
+        (setup ?? []).filter { !$0.ok && $0.required && !($0.name == "prod.keys" && game?.needsKeys == false) }
+    }
 }
 
 struct Device: Decodable, Equatable, Identifiable {
@@ -40,13 +44,17 @@ struct Requirement: Decodable, Equatable, Identifiable {
 struct GameInfo: Decodable, Equatable {
     let titleID, status, tested, package, reason, pack, display: String
     let supported, experimental: Bool
+    /// Ported with the engine for Switch 2 games, which does not have every option.
+    let switch2: Bool
+    /// False with only NUP containers in the folder, which are not encrypted.
+    let needsKeys: Bool
     let versions: [String]
     let updates, dlc, compressed: Int
 }
 
 /// A finished port: the APK and the data pack beside it.
 struct Port: Decodable, Equatable, Identifiable {
-    let name, apk, data, title, package, version, display, language, made: String
+    let name, apk, data, title, titleID, package, version, display, language, made: String
     let bytes: Int64
     var id: String { name }
 }
@@ -159,6 +167,7 @@ struct LogFile: Decodable, Identifiable, Hashable {
 
 struct Profile: Decodable, Identifiable {
     let id, name, status, tested: String
+    let switch2: Bool
 }
 
 struct ToolDownload: Decodable {

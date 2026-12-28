@@ -1,0 +1,52 @@
+# Pokemon Pokopia on Android (keys in docs/ARCHITECTURE.md "Game profiles on Android"). A Switch 2 game (NVN2, Ampere shaders, SDK 20.5.25 Ounce, Koei Tecmo's KTGL) packed from its NUP.
+# Played on an AYN Odin 2 Mini (Adreno 740, its GPU held at 401 MHz) from a new game through the first cave to the professor outdoors: picture, sound, input, saving and loading right.
+# 131,470 shaders, about 8,200 of them seen in play (shader_seen.tsv): only those are packed (the row shaders), since all of them take hours and several GB. A place nobody has been to may
+# draw something without its shader; the app captures each one it lacks, and the next port adds it.
+status	wip
+tested	AYN Odin 2 Mini (Adreno 740): a new game up to the professor outdoors, 60 fps
+shaders	seen
+package	org.nx2a.pokopia
+orientation	landscape
+# Handheld mode: the game then targets the handheld resolution instead of the docked one on a 1080p screen (as Donkey Kong Bananza and Welcome Tour)
+setting	docked=0
+# The replay on a thread of its own (hle_nvn.c nvn_async), as the other Switch 2 profiles
+env	DM_NVN_ASYNC=1
+# The host's adaptive frame rate off, as the other Switch 2 profiles: a 40 fps presentation a game cannot name ran Donkey Kong Bananza in slow motion
+env	DM_ADAPTIVE_FPS=0
+# The pause menu's Frame cap (Off, 60, 30 fps): the host holds each present for the cap's period (hle_framecap.c), for a game whose time follows the clock
+env	DM_FRAME_CAP_MODE=pace
+# The 921 shader pairs of shader_drawn.tsv compiled before play, once per driver, and any other as soon as the game sets it: the first visit to a place held the picture for 3 to 9 s
+env	DM_VK_PROGRAM_PREP=1
+env	DM_VK_PROGRAM_AHEAD=1
+# The 3D scene at 45 percent of the game's size; texts and menus stay sharp, and the pause menu has the finer steps. Measured on a Snapdragon 8 Gen 2 with its GPU at 401 MHz, outdoors beside the
+# professor (2,943 draws a frame, the heaviest view found), with the two rows after this one: GPU 16.0 ms a frame and 1 dropped of 300 at 50%, 16.6 and 2 to 8 at 55%, 16.8 and 4 to 6 at 60%.
+# Walking and turning there at 50%: 11 dropped of 2,400. With Super resolution (below) 45% looks nearly as 50% does, enlarged three times too, and 40% has rougher edges; the first minute
+# after loading costs about 1 ms more than later. Then, with the exposure every fourth frame (below): 50% GPU 15.9 ms and 4 dropped of 300, 45% 15.0 and none
+env	DM_VK_RES_SCALE=45
+# The game's antialiasing (FXAA) draws the small picture enlarged into the window. Told the game's size it stepped a quarter of a texel and every edge stayed a stair; named here it gets the
+# small picture's real size (no cost), and Super resolution (the pause menu's Game tab, on from the start at Sharpness 50) takes its place: smoother and clearer, 0.2 to 0.3 ms of the GPU
+env	DM_VK_UP_FS=ed5f4c6386ca621d
+setting	sr=1
+setting	sharpness=50
+# 16 submissions in flight instead of 6: the game cuts a frame into about 11, so the replay waited for the GPU inside the frame and the GPU then ran dry (busy 86%). The same view at 60%:
+# 20.4 ms a frame -> 17.6, dropped 66 to 76 of 300 -> 18 to 22, the GPU 99% busy, the picture the same; 50 MB more memory
+env	DM_VK_SUB_SLOTS=16
+# No ambient occlusion: its two passes (the occlusion, the blur) become a clear to "nothing hidden". 0.5 ms of the GPU's 17.3; the corners of the blocks are a little lighter
+env	DM_VK_FS_WHITE=45afc24df093ab72,85446a6753300fc8
+# Turnip draws every pass straight to memory instead of tile by tile: this game cuts a frame into about 45 passes with 100 full barriers between them, so a pass seldom repays its
+# tiles. The same cave: GPU 14.6 ms a frame instead of 16.1, the shadow map 1.4 instead of 2.6 ms
+env	TU_DEBUG=sysmem
+# The game's next frame does not wait for the frame before to be replayed: the replay takes 5.5 ms, and a frame started only after it missed the display's tick again and again.
+# The same cave: 5 dropped frames of 300 instead of 20, the picture whole while the camera turned (12 pictures)
+env	DM_NVN_ACQ_REPLAYED=0
+# The automatic exposure (clear, count the brightness of 1920x1080 pixels, mean) every fourth frame: 1 ms of the GPU's 15 each time. Dropped frames
+# 13 -> 5 of 300 every second frame, 11 -> 4 from there to every fourth, brightness steady
+env	DM_VK_HALF_CS=8699f06477786c99,2118ab534fac88c6,d0c17f1fff8e5db5
+env	DM_VK_HALF_CS_EVERY=4
+# The game reads a 30x16 picture back from the GPU every 60th frame and stood still about 20 ms each time (one or two dropped frames a second): copied ahead, read without a wait
+env	DM_NVN_READ_AHEAD=1
+# A fourth picture for the display: with three, one was missing again and again while the others waited for their time. Walking through the first cave, three runs each: 10, 15 and 18
+# dropped frames of 300 instead of 22, 40 and 44; standing at the owl 1 to 2 instead of 2 to 8
+env	DM_VK_SWAP_IMAGES=4
+env	DM_FPS_CHOICE=1
+env	DM_FPS_TARGET=60
