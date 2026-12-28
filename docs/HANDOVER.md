@@ -30,6 +30,7 @@ Read in this order:
 | Performance overlay as MangoHud makes it, then with levels of detail, its font and more readings | d96aabac, 7a4199ba | every level, up to HARVESTELLA's title, while charging |
 | Doodle Games Bundle holds 30 fps when 30 is chosen | 10ad1110 | 33.3 ms a frame at 30 and 16.7 ms at 60, in both games' menus; in pull requests 967 and 968 since 2026-12-28 |
 | Switch 2 games: engine in `switch2/`, porter and both apps; Pokémon Pokopia | merge of `feat/switch2-games` | Odin 2 Mini: the beginning at 60 fps; what is open stands in FORK_STATUS.md, Open |
+| Switch 2 games: fewer barriers around compute work, cheaper waits and sleeps; Pokémon Pokopia uses them | `perf/compute-barriers`, `perf/short-sleep-switch2`, `perf/pokopia-power` | Odin 2 Mini: 5.3 W at 60 fps in the first cave, picture and recorded sound right; a session of an hour not played (FORK_STATUS.md, Open) |
 | 42 pull requests to the original project (928-969), 8 closed that had no failing case to show | | see below |
 
 ## To do
