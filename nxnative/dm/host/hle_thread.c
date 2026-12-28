@@ -813,7 +813,10 @@ void dm_guest_sleep_ns(int64_t ns) {
         return;
     }
     thr_t *me = pthread_getspecific(g_keythr); if (me) me->sleeping = 1;
-    sleep_precise(now_ns() + (uint64_t)ns);
+    // Under 100 us one plain nanosleep, as sleep_precise's last step: it returns at once within 20 us of the end, so a SleepThread(20000) did not sleep at all and a loop polling
+    // with it kept a core busy (nxnative 7ce52bbc)
+    if (ns < 100000) { struct timespec ts = {0, (long)ns}; nanosleep(&ts, 0); }
+    else sleep_precise(now_ns() + (uint64_t)ns);
     if (me) me->sleeping = 0;
 }
 int svc_thread(int num, uint64_t *regs) {
