@@ -50,3 +50,10 @@ env	DM_NVN_READ_AHEAD=1
 env	DM_VK_SWAP_IMAGES=4
 env	DM_FPS_CHOICE=1
 env	DM_FPS_TARGET=60
+# Turnip keeps its low-resolution depth right by itself: without the touches for Qualcomm's driver 59 full barriers a frame instead of 99, GPU 10.93 -> 10.75 ms in the first cave,
+# the picture the same
+env	DM_VK_LRZ_TOUCH=0
+# Waiting threads sleep at once, and a sleep is one system call: CPU 206 -> 199 % of a core with the row above, dropped frames the same. The power did not change measurably
+# (5.6 and 5.4 W, six turns each, the spread larger than the difference)
+env	DM_SVC_SPIN=0
+env	DM_SLEEP_ONCE=1
