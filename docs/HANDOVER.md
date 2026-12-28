@@ -26,21 +26,20 @@ Read in this order:
 | Three power switches (skip unused buffers, one-step output, sleep while waiting) and the pause menu's Power tab | b168409b, 9b3e1354, dd0c6691, c306e050 | they work; the watts are not measured |
 | The same switches in the Mac app | fb6eccf4 | not a device matter |
 | Performance overlay as MangoHud makes it, then with levels of detail, its font and more readings | d96aabac, 7a4199ba | every level, up to HARVESTELLA's title, while charging |
-| Doodle Games Bundle holds 30 fps when 30 is chosen | 10ad1110 | 33.3 ms a frame at 30 and 16.7 ms at 60, in both games' menus |
+| Doodle Games Bundle holds 30 fps when 30 is chosen | 10ad1110 | 33.3 ms a frame at 30 and 16.7 ms at 60, in both games' menus; in pull requests 967 and 968 since 2026-12-28 |
 | 42 pull requests to the original project (928-969), 8 closed that had no failing case to show | | see below |
 
 ## To do
 
 Best first. **Ask** marks what needs the owner's yes before you begin.
 
-1. **Two pull requests lack the 30 fps fix.** `pr/doodle-games-bundle` (967) and `pr/profile-apps` (968, on top of it) have the profile without `fps_ceiling 30`, so their Frame rate choice does nothing. Bring over 10ad1110: the `fps_ceiling` row of `game.tsv` and the corrected frame rate notes in `android.tsv` and the game's page. **Ask** before pushing to an open pull request.
-2. **The overlay is not seen in these cases:** a 3D scene; on battery, where power, time left and energy per frame appear; the Full level on another device than the Odin 2 Mini (which readings a device gives is in `log.txt`, `[perf] overlay readings`; the Odin 2 Mini keeps the GPU clock from apps).
-3. **Doodle God and Doodle Mafia at 30 fps in play:** only the logo film was compared with 60. If the game runs slower, the ceiling is wrong for it and the choice must go.
-4. **The power switches have no measured gain.** They stay off by default until one is shown (Sleep while waiting is on in FINAL FANTASY VI by its profile). It needs runs on battery in one scene, the `[perf] power` lines in `log.txt`, switch on against off. **Ask:** the owner put battery measurements off.
-5. **Apps built before a core change** get it with `python -m porter host --package <app> --device <serial>`, which keeps saves and settings. It refuses when the profile or the rewriter changed; then the game is ported again. Both Doodle apps are such a case since 10ad1110. `CLAUDE.local.md` says which app has which build. **Ask** before every install.
-6. **Not offered to the original project yet:** the overlay with levels, the power switches with their tab. **Ask** whether to. The Mac app and the owner's own defaults stay here.
-7. **Pull request 901** (a folder of more than 2,048 files under a mod) still needs a run on a device; the unit test's before and after are posted.
-8. The older open points are in FORK_STATUS.md, Open.
+1. **The overlay is not seen in these cases:** a 3D scene; on battery, where power, time left and energy per frame appear; the Full level on another device than the Odin 2 Mini (which readings a device gives is in `log.txt`, `[perf] overlay readings`; the Odin 2 Mini keeps the GPU clock from apps).
+2. **Doodle God and Doodle Mafia at 30 fps in play:** only the logo film was compared with 60. If the game runs slower, the ceiling is wrong for it and the choice must go.
+3. **The power switches have no measured gain.** They stay off by default until one is shown (Sleep while waiting is on in FINAL FANTASY VI by its profile). It needs runs on battery in one scene, the `[perf] power` lines in `log.txt`, switch on against off. **Ask:** the owner put battery measurements off.
+4. **Apps built before a core change** get it with `python -m porter host --package <app> --device <serial>`, which keeps saves and settings. It refuses when the profile or the rewriter changed; then the game is ported again. Both Doodle apps are such a case since 10ad1110. `CLAUDE.local.md` says which app has which build. **Ask** before every install.
+5. **Not offered to the original project yet:** the overlay with levels, the power switches with their tab. **Ask** whether to. The Mac app and the owner's own defaults stay here.
+6. **Pull request 901** (a folder of more than 2,048 files under a mod) still needs a run on a device; the unit test's before and after are posted.
+7. The older open points are in FORK_STATUS.md, Open.
 
 ## Pull requests
 
