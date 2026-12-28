@@ -257,6 +257,7 @@ DM_SHARED_FONT	str		porter	?	hle_sdk16.c	the standard shared font the player cho
 DM_SHARED_FONT_EXT	str		porter	?		the Nintendo extension shared font the porter made (nintendo_ext.ttf)
 DM_SHOW_FPS	int		debug,ios	?	front_ios.m	
 DM_SLEEP_BT	float		debug	?	hle_thread.c	
+DM_SLEEP_ONCE	bool	0	profile	live	hle_thread.c	a guest sleep is one system call instead of four or five shorter and shorter ones: fewer wake-ups for a game that polls with SleepThread, each sleep ends some 50 us late
 DM_SLOWFRAME	str		debug	start	hle_nvn.c	one `[slowframe]` line per dropped frame with a breakdown (frame, work, NVN, wait, thread and process CPU)
 DM_SPIN	bool		debug	?	hle_thread.c	
 DM_SPIN_POLL	str		debug	?	hle_thread.c	
