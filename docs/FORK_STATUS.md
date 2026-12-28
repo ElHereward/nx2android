@@ -1,6 +1,6 @@
 # Status of this fork
 
-What the `dev` branch holds beyond the original project (shirai91/nx2android, `main` at f600f8e, version 0.5.0), for whoever works on it next. The rules are in [AGENTS.md](../AGENTS.md). State of 2026-12-26; check a detail against the code before you rely on it, and update this file with your change.
+What the `dev` branch holds beyond the original project (shirai91/nx2android, `main` at f600f8e, version 0.5.0), for whoever works on it next. The rules are in [AGENTS.md](../AGENTS.md). State of 2026-12-28; [HANDOVER.md](HANDOVER.md) has the last stretch of work and what to do next. Check a detail against the code before you rely on it, and update this file with your change.
 
 ## Ports made or finished here
 
@@ -110,7 +110,7 @@ Odin 3 = AYN Odin 3 (Adreno 830, Android 15), Thor = AYN Thor (Adreno 740, Andro
 
 ## Pull requests to the original project
 
-State of 2026-12-26, 15:00 UTC: 70 open, all without conflicts with its `main` (edb8b502), no review yet on 928-969. Read the live state with `gh pr list --repo shirai91/nx2android --author @me` first. Each branch is `pr/*` in the fork, based on `upstream/main`; `dev` holds the same changes and stays the base for builds.
+State of 2026-12-28: 70 open, all without conflicts with its `main` (edb8b502), no review yet on 928-969. Read the live state with `gh pr list --repo shirai91/nx2android --author @me` first. Each branch is `pr/*` in the fork, based on `upstream/main`; `dev` holds the same changes and stays the base for builds.
 
 - **Order.** A stacked one carries its base's commits; when the base is merged, rebase it to its own commit:
 
@@ -127,8 +127,8 @@ State of 2026-12-26, 15:00 UTC: 70 open, all without conflicts with its `main` (
 - **Rebasing a profile:** README.md and docs/PORT_CHECKLIST.md conflict with every new game. Take `main`'s, put the game's checklist line in, run `python docs/gen_tables.py`.
 - **943 and 907** both bring the jump islands: rebase 907 if 943 goes in first. **955** needs a line for the second patch area once 943 is in and one for 32-bit modules once 879 is (`in_patch` and `parked_below` in `dev`).
 - **What the maintainer wants:** a preventive fix only with a case that fails on `main`, so send a before/after log from the start. 892, 893 and 895-900 were closed for want of one and stay in `dev`.
-- **Owed:** a device run for 901 (a mod folder with more than 2,048 files; its unit test's before/after is posted). The branches rebuilt on 2026-12-26 (857, 957, 880-884, 887-889, 908) pass the tests on macOS and compile for Android; they were not run on a device again. 928-969 were tested inside `dev`'s builds, not branch by branch.
-- **Checks that were red for a real reason,** all in tests and on Windows only: 933, 944, 955, 956, 960, 966 and 969. They are corrected there and in `dev` (2026-12-26); their new runs were not seen yet.
+- **Owed:** `fps_ceiling 30` in 967 and 968 (10ad1110 in `dev`: without it their Frame rate choice does nothing); a device run for 901 (a mod folder with more than 2,048 files; its unit test's before/after is posted). The branches rebuilt on 2026-12-26 (857, 957, 880-884, 887-889, 908) pass the tests on macOS and compile for Android; they were not run on a device again. 928-969 were tested inside `dev`'s builds, not branch by branch.
+- **Checks that were red for a real reason,** all in tests and on Windows only: 933, 944, 955, 956, 960, 966 and 969. They are corrected there and in `dev` (2026-12-26), and Windows is green in all of them since.
 - **"The job was not acquired by Runner"** on macOS is GitHub's shortage of machines, not the code.
 - **Held back:** profiles that were only started, not played (GRANDIA and GRANDIA II, Super Mario 64, Sunshine and Galaxy, Diablo III, BLUE REFLECTION, Tactics Ogre, FINAL FANTASY TACTICS, Tetris Effect, Trails in the Sky 1st Chapter); what waits for 804 (Vulkan for 32-bit games); `pr/porter-device-logs`.
 
