@@ -16,11 +16,9 @@
 // each index folder is looked up by name instead. Without that the host reported no DLC and the game ran on without it (issue #688: Pokémon Legends: Z-A's side missions
 // then ask to buy Mega Dimension, which it decides from the index-2 mount and its keyfile.dat)
 enum { AOC_MAX = 2000 };
-static int g_aoc[AOC_MAX], g_naoc = -1;
+static int g_aoc[AOC_MAX], g_naoc;
 static int aoc_int_cmp(const void *a, const void *b) { return *(const int *)a - *(const int *)b; }
-static void aoc_load(void) {
-    if (g_naoc >= 0) return;
-    g_naoc = 0;
+static void aoc_scan(void) {
     const char *e = getenv("DM_AOC_OWNED"), *dir = getenv("DM_AOC_DIR"); const char *why = "no DM_AOC_DIR";
     if (e && !strcmp(e, "0")) why = "DM_AOC_OWNED=0";
     else if (dir && *dir) {
@@ -42,6 +40,9 @@ static void aoc_load(void) {
     for (int i = 0; i < g_naoc; i++) snprintf(list + strlen(list), sizeof list - strlen(list), "%s%d", i ? "," : "", g_aoc[i]);
     LOG("aoc: reporting %d add-on contents {%s} (%s)", g_naoc, list, why);
 }
+// Threads that ask while the first query still reads the folder wait for its list: before, they saw it empty or half filled, or read the folder a second time and
+// every DLC was listed twice (nxnative 685b7007)
+static void aoc_load(void) { static pthread_once_t once = PTHREAD_ONCE_INIT; pthread_once(&once, aoc_scan); }
 // On the big host stack: the first query lists DM_AOC_DIR and logs, a few KB, and Digimon Story Cyber Sleuth asks from a thread with little stack left (SIGBUS in __vfprintf
 // under aoc_load, a store right below a page of the guest thread's stack)
 HLE_FORCE_BIG("_ZN2nn3aoc17CountAddOnContentEv", "add-on content count: length of the owned index list (DM_AOC_DIR)", int, h_aoc_Count, void) { aoc_load(); return g_naoc; }
