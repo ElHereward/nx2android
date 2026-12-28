@@ -1,6 +1,6 @@
 # Handover
 
-For the agent that takes over this fork. State of 2026-12-28, `dev` at 6156c614 plus this file. It says what the last stretch of work did, what is left, and where to look; it is not a second rule book.
+For the agent that takes over this fork. State of 2026-12-28, `dev` at 3bff0bb4 plus this file. It says what the last stretch of work did, what is left, and where to look; it is not a second rule book.
 
 Read in this order:
 
@@ -12,8 +12,9 @@ Read in this order:
 
 ## Where things stand
 
-- `dev` is clean and pushed to `origin`. On 2026-12-27 all its tests passed on macOS (about 1,120, some skipped).
-- Nothing is half done in a branch. `git branch --no-merged dev` lists many: `pr/*` are the pull requests to the original project, `worse/*` the native 32-bit way kept on purpose, `test/*` and `wip/*` are never merged, `feat/slow-cores` and `perf/yield-timed-polls` showed no gain. `dev` holds what they were made for. Delete none.
+- `dev` is clean; `git status -sb` says whether it is pushed. On 2026-12-27 all its tests passed on macOS (about 1,120, some skipped).
+- **Three branches wait and are not in `dev`:** `fix/aoc-list-once` and `fix/short-sleep` (finished), `fix/movie-second-stream` (unfinished). See To do, 1. They were made on the owner's Mac and are on GitHub only if someone pushed them since (`git branch -r`).
+- `git branch --no-merged dev` lists many more: `pr/*` are the pull requests to the original project, `worse/*` the native 32-bit way kept on purpose, `test/*` and `wip/*` are never merged, `feat/slow-cores` and `perf/yield-timed-polls` showed no gain. `dev` holds what they were made for. Delete none.
 - The worktrees of `feat/mac-app`, of `docs/render-scale-design` and of the Turnip driver are left alone unless the owner says otherwise.
 
 ## Done from 2026-12-26 to 2026-12-28
@@ -33,13 +34,27 @@ Read in this order:
 
 Best first. **Ask** marks what needs the owner's yes before you begin.
 
-1. **The overlay is not seen in these cases:** a 3D scene; on battery, where power, time left and energy per frame appear; the Full level on another device than the Odin 2 Mini (which readings a device gives is in `log.txt`, `[perf] overlay readings`; the Odin 2 Mini keeps the GPU clock from apps).
-2. **Doodle God and Doodle Mafia at 30 fps in play:** only the logo film was compared with 60. If the game runs slower, the ceiling is wrong for it and the choice must go.
-3. **The power switches have no measured gain.** They stay off by default until one is shown (Sleep while waiting is on in FINAL FANTASY VI by its profile). It needs runs on battery in one scene, the `[perf] power` lines in `log.txt`, switch on against off. **Ask:** the owner put battery measurements off.
-4. **Apps built before a core change** get it with `python -m porter host --package <app> --device <serial>`, which keeps saves and settings. It refuses when the profile or the rewriter changed; then the game is ported again. Both Doodle apps are such a case since 10ad1110. `CLAUDE.local.md` says which app has which build. **Ask** before every install.
-5. **Not offered to the original project yet:** the overlay with levels, the power switches with their tab. **Ask** whether to. The Mac app and the owner's own defaults stay here.
-6. **Pull request 901** (a folder of more than 2,048 files under a mod) still needs a run on a device; the unit test's before and after are posted.
-7. The older open points are in FORK_STATUS.md, Open.
+1. **Five fixes found in nxnative and the original project on 2026-12-28.** The owner stopped the work on them that day: **ask** before you go on. What each one is about stands in FORK_STATUS.md, Check of the original projects. All were found by reading; no game here is known to fail by them, and none has run on a device or been built for Android.
+
+| Fix | Branch | State |
+|---|---|---|
+| DLC list read once when several threads ask (nxnative 685b7007) | `fix/aoc-list-once`, 79f96c4f | done; `tests/test_aoc_list_once.py` fails on the old code |
+| SleepThread of 20 us sleeps (from 7ce52bbc, only this part) | `fix/short-sleep`, 8a17ac49 | done; `tests/test_short_sleep.py` fails on the old code |
+| A film decoder used again after Stop (b57cc4ed, 289df28a) | `fix/movie-second-stream`, 9aec4e1f | code written, **not compiled, no test** |
+| SyncWait on a fence recorded but not submitted (94043e4b) | none | not begun |
+| No black clear when the picture covers the screen (the original's pull request 911) | none | not begun |
+
+   - **Film decoder, left to do:** compile it, and write a test that runs the real `md_reset`, Stop, Reset, Configure and SendInputBufferForDecode with a stubbed codec: a second film gets its own size after Stop; Configure without a size leaves it to the key frame; Configure holds `dmu` while it touches the H.264 decoder; a packet sent after Stop is not decoded and its index comes back once. On a device: a game that plays two films in a row.
+   - **Fence, how to do it here:** nxnative's patch does not fit as it is. Mark the sync in `nvnCommandBufferFenceSync` (hle_nvn.c) as recorded, a new value of `sync_t.fenced` (nvn_obj.h), only when its magic is intact. `sync_replay_fence` then sets it as before, but must store `fence` first and `fenced` with release, and SyncWait must read it with acquire. SyncWait on a recorded sync: with replay on the game's thread answer FAILED, since a submit would have fenced it. With `DM_NVN_ASYNC` it may be submitted and not replayed yet: wait with `nvn_jobs_wait_queued` first, answer TIMEOUT_EXPIRED if that runs out (-1) and FAILED only if the queue is empty and it is still recorded. Leave the never-fenced case and `DM_NVN_UNFENCED_SIGNALLED` alone. It changes when games wait, so check the frame rate of a game with `DM_NVN_ASYNC=1` on a device (FINAL FANTASY Resonance once aborted here on a TIMEOUT).
+   - **Clear, how to do it here:** in `present_window` (gfx_vk_present.c), the blit path: skip `vkCmdClearColorImage` and the transfer barrier after it when `dx <= 0 && dy <= 0 && dx + dw >= width && dy + dh >= height` of `g_sext`. Keep both for every other picture (letterbox, the band above the gamepad). Look at a 16:9 and a letterboxed picture on a device; the gain is not measured anywhere.
+   - **At the end:** all tests, `porter host` or a build for Android, then merge each branch into `dev` with `--no-ff`, and note them in FORK_STATUS.md (Core changes) and here.
+2. **The overlay is not seen in these cases:** a 3D scene; on battery, where power, time left and energy per frame appear; the Full level on another device than the Odin 2 Mini (which readings a device gives is in `log.txt`, `[perf] overlay readings`; the Odin 2 Mini keeps the GPU clock from apps).
+3. **Doodle God and Doodle Mafia at 30 fps in play:** only the logo film was compared with 60. If the game runs slower, the ceiling is wrong for it and the choice must go.
+4. **The power switches have no measured gain.** They stay off by default until one is shown (Sleep while waiting is on in FINAL FANTASY VI by its profile). It needs runs on battery in one scene, the `[perf] power` lines in `log.txt`, switch on against off. **Ask:** the owner put battery measurements off.
+5. **Apps built before a core change** get it with `python -m porter host --package <app> --device <serial>`, which keeps saves and settings. It refuses when the profile or the rewriter changed; then the game is ported again. Both Doodle apps are such a case since 10ad1110. `CLAUDE.local.md` says which app has which build. **Ask** before every install.
+6. **Not offered to the original project yet:** the overlay with levels, the power switches with their tab. **Ask** whether to. The Mac app and the owner's own defaults stay here.
+7. **Pull request 901** (a folder of more than 2,048 files under a mod) still needs a run on a device; the unit test's before and after are posted.
+8. The older open points are in FORK_STATUS.md, Open.
 
 ## Pull requests
 
