@@ -107,6 +107,7 @@ Odin 3 = AYN Odin 3 (Adreno 830, Android 15), Thor = AYN Thor (Adreno 740, Andro
 - **Frame rate choice for games with a host frame step** (2026-12-23, `fps_state_choice` in `hle_nvn.c`): Breath of the Wild follows the pause menu's 30 / 60.
 - **A poll that looks at an event between its yields** gets the back-off (2026-12-23, `hle_thread.c`): Super Mario Sunshine's intro film on the Thor took 155 % of a core before and 99 % after, 77 % with its profile's `DM_YIELD_BACKOFF=250:200`.
 - **Host:** thread handle races, file reads with options, the guest object map, socket event descriptors, cache storage limit, an empty text after a cancelled software keyboard, launch parameters for a program ported without its launcher (`DM_LAUNCH_PARAMS`: text, or 32-bit numbers with the app's language among them), a sleep in loops that wait by the clock (`DM_TICK_NAP`).
+- **Save sync, the first save** (2026-12-28): a save written before the watching thread ran was taken for an old one and reached the folder only with the next save or on leaving. Seen as a test that failed 8 of 24 times on a busy computer, none of 24 since; not run on a device.
 
 ## Pull requests to the original project
 
