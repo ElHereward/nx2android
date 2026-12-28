@@ -1,5 +1,26 @@
 # Pokémon Pokopia (`0400A3A01EE4C000`)
 
+![Pokémon Pokopia](../../../../../docs/images/pokemon-pokopia.jpg)
+
+## On Android
+
+**Work in progress: it plays.** `python -m porter port <folder>`, or the app, as for a Switch game; the Switch 2 engine is chosen by itself.
+
+- **Game version:** 2.0.1 (update v655360) with its DLC.
+- **Tested on:** AYN Odin 2 Mini (Adreno 740, its GPU held at 401 MHz, Turnip v27.0.0-R4-patch): a new game through the first cave to the professor outdoors. Picture, recorded sound, input, saving and loading are right. Nothing after that was played.
+- **Frame rate:** 60 fps, 0 to 2 dropped frames of 300 in that stretch; the pause menu has 30 fps.
+- **Picture:** the 3D scene at 45 % of the game's size with Super resolution and Sharpness; texts and menus stay sharp. A faster device can take more (pause menu, 3D resolution). Ambient occlusion is off.
+- **Power:** 6.7 to 8 W at 60 fps and 5.5 to 6.3 W at 30, read while charging. Not measured on battery.
+- **Zero FG** (pause menu, off by default): repeats a shifted picture between two frames, to try how it feels. The frame counter does not count it.
+
+### Quirks
+
+- The first start after an install prepares shaders for a little over a minute, once per driver.
+- Only the shaders that play has asked for are packed (`shaders seen` in [`android.tsv`](android.tsv)). In a place nobody has been to something may not be drawn; the app keeps each shader it lacks, and the next port with the device connected adds them.
+- The game is large in memory: after HOME, Android ended it within 3 to 9 seconds on the Odin 2 Mini. Save before leaving it.
+
+The rest of this page is the port log of nxnative, for the Mac.
+
 A Switch 2 game: update v655360 (the title screen says Ver. 2.0.1), SDK 20.5.25 built for the Switch 2 (`Ounce`). Koei Tecmo's KTGL engine on NVN2, modules `main`, `subsdk0` (WebM movies) and `sdk`. **Plays on the Mac**: the opening, the character choice and the first area's tutorial at about 60 fps, including 31 minutes of the user's playtest with no GPU error and no crash. A save from an earlier run loads and continues. No IPA has been built.
 
 ## What it needs

@@ -37,7 +37,7 @@ def _parser():
                     help='multithread replay: the game\'s Vulkan commands are recorded on a thread of their own (DM_VK_MT_REPLAY=1 in env.txt), for a game whose replay '
                          'thread holds its frame rate back; it needs a port again (or env.txt edited) to turn off')
     po.add_argument('--seen-shaders', action='store_true',
-                    help="translate only the shaders play has asked for so far (the profile's shader_seen.tsv) and the ones captured on the device, for a game with far more "
+                    help="(as the profile's row 'shaders seen') translate only the shaders play has asked for so far (the profile's shader_seen.tsv) and the ones captured on the device, for a game with far more "
                          'shaders than it draws with; the app captures any other it meets, and the next port adds it')
     po.add_argument('--vulkan-driver', default=None, metavar='FILE',
                     help='an arm64 Vulkan driver library (.so, such as Mesa\'s Turnip for Adreno) to pack in the APK and use instead of the device\'s own driver '

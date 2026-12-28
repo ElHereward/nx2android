@@ -18,7 +18,7 @@ def user_dir():
 
 
 def engine_copy(bundle, image):
-    """The engine (bundle/nxnative) copied to <user dir>/engine, once for each AppImage (packaging/build_appimage.py) → the copy's nxnative folder.
+    """The engines (bundle/nxnative, bundle/switch2) copied to <user dir>/engine, once for each AppImage (packaging/build_appimage.py) → the copy's nxnative folder.
     An AppImage is a read-only mount at a new /tmp/.mount_* path each launch: the .NET builds write obj/ beside their projects, and the host build
     (dm/android/build.py) rebuilds every object when its include paths change. The copy (about 15 MB) is writable and keeps one path"""
     try: st = Path(image).stat(); key = f'{(bundle / "VERSION").read_text().strip()}\n{st.st_size}\n{st.st_mtime_ns}\n'
@@ -30,6 +30,7 @@ def engine_copy(bundle, image):
     tmp = dst.with_name(f'engine.{os.getpid()}.partial'); shutil.rmtree(tmp, ignore_errors=True)
     # without the bundle's file times: a new copy is newer than the objects an older AppImage's port left, so the host build compiles them again
     shutil.copytree(bundle / 'nxnative', tmp / 'nxnative', copy_function=shutil.copy)
+    if (bundle / 'switch2').is_dir(): shutil.copytree(bundle / 'switch2', tmp / 'switch2', copy_function=shutil.copy)
     (tmp / 'KEY').write_text(key or '')
     shutil.rmtree(dst, ignore_errors=True)
     try: tmp.rename(dst)

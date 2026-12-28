@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from porter.driver import library as driver_lib
-from porter import config, datapack, dumps, nup, fpslocker, install, mods, nso_zbic, paths, profiles, product_cache, romfs_pack, toolchain
+from porter import config, datapack, dumps, nup, fpslocker, install, mods, nso_zbic, paths, profiles, product_cache, romfs_pack, switch2, toolchain
 from porter.adb import NO_ADB, Adb, AdbError
 from porter.paths import DM, NXNATIVE
 from porter.upstream import BuildError, PROG, android_profile, game, nacp, nsp, profile_guess, say, trinity, uepak
@@ -308,10 +308,6 @@ def scan(folder, keys, only=None):
     return app, fam
 
 
-def switch2(app):   # why a Switch 2 game (title IDs 0400…) cannot be ported yet, '' for a Switch game
-    return ('a Switch 2 game: porter reads its files, but the shader translator and the host have no NVN2 (its graphics interface) yet' if app >> 56 == 4 else '')
-
-
 def nup_only(folder, only=None):   # every dump to be read is a NUP container, whose files are not encrypted
     if only is not None: return nup.is_nup(only)
     return nup.find(folder) is not None and not any(f.is_file() and f.suffix.lower()[1:] in dumps.EXTS for f in folder.iterdir())
@@ -328,13 +324,13 @@ def inspect(folder, keys=None):
     dump) from its NCA headers"""
     p = Path(folder).expanduser().resolve()
     app, fam = scan(p if p.is_dir() else p.parent, keys or config.load().get('keys'), only=None if p.is_dir() else p)
+    if switch2.is_title(app): return switch2.inspect(app, fam)
     g, ap = profiles.by_title(app)
     files = [fam['base'], *(p for _, p in fam['updates']), *(p for _, _, p in fam['dlc'])]
     info = dict(title_id=f'{app:016X}', base=fam['base'].name, updates=[{'version': f'v{v}' if v is not None else None, 'file': p.name} for v, p in fam['updates']],
                 dlc=[{'title_id': f'{t:016X}', 'file': p.name} for t, _, p in fam['dlc']], profile=None, android=None, versions=[], pack=None, supported=False, reason='',
                 compressed=[p.name for p in files if dumps.compressed(p)])   # NSZ / XCZ: decompressed during the port into the build folder's tmp/, deleted once extracted
     info['experimental'] = not (g and ap)   # a port can still be tried: porter port --experimental
-    if why := switch2(app): info.update(reason=why, experimental=False); return info
     if not g:
         info['reason'] = f'no game profile for {app:016X}: this game is not supported yet (an experimental port surveys it and guesses a profile; it may not start)'
         return info
@@ -441,6 +437,8 @@ class Port:
         # PYTHONUTF8: the engine's tools write their tables with open() and no encoding, which is the ANSI code page on Windows (shader_split.py's "→" failed)
         self.env = dict(os.environ, J=str(o.jobs), PYTHONIOENCODING='utf-8', PYTHONUTF8='1', DOTNET_CLI_TELEMETRY_OPTOUT='1')
 
+        app, fam = scan(o.folder, o.keys, only=getattr(o, 'dump', None))
+        if switch2.is_title(app): return switch2.port(self, app, fam)
         try:
             self.inputs()
             PROG.plan(1 + len(self.versions) + bool(self.fam['dlc']) + bool(o.firmware and self.ap.sysdata) + bool(o.fps60) + bool(o.mods) + 6 + bool(o.install))   # nx_extract, the versions, the DLC, the system data, 60 fps, mods, rewrite / split / Vulkan shaders / host / APK / data, install (unpack adds its own)
@@ -488,7 +486,6 @@ class Port:
         if nsp.PROGRAM:
             if self.fam.get('nup'): raise BuildError('--program reads NSP / XCI dumps only, not a NUP container')
             self.app += nsp.PROGRAM; say(f'program {nsp.PROGRAM} of the application: title ID {self.app:016X}')
-        if why := switch2(self.app): raise BuildError(f'{self.app:016X} is {why}')
         tid = f'{self.app:016X}'
         self.work = o.folder / f'{tid}_build'
         g, ap = profiles.by_title(self.app)
@@ -1562,5 +1559,6 @@ class Port:
                         romfs_at=self.o.romfs_at, romfs_push=self.o.romfs_push)
 
 
-def emit_result(r):   # the last JSON event of a port (the GUI's done screen); a summary line in the other modes
+def emit_result(r):   # the last JSON event of a port (the GUI's done screen); a summary line in the other modes. None: the Switch 2 porter has sent its own
+    if r is None: return
     if PROG.mode == 'json': PROG._json({'ev': 'result', **r})

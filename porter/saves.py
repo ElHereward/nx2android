@@ -124,7 +124,7 @@ def _zipped(src, tmp, title_id=''):
         return src
     if not src.is_dir(): raise BuildError(f'{src}: not a folder or a .zip')
     if not any(p.is_file() for p in src.rglob('*')): raise BuildError(f'{src}: no files in it')
-    own = any(p.is_dir() and re.fullmatch(r'01[0-9A-Fa-f]{14}', p.name) for p in src.iterdir())
+    own = any(p.is_dir() and re.fullmatch(r'0[14][0-9A-Fa-f]{14}', p.name) for p in src.iterdir())
     top = '' if own or not title_id else title_id + '/'
     out, device = Path(tmp) / 'save.zip', Path(str(src) + '.device')
     with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, strict_timestamps=False) as z:

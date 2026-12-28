@@ -1,7 +1,10 @@
 # Pokemon Pokopia on Android (keys in docs/ARCHITECTURE.md "Game profiles on Android"). A Switch 2 game (NVN2, Ampere shaders, SDK 20.5.25 Ounce, Koei Tecmo's KTGL) packed from its NUP.
 # Played on an AYN Odin 2 Mini (Adreno 740, its GPU held at 401 MHz) from a new game through the first cave to the professor outdoors: picture, sound, input, saving and loading right.
-# 131,426 shaders, about 8,159 of them seen in play (shader_seen.tsv): port it with --seen-shaders; the app captures any other it meets and the next port adds it.
-status	experimental
+# 131,470 shaders, about 8,200 of them seen in play (shader_seen.tsv): only those are packed (the row shaders), since all of them take hours and several GB. A place nobody has been to may
+# draw something without its shader; the app captures each one it lacks, and the next port adds it.
+status	wip
+tested	AYN Odin 2 Mini (Adreno 740): a new game up to the professor outdoors, 60 fps
+shaders	seen
 package	org.nx2a.pokopia
 orientation	landscape
 # Handheld mode: the game then targets the handheld resolution instead of the docked one on a 1080p screen (as Donkey Kong Bananza and Welcome Tour)

@@ -118,10 +118,5 @@ class NupTest(unittest.TestCase):
         self.box(); self.box(name='Second.nup')
         with self.assertRaisesRegex(BuildError, 'more than one NUP'): pipeline.scan(self.root, None)
 
-    def test_a_switch_2_game_says_why_it_cannot_be_ported(self):
-        a = 0x0400000000AAA000; self.box([(a, nup.UPDATE, 65536, GAME, {})])
-        info = pipeline.inspect(self.root)
-        self.assertEqual((info['title_id'], info['supported'], info['experimental']), (f'{a:016X}', False, False)); self.assertIn('NVN2', info['reason'])
-
 
 if __name__ == '__main__': unittest.main()

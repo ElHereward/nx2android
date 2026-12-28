@@ -5,6 +5,7 @@
 #   tested       <version> <device>: what the status was checked on
 #   package      the app's package name (default org.nx2a.t<title ID in lowercase>: a package name's parts start with a letter)
 #   orientation  landscape (default) | any
+#   shaders      seen: only the shaders of the profile's shader_seen.tsv (what play has asked for) and those captured on the device, for a game with far more than it draws with
 #   requires     device features, separated by spaces: bcn (BC texture compression)
 #   sysdata      system data titles the game reads from the console's firmware, 16-digit hex title IDs separated by spaces (0100000000000802: MiiModel, the Mii heads Mario Kart 8 Deluxe builds);
 #                porter extracts each from the player's firmware dump (--firmware) into the data pack, and the host mounts it in place of its stand-in
@@ -31,7 +32,7 @@ SETTINGS = {'overlay': ('0', '1'), 'rumble': ('0', '1'), 'docked': ('0', '1'), '
             'render_scale': ('100', '85', '75', '67', '60', '50', '45', '40')}                                    # 3D resolution, percent (overlay_layout.h OV_RES_PCT)
 REQUIRES = ('bcn',)
 KINDS = {'stick_l': 'OV_STICK_L', 'stick_r': 'OV_STICK_R', 'button': 'OV_BUTTON', 'dpad': 'OV_DPAD', 'menu': 'OV_MENU'}
-SINGLE = ('status', 'tested', 'package', 'orientation', 'requires', 'sysdata')
+SINGLE = ('status', 'tested', 'package', 'orientation', 'requires', 'sysdata', 'shaders')
 REPEAT = ('setting', 'env', 'overlay')
 
 
@@ -118,6 +119,8 @@ class AndroidProfile:
         bad = []
         if self.status not in STATUS: bad.append(f'status {self.status!r}: one of {", ".join(STATUS)}')
         if not re.fullmatch(r'[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+', self.package): bad.append(f'package {self.package!r} is not a package name')
+        if self.get('shaders', 'seen') != 'seen': bad.append(f'shaders {self.get("shaders")!r}: only seen')
+        elif self.get('shaders') and not (self.game.dir / 'shader_seen.tsv').is_file(): bad.append('shaders seen: the profile has no shader_seen.tsv')
         if self.get('orientation', 'landscape') not in ('landscape', 'any'): bad.append('orientation: landscape or any')
         bad += [f'requires {r!r}: one of {", ".join(REQUIRES)}' for r in self.requires if r not in REQUIRES]
         bad += [f'sysdata {t!r}: a 16-digit hex title ID' for t in self.get('sysdata').split() if not re.fullmatch(r'[0-9A-Fa-f]{16}', t)]

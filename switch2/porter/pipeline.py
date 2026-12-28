@@ -244,6 +244,21 @@ def build_translator(dotnet, out, log, env):
     return stamped()
 
 
+def pick_language(asked, configured, have):
+    """The game language to pack: asked (--language), else configured (config.json, porter.local.json), else English; have: the game's languages.
+    A language asked for that the game lacks stops the port; the configured one is a wish for every port, so a game without it is ported in English (logged)"""
+    lang_in = asked or configured
+    if lang_in and lang_in.strip().lower() == 'system': return 'system'
+    want = nsp.language_code(lang_in) if lang_in else 'en-US'
+    if not want: raise BuildError(f'unknown game language {lang_in!r}')
+    try: return nsp.game_language(want, bool(lang_in), have)
+    except BuildError:
+        if asked: raise
+        lang = nsp.game_language('en-US', False, have)
+        say(f'the game has no {want} (the configured language {lang_in!r}); its languages: {nsp.language_list(have)}: falling back to {lang}')
+        return lang
+
+
 class Port:
     def __init__(self, opts):
         self.o = opts
@@ -253,7 +268,9 @@ class Port:
     # ---- the whole port ----
     def run(self):
         try: return self._run()
-        except (BuildError, KeyboardInterrupt): raise
+        except (BuildError, KeyboardInterrupt):   # the translator's working files, 20 GB of a game with many shaders, go with the run that made them
+            if getattr(self, 'work', None): nsp.rmtree(self.work / 'tmp')
+            raise
         except Exception:   # a bug: the whole traceback goes into the build folder's logs, which a bug report zips (the GUI shows only its last line; issue #161 had just "KeyError: 6")
             work = getattr(self, 'work', None)
             if work:
@@ -294,7 +311,7 @@ class Port:
         self.check_graphics()
         self.fps_unlock()
         self.rewrite()
-        if o.install: self.pull_captures()
+        self.pull_captures()
         self.shaders()
         self.host()
         self.apk()
@@ -434,11 +451,8 @@ class Port:
         self.base = next((self.dirs[v] for v in self.versions if picks[v][1] is None), self.dirs[self.versions[0]])
         self.app_name = o.app_name or nacp.name(self.base / 'control.nacp') or self.g.get('name', self.g.id)
         self.display = nacp.version(self.game / 'control.nacp') or nacp.version(self.base / 'control.nacp') or '1.0'
-        lang_in = o.language or self.cfg.get('language')
-        want = nsp.language_code(lang_in) if lang_in else 'en-US'
-        if not want: raise BuildError(f'unknown game language {lang_in!r}')
-        have = nacp.languages(self.game / 'control.nacp') or nacp.languages(self.base / 'control.nacp')
-        self.lang = nsp.game_language(want, bool(lang_in), have)
+        self.languages = nacp.languages(self.game / 'control.nacp') or nacp.languages(self.base / 'control.nacp')
+        self.lang = pick_language(o.language, self.cfg.get('language'), self.languages)
         say(f'app: {self.app_name} {self.display} ({self.package}), game language {self.lang}')
 
     def mem_profile(self):
@@ -748,7 +762,8 @@ class Port:
         PROG.stage('Vulkan shaders', step='building the translator')
         xlate, xkey = self.translator()
         PROG.set(step='checking the inputs')
-        seen = bool(self.o.seen_shaders)
+        seen = bool(self.o.seen_shaders or self.ap.get('shaders') == 'seen')
+        if seen: say('only the shaders play has asked for so far (shader_seen.tsv) and those captured on the device: a place nobody has been to may lack some; the next port adds what the app met')
         def input_key():
             return nsp.fingerprint(nsp.package_key(pkg), ('files', [DM / 'android/tools' / name for name in ('shader_vk.py', 'dmsv.py', 'shader_products.py', 'shader_meshwrap.py', 'shader_pvgs.py', 'shader_padwave.py')] + nsp.tool_files(NXNATIVE)),
                                    ('files', nsp.profile_files(self.g)), xkey, product_cache.inventory(Path(xlate).parent),
@@ -785,12 +800,16 @@ class Port:
     def pull_captures(self):
         """Shaders whose code no game file holds: the app saves each one the bundle lacks on the device (gfx_vk_shader.c vk_shader_missing), and they are
         pulled here into <build folder>/android/captured_shaders, kept from port to port, for shader_vk.py to translate into the bundle (Xenoblade Chronicles 3: effect and model shaders).
-        Only for an install, which has the device; a device that cannot be reached leaves the captures already pulled"""
+        Whenever adb can reach the device, also for a port that does not install (the GUI ports first and installs with its own button, issue #512). A device that cannot be
+        reached leaves the captures already pulled, and a port without --install needs no device, so it does not mention one that is not connected"""
+        if not self.tools.get('adb'): return   # optional for a port that does not install (toolchain.require)
         adb = Adb(self.tools['adb'], self.o.device or self.cfg.get('device'), log=say)
         try:
             adb.pick()
             got = adb.pull_new(f'{datapack.files_folder(self.package)}/captured_shaders', self.aw / 'captured_shaders', pattern=lambda n: re.fullmatch(r'[0-9a-f]{16}\.bin', n))
-        except AdbError as e: say(f'shaders captured on the device not pulled ({e})'); return
+        except AdbError as e:
+            if self.o.install or 'no device connected' not in str(e): say(f'shaders captured on the device not pulled ({e})')
+            return
         if got: say(f'{len(got)} shader(s) missing from the bundle, captured on the device: {" ".join(n[:16] for n in got)}')
 
     def translator(self):
@@ -966,7 +985,7 @@ class Port:
             PROG.end(f'{man["files"]:,} files, {man["bytes"] / 2**30:.1f} GB, reused (inputs unchanged)'); return
         nsp.rmtree(kf)
         man = datapack.build(dst, profile=self.ap, version=self.pkg_ver, display=self.display, patched=self.patched, romfs=self.game / 'RomFS', shaders=self.dmsv,
-                             aoc=self.aoc, sysdata=self.sysdata, language=self.lang, package=self.package, env=env, settings=self.first_settings(),
+                             aoc=self.aoc, sysdata=self.sysdata, language=self.lang, languages=self.languages, package=self.package, env=env, settings=self.first_settings(),
                              files=files, profile_h=getattr(self, 'profile_h', None), progress=lambda what: PROG.set(step=f'linking {what}'))
         self.data_path = dst; self.result['data'] = str(dst)
         kf.write_text(f'{key}\n')
