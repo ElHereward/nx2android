@@ -47,6 +47,7 @@ Each game's `android.tsv` header is its porting log, and its page is for players
 | The Legend of Zelda: Breath of the Wild (1.9.0) | 01007EF00011E000 | Thor, Odin 3, both only started | everything after the first words of the opening. 30 / 60 fps choice. The profile existed; the fork's changes: no `DM_GPU_TURBO`, 30 fps by default |
 | Tetris Effect: Connected (2.0.2) | 0100DE501433A000 | Thor, Odin 3, both only started | everything after the notice of the first start: the licence agreement is the player's to answer. 30 / 60 fps choice, not checked in a level. Offline, with `online_sdk 1` |
 | Trails in the Sky 1st Chapter (1.0.8, 98 DLC) | 01002C9022770000 | Thor: a saved game loaded, standing in a field (docked, 30 fps, picture right); Odin 3 only started | battles, towns, saving, films, sound. Docked mode is sharper than handheld at the same GPU time on the Thor. 30 / 60 fps choice. Began as the original's pull request 411 |
+| Pokémon Pokopia (Switch 2, 2.0.1, 1 DLC) | 0400A3A01EE4C000 | Odin 2 Mini | everything after the professor outdoors. 60 fps, 30 in the menu; its page is in `switch2/nxnative/dm/games/` |
 | Urban Jungle | 0100304027592000 | Thor; Odin 3 only started | from the middle of chapter 2 on, the DLC's story, creative mode |
 | Wife Quest | 010082D014B98000 | Thor; Odin 3 only started | bosses, later areas |
 | Ys VIII: Lacrimosa of DANA | 01007F200B0C0000 | Odin 3, Thor | the boss on the ship (Thor), anything past the first beach. English: the game has no German |
@@ -59,7 +60,8 @@ Odin 3 = AYN Odin 3 (Adreno 830, Android 15), Thor = AYN Thor (Adreno 740, Andro
 
 - **32-bit games** run through code translated to 64-bit (ARCHITECTURE.md, 32-bit games). Use this way for any further one. The branches `worse/arm32-native`, `worse/rune-factory-4-native` and `worse/rune-factory-4-native-debug` keep the native way, which lost: a GPU hang in about 1 of 16 starts, the system driver only, no Odin 3.
 - **Vulkan games:** their calls go to the device's driver; a loader looked up by name; a game that also imports the NVN loader is recognised; NVN's window origin is kept off their frames.
-- **NUP containers** (`porter/nup.py`, 2026-12-28): porter and the Mac app take a `.nup` in place of the NSPs, without keys. Read whole and checked on one real container (41 files); no game was ported from one yet.
+- **NUP containers** (`porter/nup.py`, 2026-12-28): porter and the Mac app take a `.nup` in place of the NSPs, without keys. The Mac app does not ask for `prod.keys` when a folder holds only containers. Switch 2 games come in this way too.
+- **Switch 2 games** (`switch2/`, `porter/switch2.py`, 2026-12-28; ARCHITECTURE.md, Switch 2 games): an engine of its own, from the `switch2` branch of the public fork DeathKhan/nx2android with this fork's menu, power and driver work added (`wip/switch2-base`). porter, the desktop app and the Mac app hand a Switch 2 game over by its title ID. Chosen over a merge because 315 files conflict and a mistake there would reach every Switch port. Checked: Pokopia built through `python -m porter` equals the build that was played on the device in every file but the host library, which holds the longer source paths.
 - **Rewriter:** code segments longer than a branch reaches, jump tables far from the patch area.
 - **Porter and GUI:** a checkout's own defaults (`porter.local.json`), a Vulkan driver given as a folder (`.drivers/`), fallback to English, Unreal version 11 paks with inline Oodle shaders, Falcom FAFULLFS packs, the 2 GB stack region for new Unity profiles (`pipeline.unity_stack`), `--icon` for an app's own icon.
 - **Big RomFS folders are split on the device** (2026-12-23, ARCHITECTURE.md, below `porter install`): a folder of more than 4,096 files goes into subfolders that the host hides from the game, because some kernels need up to 77 ms for each new file in a big folder. Checked with Animal Crossing (60,166 files in `Model`): the install takes 4:03 min on the Odin 3; on the Thor its earlier unsplit copy stayed and still works. Only apps built since read split folders.
@@ -135,7 +137,8 @@ State of 2026-12-28: 70 open, all without conflicts with its `main` (edb8b502), 
 
 ## Open
 
-- **Switch 2 games cannot be ported yet** (2026-12-28). porter reads their files and says so; the shader translator (NVN2 control sections, Ampere code) and the host (NVN2, the Switch 2 services) are missing. The branch `switch2` of the public fork DeathKhan/nx2android has all of it on this code base (split off at d4bccf0d) with profiles of 12 such games, Pokemon Pokopia (2.0.1) among them. A trial merge into `dev`, nothing written: 315 files conflict, about 130 of them outside the game profiles. Its own NUP reader replaces the NSP one, which must stay here. Nothing of it has been run here.
+- **Switch 2 games:** only Pokémon Pokopia was run, on one device and only its beginning. Not checked: the other three Android profiles, `porter host` and `porter driver` for a Switch 2 app on a device (unit tests only), the packed bundle with `switch2/` in it, an experimental port, the power on battery.
+- **What the Switch 2 engine has and the Switch engine could use** (each was measured on Pokopia only; docs in the profile and the commits of `wip/switch2-*`): 16 submissions in flight (`DM_VK_SUB_SLOTS`), a fourth display picture (`DM_VK_SWAP_IMAGES`), reading back ahead (`DM_NVN_READ_AHEAD`), a compute pass every Nth frame (`DM_VK_HALF_CS`, `_EVERY`), a pass replaced by white (`DM_VK_FS_WHITE`), 3D resolution at 67 / 50 / 45 / 40 %, Super resolution in place of the game's own enlarging pass (`DM_VK_UP_FS`), Zero FG.
 
 - **Not in `dev`, no gain shown: `perf/yield-timed-polls`** (a poll that times its own yields backs off; from nxnative be4196e5, 2026-12-22). It does no harm, but no game here has the pattern yet:
   - Atelier Sophie DX, Thor, debug build, switched on and off in one run, standing in the atelier: 3.33 G CPU cycles in 5 s with it, 3.44 G without, three pairs whose ranges overlap. Its counter stayed at 0 through the intro, the opening and the atelier.
@@ -194,6 +197,10 @@ State of 2026-12-28: 70 open, all without conflicts with its `main` (edb8b502), 
 - **Spin waits (Gust's engine):** Atelier Sophie's main thread polls memory about 90,000 times a second in the atelier. Sleeping after 50 or 300 µs instead of 2 ms saved 1-2 % of the CPU cycles, inside the noise, with more wakeups: not worth it.
 - **Sound of a movie** goes through the game's own output, not the audio renderer: record it with `DM_AUDIO_DUMP`. The file also holds the renderer's blocks (960 bytes each, silent during a movie): take them out, then compare with the movie's own sound (`afconvert` on a Mac).
 - **Atelier Yumia on the Thor:** 30 fps hold. Tried without gain: `DM_YIELD_BACKOFF`, `DM_VK_DEFER_CLEAR`, resolution and shadow patches (numbers in its `android.tsv`). The owner dropped a shader translation cache per shader for the porter: do not propose it again.
+
+- **`*.bin` in a copied engine folder:** `switch2/nxnative/dm/.gitignore` hid `hud_font.bin` from the first commit. Compare `git ls-files` with the source after copying a tree.
+- **A game with 131,000 shaders:** translating all of them wrote 20 GB of working files in ten minutes. Pack what play asked for, and look at the free space first.
+- **Stopping a port:** end its whole process group. The shader translators outlive a signal to the Python process alone, and go on writing.
 
 ## Check of the original projects
 

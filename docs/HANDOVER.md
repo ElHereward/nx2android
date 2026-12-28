@@ -1,6 +1,6 @@
 # Handover
 
-For the agent that takes over this fork. State of 2026-12-28, `dev` at 3bff0bb4 plus this file. It says what the last stretch of work did, what is left, and where to look; it is not a second rule book.
+For the agent that takes over this fork. State of 2026-12-28, `dev` with `feat/switch2-games` merged. It says what the last stretch of work did, what is left, and where to look; it is not a second rule book.
 
 Read in this order:
 
@@ -15,6 +15,7 @@ Read in this order:
 - `dev` is clean; `git status -sb` says whether it is pushed. On 2026-12-27 all its tests passed on macOS (about 1,120, some skipped).
 - **Three branches wait and are not in `dev`:** `fix/aoc-list-once` and `fix/short-sleep` (finished), `fix/movie-second-stream` (unfinished). See To do, 1. They were made on the owner's Mac and are on GitHub only if someone pushed them since (`git branch -r`).
 - `git branch --no-merged dev` lists many more: `pr/*` are the pull requests to the original project, `worse/*` the native 32-bit way kept on purpose, `test/*` and `wip/*` are never merged, `feat/slow-cores` and `perf/yield-timed-polls` showed no gain. `dev` holds what they were made for. Delete none.
+- **Switch 2:** `wip/switch2-base` keeps the history of the engine in `switch2/`. Work on the engine goes on in `switch2/` on `dev`, not there. `feat/switch2-core` is the try to merge both engines, given up; `wip/switch2-*` stay.
 - The worktrees of `feat/mac-app`, of `docs/render-scale-design` and of the Turnip driver are left alone unless the owner says otherwise.
 
 ## Done from 2026-12-26 to 2026-12-28
@@ -28,6 +29,7 @@ Read in this order:
 | The same switches in the Mac app | fb6eccf4 | not a device matter |
 | Performance overlay as MangoHud makes it, then with levels of detail, its font and more readings | d96aabac, 7a4199ba | every level, up to HARVESTELLA's title, while charging |
 | Doodle Games Bundle holds 30 fps when 30 is chosen | 10ad1110 | 33.3 ms a frame at 30 and 16.7 ms at 60, in both games' menus; in pull requests 967 and 968 since 2026-12-28 |
+| Switch 2 games: engine in `switch2/`, porter and both apps; Pokémon Pokopia | merge of `feat/switch2-games` | Odin 2 Mini: the beginning at 60 fps; what is open stands in FORK_STATUS.md, Open |
 | 42 pull requests to the original project (928-969), 8 closed that had no failing case to show | | see below |
 
 ## To do

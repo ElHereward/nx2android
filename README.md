@@ -87,6 +87,14 @@ These games play on Android. Click a game for its page: its status, the game upd
 | [![ŌKAMI HD](docs/images/okami-hd.jpg)](nxnative/dm/games/0100276009872000/README.md)<br>[ŌKAMI HD](nxnative/dm/games/0100276009872000/README.md) |  |  |
 <!-- end of the games table -->
 
+**Nintendo Switch 2:** the same steps port a Switch 2 game, from a NUP container.
+
+| Game | State |
+|---|---|
+| [![Pokémon Pokopia](docs/images/pokemon-pokopia.jpg)](switch2/nxnative/dm/games/0400A3A01EE4C000/README.md)<br>[Pokémon Pokopia](switch2/nxnative/dm/games/0400A3A01EE4C000/README.md) | plays at 60 fps, only its beginning was played |
+
+The engine also has Android profiles for The Legend of Zelda: Ocarina of Time, Donkey Kong Bananza and Nintendo Switch 2 Welcome Tour. They come from another fork and were not run here.
+
 A game's page names the latest nx2android version the game was tested on (`v0.1.3`). Older games are not tested again for each release: if a later version breaks one, a patch release fixes it. A version newer than the [latest release](https://github.com/shirai91/nx2android/releases/latest) is the next release, and the game needs the development checkout until it ships.
 
 A game that is not in this list is not supported yet. The games we look at next, and the ones done: [docs/PORT_CHECKLIST.md](docs/PORT_CHECKLIST.md).

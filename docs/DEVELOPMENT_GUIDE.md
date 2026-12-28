@@ -138,6 +138,7 @@ It refuses when the game's code on the device was rewritten with other rewriter 
 - `porter/`: the port pipeline (`python -m porter`).
 - `gui/`: the desktop app (`python -m gui`); `gui/mac/` and `mac-app/`: the Mac app (`python -m gui.mac`).
 - `nxnative/`: our fork of nxnative (see [nxnative](#nxnative)), with the Android runtime in `nxnative/dm/android/` and the game profiles in `nxnative/dm/games/`.
+- `switch2/`: the engine, porter and profiles for Switch 2 games, a world of its own ([ARCHITECTURE.md](ARCHITECTURE.md), Switch 2 games). `python -m porter` hands them over; its tests run in that folder: `cd switch2 && python -m unittest discover tests`.
 - `packaging/`: the player's bundle (`python packaging/build_bundle.py`).
 - `devtools/`: scripts for bringing up a game on a connected device (`devtools/device.json` names the device: `{"serial": "...", "package": "..."}`).
 - `probes/`, `RESEARCH.md`: the feasibility study and the first on-device probes.
