@@ -428,7 +428,7 @@ static int md_vpx(mdec_t *d, const uint8_t *p, int n, int slot) {
     if ((int)last->d_w != d->w || (int)last->d_h != d->h) { if (!d->red_img++) LOG("[RED] movie: %s picture %u×%u does not match the output %d×%d (first case), cropping / padding with black", codec, last->d_w, last->d_h, d->w, d->h); }
     int rgba = d->fmt == MD_FMT_ABGR;
     size_t need = (size_t)d->w * d->h * (rgba ? 4 : 3) / (rgba ? 1 : 2);
-    if (d->out[slot].cap < need) { free(d->out[slot].frm); d->out[slot].frm = malloc(need); d->out[slot].cap = need; }   // a Configure after Reset may change the size
+    if (d->out[slot].cap < need) { free(d->out[slot].frm); d->out[slot].frm = malloc(need); d->out[slot].cap = need; }   // a Configure after Stop or Reset may change the size
     if (rgba) md_rgba(last, d->out[slot].frm, d->w, d->h); else md_nv12(last, d->out[slot].frm, d->w, d->h);
     return 1;
 }
@@ -761,6 +761,9 @@ HLE_FORCE("_ZN5movie7DecoderD0Ev", "movie decoder deleting destructor: frees the
 
 HLE_FORCE("_ZN5movie7Decoder9ConfigureEPNS_9MediaDataE", "movie decoder configure", int, h_movie_Configure, void *self, void *md) {
     mdec_t *d = md_of(self); if (!d) return 0x1000;
+    // The codec and what it is opened with belong to dmu: the decoding thread outlives Stop and Reset, and a packet the client held across them may be at work. Without it both
+    // sides could make an H.264 decoder, and the one stored last had no SPS / PPS (a black movie; nxnative 289df28a). The guest calls below only read the MediaData
+    pthread_mutex_lock(&d->dmu);
     if (d->type == MD_TYPE_AAC && md) { free(d->vhdr[0]); d->vhdr[0] = NULL; d->vhdr_n[0] = 0; }   // another stream's configuration
     if (MD_AUDIO(d)) {   // codec-specific data as Android's MediaCodec takes it: Vorbis csd-0 = identification header, csd-1 = setup header; AAC csd-0 = AudioSpecificConfig
         for (int k = 0; k < 2 && md; k++) { void *b = NULL; char key[8]; snprintf(key, sizeof key, "csd-%d", k);
@@ -770,7 +773,11 @@ HLE_FORCE("_ZN5movie7Decoder9ConfigureEPNS_9MediaDataE", "movie decoder configur
           if (d->type == MD_TYPE_AAC && md && !d->vhdr[0] && md_g_find_buf(md, "esds", &b) && b && md_g_data(b) && (n = aac_esds(md_g_data(b), md_g_size(b), &asc)) > 0) {
               d->vhdr[0] = malloc((size_t)n); memcpy(d->vhdr[0], asc, (size_t)n); d->vhdr_n[0] = n; } }
         int ch = 0, rate = 0; if (md) { md_g_find_i32(md, "channel-count", &ch); md_g_find_i32(md, "sample-rate", &rate); }
-        if (ch > 0) d->ch = ch; if (rate > 0) d->rate = rate;
+        pthread_mutex_lock(&d->mu);
+        int next = md && !d->fmt_sent;   // a new stream: what its MediaData does not say comes from its own headers, not from the stream before
+        if (ch > 0 || next) d->ch = ch; if (rate > 0 || next) d->rate = rate;
+        pthread_mutex_unlock(&d->mu);
+        pthread_mutex_unlock(&d->dmu);
         MD_TRACE(d, 0, "Configure (%s): %d channels %d Hz, headers %d + %d bytes", d->type == MD_TYPE_AAC ? "AAC" : "Vorbis", ch, rate, d->vhdr_n[0], d->vhdr_n[1]);
         return 0;
     }
@@ -781,7 +788,10 @@ HLE_FORCE("_ZN5movie7Decoder9ConfigureEPNS_9MediaDataE", "movie decoder configur
         if (md_g_find_buf(md, "avcc", &b) && b && md_g_data(b) && md_g_size(b)) mavc_avcc(d->avc, md_g_data(b), md_g_size(b));
     }
     int w = 0, h = 0; if (md) { md_g_find_i32(md, "width", &w); md_g_find_i32(md, "height", &h); }
-    pthread_mutex_lock(&d->mu); if (w > 0 && h > 0 && !d->fmt_sent) { d->w = w; d->h = h; } pthread_mutex_unlock(&d->mu);
+    pthread_mutex_lock(&d->mu);
+    if (md && !d->fmt_sent) { int sized = w > 0 && h > 0; d->w = sized ? w : 0; d->h = sized ? h : 0; }   // without a size: the key frame's (h_movie_SendIn), not the last movie's
+    pthread_mutex_unlock(&d->mu);
+    pthread_mutex_unlock(&d->dmu);
     MD_TRACE(d, 0, "Configure: MediaData width %d height %d", w, h);
     return 0;
 }
@@ -819,6 +829,9 @@ static void md_reset(mdec_t *d, int close) {
     uint64_t now = now_ns();
     for (int i = 0; i < MD_NIN; i++) { d->infree[i] = i; d->instale[i] = d->inown[i] ? now : 0; d->inown[i] = 0; }
     d->ninfree = MD_NIN; d->noutq = 0; d->npend = 0; d->avc_drain = 0; d->in_eos = 0;
+    // Stop and Reset end the stream, as with MediaCodec: the next Configure gives the next movie's size and its first packet announces the format again. Only Reset did, so a movie
+    // played after a Stop on the same decoder kept the first one's size (nxnative b57cc4ed)
+    if (close) d->fmt_sent = 0;
     // a flush keeps each slot's last picture: the same game reads an output it acquired before the flush right after it (a black frame in the loop otherwise)
     for (int i = 0; i < MD_NOUT; i++) { d->out[i].used = 0; if (close) d->out[i].pic = 0; }
     pthread_mutex_unlock(&d->mu);
@@ -833,7 +846,7 @@ HLE_FORCE("_ZN5movie7Decoder4StopEv", "movie decoder stop", int, h_movie_Stop, v
 }
 HLE_FORCE("_ZN5movie7Decoder5ResetEv", "movie decoder reset", int, h_movie_Reset, void *self) {
     mdec_t *d = md_of(self); if (!d) return 0x1000;
-    MD_TRACE(d, 4, "Reset"); md_reset(d, 1); d->fmt_sent = 0; return 0;
+    MD_TRACE(d, 4, "Reset"); md_reset(d, 1); return 0;
 }
 // flush: inputs and outputs all go back; libvpx is kept (the next packet after a seek is a key frame). No "input available": as with MediaCodec, nothing is announced after a flush until the next Start.
 // Metroid Dread ends a movie with Flush, Flush, Stop, destroy; a signal raised at the flush let its "input available" handler post the wrapper object to the message queue, the object was destroyed right after, and the worker thread read the freed object; when looping it calls Start after the Flush
@@ -880,6 +893,16 @@ HLE_FORCE("_ZN5movie7Decoder24SendInputBufferForDecodeEiiilj", "movie decoder: s
     mdec_t *d = md_of(self); if (!d) return 0x1000;
     if (i < 0 || i >= MD_NIN || off < 0 || size < 0 || (uint32_t)off + (uint32_t)size > MD_INCAP) return 0x100b;
     pthread_mutex_lock(&d->mu);
+    // A packet a player's worker sends after another thread's Stop (MediaCodec takes packets only while it runs): not decoded, or it would fix the next movie's size and be its first
+    // picture. The index is free again; Stop has already put back those the client held
+    if (!d->started) {
+        int here = 0; for (int k = 0; k < d->ninfree; k++) here |= d->infree[k] == i;
+        if (!here && d->inown[i]) d->infree[d->ninfree++] = i;
+        d->inown[i] = d->instale[i] = 0;
+        pthread_mutex_unlock(&d->mu);
+        MD_TRACE(d, 7, "SendInputBufferForDecode index %d after Stop: returned without decoding", i);
+        return 0;
+    }
     // An index the client acquired before a Flush and sends after it (Big Brain Academy: Brain vs. Brain loops its activity previews this way): the flush put it back in the free list,
     // so it is claimed from there now. Before, it could be handed out a second time, two packets shared one buffer (VideoToolbox -12909 on the overwritten one) and the fifth pending
     // packet wrote past pend[] into npend and dmu (the process died destroying dmu, 2 runs in 5)
