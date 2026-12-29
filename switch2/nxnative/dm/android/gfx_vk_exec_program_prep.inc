@@ -13,7 +13,8 @@ enum { PREP_COLS = 5 }; static uint64_t (*g_prep)[PREP_COLS]; static size_t g_pr
 static _Atomic size_t g_prep_built; static _Atomic int g_prep_full;
 __attribute__((weak)) void dm_prep_progress(int permille) { (void)permille; }   // front_android.c: 0..1000 the panel's bar, -1 done
 __attribute__((weak)) int dm_prep_background(void) { return 1; }                 // front_android.c: 1 once the player went on
-static void program_build(uint64_t vs, uint64_t fs, uint32_t flip, const uint64_t um[2], uint64_t sm) {   // um, sm: a recorded variant's masks (vk_shader_module); um NULL: none
+static int g_prep_fdz;   // the list has a fragment shader that writes its depth: draws on that depth buffer take a variant of theirs (prepare_draw's fdz), so each pair is built with it too
+static void program_build(uint64_t vs, uint64_t fs, uint32_t flip, const uint64_t um[2], uint64_t sm, int fdz) {   // um, sm: a recorded variant's masks (vk_shader_module); um NULL: none
     if (sm && (g_rs_pct >= 100 || !fs)) return;   // (a small image's variant, at full resolution)
       // fs 0: depth only; flip: the integer inputs fetched with the other sign than the shader declares (build_pipeline's vi_flip)
     vkshader_t *stg[3] = {vk_shader(vs, 0), fs ? vk_shader(fs, 1) : NULL, NULL}; if (!stg[0] || (fs && !stg[1]) || stg[0]->xfb) return;
@@ -28,6 +29,8 @@ static void program_build(uint64_t vs, uint64_t fs, uint32_t flip, const uint64_
     VkDescriptorSetLayout dsl[VK_NSETS] = {vk_tbl_dsl()}; int nsets = 1;
     for (int s = 0; s < 2; s++) if (stg[s]) { dsl[stg[s]->set] = stg[s]->dsl; if (stg[s]->set + 1 > nsets) nsets = stg[s]->set + 1; }
     VkPipeline p = build_pipeline(&k, vk_pipeline_layout(dsl, nsets), stg); if (p != (void *)1) vkDestroyPipeline(V.dev, p, NULL);
+    if (!fdz || !stg[1] || stg[1]->depth_repl) return;
+    k.fdz |= 1; p = build_pipeline(&k, vk_pipeline_layout(dsl, nsets), stg); if (p != (void *)1) vkDestroyPipeline(V.dev, p, NULL);   // (the vertex shader comes from the cache)
 }
 static void *program_prep_thread(void *arg) {
     int me = (int)(intptr_t)arg, low = 0; pthread_setname_np(pthread_self(), "vk program prep");
@@ -35,7 +38,7 @@ static void *program_prep_thread(void *arg) {
         if (!low && dm_prep_background()) { low = 1; setpriority(PRIO_PROCESS, 0, 10); if (me >= 3) break; }   // the player went on: three threads, below the game's
         size_t i = __atomic_fetch_add(&g_prep_next, 1, __ATOMIC_RELAXED); if (i >= g_prep_n) break;
         if (!g_prep_full) {
-            program_build(g_prep[i][0], g_prep[i][1], 0, &g_prep[i][2], g_prep[i][4]); size_t bytes = 0;
+            program_build(g_prep[i][0], g_prep[i][1], 0, &g_prep[i][2], g_prep[i][4], g_prep_fdz); size_t bytes = 0;
             if (++g_prep_built % 128 == 0 && vkGetPipelineCacheData(V.dev, V.pcache, &bytes, NULL) == VK_SUCCESS && bytes > PREP_CACHE_MAX) g_prep_full = 1;
         }
         size_t left = __atomic_sub_fetch(&g_prep_left, 1, __ATOMIC_ACQ_REL);
@@ -47,15 +50,17 @@ static void *program_prep_thread(void *arg) {
     }
     return NULL;
 }
+static void pa_masks(const uint64_t *rows, size_t n, int cols);
 static void program_prep_start(void) {
     const char *e = getenv("DM_VK_PROGRAM_PREP"), *root = getenv("DM_ROOT"); if (!e || !atoi(e) || !root || !V.pcache || getenv("DM_VK_NOPREWARM")) return;
     char path[1024]; snprintf(path, sizeof path, "%s/vk_programs.bin", root); FILE *f = fopen(path, "rb"); uint32_t h[2] = {0};
     if (!f || fread(h, sizeof h, 1, f) != 1 || h[0] != PROGRAMS_MAGIC || !h[1] || h[1] > 1u << 20 || !(g_prep = malloc((size_t)h[1] * sizeof *g_prep)) || fread(g_prep, sizeof *g_prep, h[1], f) != h[1]) {
         VKLOG("[RED] DM_VK_PROGRAM_PREP: no whole program list at %s: programs are compiled at their first draw", path); if (f) fclose(f); free(g_prep); g_prep = NULL; return; }
-    fclose(f); g_prep_n = g_prep_left = h[1]; { CC_SHA256_CTX c; int32_t pct = g_rs_pct; CC_SHA256_Init(&c); CC_SHA256_Update(&c, g_prep, (CC_LONG)(g_prep_n * sizeof *g_prep)); CC_SHA256_Update(&c, &pct, sizeof pct); CC_SHA256_Final(g_prep_hash, &c); }   // (another resolution has other variants)
+    fclose(f); g_prep_n = g_prep_left = h[1]; pa_masks(g_prep[0], g_prep_n, PREP_COLS); { CC_SHA256_CTX c; int32_t pct = g_rs_pct; CC_SHA256_Init(&c); CC_SHA256_Update(&c, g_prep, (CC_LONG)(g_prep_n * sizeof *g_prep)); CC_SHA256_Update(&c, &pct, sizeof pct); CC_SHA256_Final(g_prep_hash, &c); }   // (another resolution has other variants)
     int vk_prep_noted(const uint8_t list[32]); if (vk_prep_noted(g_prep_hash)) { VKLOG("programs: all %zu prepared in an earlier run with this driver", g_prep_n); free(g_prep); g_prep = NULL; return; }
     long nc = sysconf(_SC_NPROCESSORS_ONLN); int nt = nc > 1 ? (int)nc : 1; g_prep_t0 = tick(); dm_prep_progress(0);
-    VKLOG("programs: preparing %zu on %d threads before play (DM_VK_PROGRAM_PREP)", g_prep_n, nt);
+    for (size_t i = 0; i < g_prep_n && g_fdz && !g_prep_fdz; i++) { vkshader_t *fs = g_prep[i][1] ? vk_shader(g_prep[i][1], 1) : NULL; g_prep_fdz = fs && fs->depth_repl; }
+    VKLOG("programs: preparing %zu on %d threads before play (DM_VK_PROGRAM_PREP)%s", g_prep_n, nt, g_prep_fdz ? ", each with its depth-writing variant" : "");
     for (int i = 0; i < nt; i++) { pthread_t t; pthread_attr_t a; pthread_attr_init(&a); pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED); pthread_create(&t, &a, program_prep_thread, (void *)(intptr_t)i); pthread_attr_destroy(&a); }
 }
 // ---- programs compiled as soon as the game sets them (DM_VK_PROGRAM_AHEAD=1, a profile's, start-up). A list from the game's files (above) has only the pairs those files
@@ -69,6 +74,14 @@ typedef struct { uint64_t vs, fs, flip; } pa_pair;   // fs 0: no fragment stage;
 static nvn_hmap g_pa_seen = {.klen = sizeof(pa_pair)}; static pa_pair *g_pa_q; static size_t g_pa_head, g_pa_n, g_pa_cap; static int g_pa_on;
 static pthread_mutex_t g_pa_mu = PTHREAD_MUTEX_INITIALIZER; static pthread_cond_t g_pa_cv = PTHREAD_COND_INITIALIZER, g_pa_done_cv = PTHREAD_COND_INITIALIZER;
 static uint64_t g_pa_built, g_pa_ns, g_pa_taken, g_pa_waits, g_pa_wait_ns;   // under g_pa_mu
+// The list's integer views of a pair, for the pairs built here: the plain variant would be one no draw takes
+typedef struct { uint64_t um[2]; } pa_mask; static nvn_hmap g_pa_masks = {.klen = sizeof(pa_pair)};   // under g_pa_mu
+static void pa_masks(const uint64_t *rows, size_t n, int cols) {
+    if (!g_pa_on) return;
+    pthread_mutex_lock(&g_pa_mu);
+    for (size_t i = 0; i < n; i++) { const uint64_t *r = rows + i * (size_t)cols; pa_pair k = {r[0], r[1], 0}; pa_mask *m = r[2] || r[3] ? malloc(sizeof *m) : NULL; if (m) { *m = (pa_mask){{r[2], r[3]}}; nvn_hm_put(&g_pa_masks, &k, m); } }
+    pthread_mutex_unlock(&g_pa_mu);
+}
 static void pa_queue(pa_pair k) {
     pthread_mutex_lock(&g_pa_mu);
     if (!nvn_hm_get(&g_pa_seen, &k)) {
@@ -92,8 +105,8 @@ static void *program_ahead_thread(void *arg) {
     pthread_mutex_lock(&g_pa_mu);
     for (;;) {
         pa_pair k; while (!pa_next(&k)) pthread_cond_wait(&g_pa_cv, &g_pa_mu);
-        pthread_mutex_unlock(&g_pa_mu);
-        uint64_t t0 = tick(); program_build(k.vs, k.fs, (uint32_t)k.flip, NULL, 0); uint64_t ns = tick() - t0;
+        const pa_mask *m = nvn_hm_get(&g_pa_masks, &(pa_pair){k.vs, k.fs, 0}); pthread_mutex_unlock(&g_pa_mu);
+        uint64_t t0 = tick(); program_build(k.vs, k.fs, (uint32_t)k.flip, m ? m->um : NULL, 0, 0); uint64_t ns = tick() - t0;
         pthread_mutex_lock(&g_pa_mu); nvn_hm_put(&g_pa_seen, &k, (void *)PA_DONE); g_pa_built++; g_pa_ns += ns; pthread_cond_broadcast(&g_pa_done_cv);
         static uint64_t last; if (g_pa_head >= g_pa_n && tick() - last > 5000000000ull) { last = tick();
             VKLOG("programs built ahead so far: %llu in %.0f ms of work; the draws were first for %llu and waited for %llu, %.0f ms (DM_VK_PROGRAM_AHEAD)",
