@@ -1,6 +1,6 @@
 # Handover
 
-For the agent that takes over this fork. State of 2026-12-29, `dev` with `perf/x18-direct` merged. It says what the last stretch of work did, what is left, and where to look; it is not a second rule book.
+For the agent that takes over this fork. State of 2026-12-29, `dev` with Fire Emblem Fortune's Weave merged. It says what the last stretch of work did, what is left, and where to look; it is not a second rule book.
 
 Read in this order:
 
@@ -35,6 +35,7 @@ Read in this order:
 | Switch 2 games: threads off the little cores, one more shader rewrite, lent command memory comes back | `perf/lead-threads`, `perf/shader-texture-scale`, `fix/lent-command-memory` | Odin 2 Mini: Pokopia outdoors 58 to 59 fps instead of 53 to 55, picture and recorded sound right |
 | Switch 2 games: x18 stays in the register on Android | `perf/x18-direct` | Odin 2 Mini: Pokopia outdoors 286 to 289 % CPU instead of 296 to 299 %, picture and recorded sound right |
 | Switch 2 games: cheaper thread wakes | `perf/thread-wake` | Thor: 4.7 % less CPU time in Pokopia outdoors, picture and recorded sound right; the power not measured |
+| Fire Emblem Fortune's Weave (Switch 2), with a temporal upscaler, fewer barriers, prepared shader variants, films and the frame rate choice in the engine | `feat/fortunes-weave-android` and the nine branches merged before it | Thor: a new game through the training battle at 30 fps, 60 reached on the first map |
 | 42 pull requests to the original project (928-969), 8 closed that had no failing case to show | | see below |
 
 ## To do

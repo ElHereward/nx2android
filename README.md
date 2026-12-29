@@ -92,6 +92,7 @@ These games play on Android. Click a game for its page: its status, the game upd
 | Game | State |
 |---|---|
 | [![Pokémon Pokopia](docs/images/pokemon-pokopia.jpg)](switch2/nxnative/dm/games/0400A3A01EE4C000/README.md)<br>[Pokémon Pokopia](switch2/nxnative/dm/games/0400A3A01EE4C000/README.md) | plays at 60 fps, only its beginning was played |
+| [![Fire Emblem Fortune's Weave](docs/images/fire-emblem-fortunes-weave.jpg)](switch2/nxnative/dm/games/04007EF01F8AE000/README.md)<br>[Fire Emblem Fortune's Weave](switch2/nxnative/dm/games/04007EF01F8AE000/README.md) | plays at 30 fps, 60 in the pause menu; only its beginning was played |
 
 The engine also has Android profiles for The Legend of Zelda: Ocarina of Time, Donkey Kong Bananza and Nintendo Switch 2 Welcome Tour. They come from another fork and were not run here.
 
