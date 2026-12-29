@@ -14,6 +14,18 @@ typedef struct { VkImage img; VkDeviceMemory mem; VkImageView view; } tsr_image;
 typedef struct { uint64_t net, used; uint32_t iw, ih, ow, oh; int cur; tsr_image im[2]; } tsr_hist;
 static struct { VkSampler lin, near; VkDescriptorSetLayout dsl; VkPipelineLayout pl; VkPipeline pipe; int state; tsr_hist h[2]; } g_t;   // state: 1 ready, -1 failed
 extern uint64_t g_tex_frame;
+// The colour inputs' sizes of the last evaluations: while a game asks for DLSS, the 3D resolution draws targets of these sizes small and leaves the larger ones alone
+static struct { uint32_t w, h; uint64_t frame; } g_scene[2]; static uint64_t g_eval;
+enum { DLSS_AWAY = 120 };   // presents without an evaluation after which the game draws without DLSS again
+static void scene_note(uint32_t w, uint32_t h) {
+    int k = g_scene[0].w == w && g_scene[0].h == h ? 0 : g_scene[1].w == w && g_scene[1].h == h ? 1 : g_scene[0].frame <= g_scene[1].frame ? 0 : 1;
+    g_scene[k].w = w; g_scene[k].h = h; g_scene[k].frame = g_eval = g_tex_frame;
+}
+int vk_dlss_scene(uint32_t w, uint32_t h) {
+    if (!g_eval || g_tex_frame > g_eval + DLSS_AWAY) return 1;
+    for (int k = 0; k < 2; k++) if (g_scene[k].w == w && g_scene[k].h == h && g_tex_frame <= g_scene[k].frame + DLSS_AWAY) return 1;
+    return 0;
+}
 
 static int tsr_pipeline(void) {
     if (g_t.state) return g_t.state > 0;
@@ -67,7 +79,19 @@ int vk_dlss_eval(const p_dlss *e) {
     if (!e->tex[DLSS_COLOR] || !e->tex[DLSS_DEPTH] || !e->tex[DLSS_MOTION] || !e->tex[DLSS_OUTPUT] || e->iw <= 0 || e->ih <= 0 || e->ow <= 0 || e->oh <= 0) return 0;
     vkimg_t *c = NULL, *d = NULL, *m = NULL, *o = vk_tex(e->tex[DLSS_OUTPUT]);
     VkImageView cv = vk_tex_view(e->tex[DLSS_COLOR], NULL, 1, 0, 0, &c), dv = vk_tex_view(e->tex[DLSS_DEPTH], NULL, 1, 0, 0, &d), mv = vk_tex_view(e->tex[DLSS_MOTION], NULL, 1, 0, 0, &m);
-    const uint32_t iw = (uint32_t)e->iw, ih = (uint32_t)e->ih, ow = (uint32_t)e->ow, oh = (uint32_t)e->oh; const int32_t (*b)[2] = e->base;
+    uint32_t iw = (uint32_t)e->iw, ih = (uint32_t)e->ih; const uint32_t ow = (uint32_t)e->ow, oh = (uint32_t)e->oh; int32_t b[4][2]; memcpy(b, e->base, sizeof b);
+    { vkimg_t *full = vk_tex(e->tex[DLSS_COLOR]); if (full && (iw < ow || ih < oh)) scene_note(full->w, full->h); }
+    // The 3D resolution: a view is of the small image where that one is the newest. All three inputs small: the evaluation gathers from them. Not all: from the full ones
+    float sx = 1.0f, sy = 1.0f; const int small = (c && c->rs_of) + (d && d->rs_of) + (m && m->rs_of);
+    if (small == 3 && c->w == d->w && c->h == d->h && c->w == m->w && c->h == m->h) {
+        sx = (float)c->w / (float)c->rs_of->w; sy = (float)c->h / (float)c->rs_of->h; iw = (uint32_t)((float)iw * sx); ih = (uint32_t)((float)ih * sy);
+        for (int i = 0; i < 4; i++) if (i != DLSS_OUTPUT) { b[i][0] = (int32_t)((float)b[i][0] * sx); b[i][1] = (int32_t)((float)b[i][1] * sy); }
+    } else if (small) {
+        if (c && c->rs_of) { vk_rs_use(c->rs_of, 0); cv = vk_tex_view(e->tex[DLSS_COLOR], NULL, 1, 0, 0, &c); }
+        if (d && d->rs_of) { vk_rs_use(d->rs_of, 0); dv = vk_tex_view(e->tex[DLSS_DEPTH], NULL, 1, 0, 0, &d); }
+        if (m && m->rs_of) { vk_rs_use(m->rs_of, 0); mv = vk_tex_view(e->tex[DLSS_MOTION], NULL, 1, 0, 0, &m); }
+    }
+    vk_rs_use(o, 1);   // (written whole at full size)
     static int said; if (said < 3) { said++; VKLOG("DLSS evaluation: %ux%u -> %ux%u, shift %.3f %.3f, motion scale %.3f %.3f, flags %#x, reset %u; formats: colour %d (%ux%u), depth %d (%ux%u), motion %d (%ux%u), output %d (%ux%u)%s",
         iw, ih, ow, oh, e->jitter[0], e->jitter[1], e->mv[0], e->mv[1], e->flags, e->reset, c ? c->fmt : -1, c ? c->w : 0, c ? c->h : 0, d ? d->fmt : -1, d ? d->w : 0, d ? d->h : 0,
         m ? m->fmt : -1, m ? m->w : 0, m ? m->h : 0, o ? o->fmt : -1, o ? o->w : 0, o ? o->h : 0, e->tex[DLSS_BIAS] ? ", with a bias mask (not used)" : ""); }
@@ -86,7 +110,7 @@ int vk_dlss_eval(const p_dlss *e) {
     VkWriteDescriptorSet ws[5]; for (uint32_t i = 0; i < 5; i++) ws[i] = (VkWriteDescriptorSet){VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, set, i, 0, 1, i < 4 ? VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER : VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, &ii[i], NULL, NULL};
     vkUpdateDescriptorSets(V.dev, 5, ws, 0, NULL);
     const char *sv = getenv("DM_VK_DLSS_SIGN"); const int sg = sv ? atoi(sv) : 0;
-    tsr_pc pc = {{(float)iw, (float)ih}, {(float)ow, (float)oh}, {sg & 1 ? -e->jitter[0] : e->jitter[0], sg & 2 ? -e->jitter[1] : e->jitter[1]}, {sg & 4 ? -e->mv[0] : e->mv[0], sg & 8 ? -e->mv[1] : e->mv[1]},
+    tsr_pc pc = {{(float)iw, (float)ih}, {(float)ow, (float)oh}, {(sg & 1 ? -e->jitter[0] : e->jitter[0]) * sx, (sg & 2 ? -e->jitter[1] : e->jitter[1]) * sy}, {(sg & 4 ? -e->mv[0] : e->mv[0]) * sx, (sg & 8 ? -e->mv[1] : e->mv[1]) * sy},
                  {b[DLSS_COLOR][0], b[DLSS_COLOR][1]}, {b[DLSS_DEPTH][0], b[DLSS_DEPTH][1]}, {b[DLSS_MOTION][0], b[DLSS_MOTION][1]}, fresh || sg & 16 ? 0.0f : 1.0f, e->flags & DLSS_F_DEPTH_INVERTED ? 1.0f : -1.0f};
     vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, g_t.pipe);
     vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_COMPUTE, g_t.pl, 0, 1, &set, 0, NULL);

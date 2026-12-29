@@ -44,6 +44,7 @@ uint32_t *spv_upscale(const uint32_t *w, uint32_t nw, const uint32_t *lib, uint3
 static int sr_menu, sr_percent;
 static int vk_sr_on(void) { return sr_menu; }
 static int vk_sr_sharp(void) { return sr_percent; }
+static uint32_t dlss_w; static int vk_dlss_scene(uint32_t w, uint32_t h) { (void)h; return !dlss_w || w == dlss_w; }   // dlss_vk.c
 /* FUNCTIONS */
 static void image(vkimg_t *im, tex_t *t, uint64_t serial, uint32_t w, uint32_t h, int fmt, int flags) {
     *im = (vkimg_t){.w = w, .h = h, .d = 1, .layers = 1, .levels = 1, .samples = 1, .vtype = VK_IMAGE_VIEW_TYPE_2D, .fmt = vk_fmt(fmt)->vk, .aspect = fmt == NVN_FORMAT_DEPTH32F ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_COLOR_BIT};
@@ -87,6 +88,8 @@ int main(void) {
       assert(rs_texel(&f, 0) == 1 && rs_up(&f, &small) == 0); g_up_fs_n = 1; g_up_fs1 = 0xed5f; assert(rs_texel(&f, 0) == 0);
       const uint32_t up = rs_up(&f, &small); assert(up == (1u | 1u << 4 | 1u << 5)); small.w = 1920; assert(rs_up(&f, &small) == 0);   // nothing to enlarge
       assert(rs_up_key(up) == 0); sr_menu = 1; sr_percent = 50; assert(rs_up_key(up) == (up | 2u << 1)); sr_percent = 100; assert(rs_up_key(up) == (up | 4u << 1)); g_up_fs_n = 0; }
+    // a game that asks for DLSS: only the evaluation's input size is drawn small
+    image(&scene, &tscene, 1, 1920, 1080, NVN_FORMAT_RGBA8, 0); dlss_w = 960; assert(!pass(&tscene, NULL, 0) && !scene.rs); image(&scene, &tscene, 1, 960, 540, NVN_FORMAT_RGBA8, 0); assert(pass(&tscene, NULL, 0) && scene.rs->w == 720); dlss_w = 0;
     // not the scene: shadow maps, small bloom targets, a texture the CPU fills, a linear one
     assert(vk_rs_shadow_size(2048, 2048) && vk_rs_shadow_size(4096, 4096) && !vk_rs_shadow_size(1024, 1024) && !vk_rs_shadow_size(2048, 1024));
     assert(vk_rs_scene_size(1280, 720) && vk_rs_scene_size(1600, 900) && !vk_rs_scene_size(2048, 2048) && !vk_rs_scene_size(2048, 1024) && !vk_rs_scene_size(480, 270) && !vk_rs_scene_size(1080, 1920));
