@@ -92,7 +92,7 @@ DM_LONGFRAME	str		debug	?	hle_nvn.c
 DM_MEMSTAT	str		debug,ios	?	memstat.m	
 DM_MEMSTAT_DUMP	int		debug,ios	?	memstat.m	
 DM_MEM_CAP_GB	str		debug	?	hle_nvn.c	
-DM_MENU_BUTTON	bool	1	porter	start	front_android.c	0 = no menu button on the on-screen gamepad (porter --no-menu-button)
+DM_MENU_BUTTON	bool	1	porter	start	front_android.c	0 = no menu button on the screen (porter --no-menu-button)
 DM_METAL_HUD	str		debug,ios	?	front_mac.m front_ios.m main.m	Apple's HUD over the game: frame rate, frame and GPU time, memory
 DM_MOTION	bool		debug	start	front_android.c	the device's gyroscope no longer moves player 1's six-axis sensor (`dm_motion_set`, `host/hle_hid.c`; aiming by motion, as Tears of the Kingdom's bow): accelerometer-only shaking still generates the fixed side-to-side motion. On by default when the device has a gyroscope; automatic shaking still ove
 DM_MOTION_LOG	bool		debug	start	front_android.c	logs the mapped motion once a second (`front end: motion (rotation …) acc … G, gyro … rev/s`): lying flat face up reads acc ≈ (0, 0, −1); lying flat, raising the top edge reads gyro x positive and turning left gyro z positive. Each change of the display's rotation logs `front end: display rotation …
@@ -210,7 +210,6 @@ DM_OODLE_JOB_BNSH	bool		debug	?	hle_oodle.c
 DM_OODLE_SERVE	str		debug	?	hle_oodle.c	
 DM_OPMODE	int		app	start	hle_oe.c	the operation mode at launch: 0 handheld, 1 docked. Default: the profile (op_mode); the pause menu overrides it
 DM_OPMODE_LOCK	bool		profile	start	front_android.c	the operation mode stays as env.txt and the profile give it (DM_OPMODE, op_mode): settings.txt docked= is not taken over it and the pause menu has no Mode row; for a game that works in one mode only
-DM_OVERLAY_SPLIT	bool	0	debug	start	overlay_layout.h	1 = on a window narrower than 3:2 the picture across the top and the on-screen gamepad in the band under it. When the display's density is known, a window wider than tall uses the band only where its face buttons stay at least 8 mm wide at that density (a window taller than wide takes it anyway: the gamepad over the picture would meet in the middle). An external display showing the picture disables the band.
 DM_PAD_LABEL	bool		debug	start	front_android.c	a physical controller's face buttons go to the game by their label (an Xbox controller's A is the game's A) instead of by their position (the Switch's: the bottom button is B, the right one A). The game's prompts name the button (A to confirm, B to go back), which an Xbox controller's labels match a
 DM_PAD_MERGE	bool		debug	?	front_android.c front_mac.m	
 DM_PAD_XBOX	bool		debug	start	front_android.c	a physical controller's face buttons go to the game by their label (an Xbox controller's A is the game's A) instead of by their position (the Switch's: the bottom button is B, the right one A). The game's prompts name the button (A to confirm, B to go back), which an Xbox controller's labels match a
@@ -292,7 +291,6 @@ DM_THR	str		debug	?	main.c
 DM_THRCPU	str		debug,ios	?	memstat.m	
 DM_TICK_NAP	int	0	profile	start	hle.c	a thread that waits by reading the system counter over and over sleeps this many µs (at most 1000) between its reads, after 200 µs of nothing else; 0 = it spins. LUNAR 2 waits out every frame so: a whole big core
 DM_TIME_OFFSET	str		debug	start	hle_time.c	the user clocks run that many seconds from the device's time (a test jumps to the next day or hour without changing the device's clock); the steady clock is unchanged
-DM_TOUCH	int		profile	start	front_android.c	1 = this game is touch-only: it starts with Touch input on (the gamepad hidden, every touch is the game own touch screen, only the menu button answers); a settings.txt that already has touch= or overlay= wins over it
 DM_TOUCH_DOCKED	str		profile	start	hle_touch.c	touch in docked mode: "screen" = the screen's points, "pixels" = the game's pixels; unset = no touch when docked
 DM_TOUCH_HAPTICS	int		debug,ios	?	DmGamepad.m	
 DM_TOUCH_LOG	str		debug	?	front_android.c hle_touch.c	DM_TOUCH_LOG=1 also logs each gesture entry (up to 500 lines)

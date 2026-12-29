@@ -65,7 +65,6 @@ struct OptionsCard: View {
             choice("labels", on: text("By label", "Nach Beschriftung"), off: text("By position", "Nach Lage"))
         }
         row(text("Rumble", "Vibration")) { choice("rumble") }
-        row(text("On-screen gamepad", "Gamepad auf dem Bildschirm")) { choice("overlay") }
         row(text("On-screen menu button", "Menütaste auf dem Bildschirm"),
             text("Without it, the Back gesture or the Home button of a controller opens the pause menu.", "Ohne sie öffnet die Zurück-Geste oder die Home-Taste eines Controllers das Pausenmenü.")) { choice("menuButton") }
         row("60 fps", text("Needs a frame-rate cap in the game's profile or an online patch for its version. Costs battery.",
@@ -101,7 +100,6 @@ struct OptionsCard: View {
         row(text("System font", "Systemschrift"), text("A .ttf with Chinese or Korean characters for games that use the font of the system.", "Eine .ttf mit chinesischen oder koreanischen Zeichen für Spiele, die die Systemschrift verwenden.")) {
             path("sharedFont", text("Font of the device", "Schrift des Geräts"))
         }
-        row(text("Touch game", "Touch-Spiel"), text("Every touch goes to the game.", "Jede Berührung geht an das Spiel.")) { toggle("touch") }
         row(text("Performance overlay", "Leistungsanzeige")) { choice("fps") }
         row(text("Overlay details", "Umfang der Anzeige"), text("The FPS tab of the pause menu changes it while the game runs.", "Der Reiter „FPS“ im Pausenmenü ändert ihn, während das Spiel läuft.")) { overlayLevel }
         row(text("Docked mode", "TV-Modus")) { choice("docked") }

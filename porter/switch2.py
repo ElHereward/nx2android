@@ -96,7 +96,7 @@ def port_args(port, box, dlc):
                     ('--vercode-offset', o.vercode_offset), ('--alias-headroom', o.alias_headroom)):
         if v not in (None, '') and not (flag == '--vercode-offset' and v == 0): out += [flag, v]
     for flag, v in (('--install', o.install), ('--replace-signer', o.replace_signer), ('--debug', o.debug), ('--experimental', o.experimental), ('--native-keyboard', o.native_keyboard),
-                    ('--external-display', o.external_display), ('--fps60', o.fps60), ('--touch', o.touch), ('--no-menu-button', o.no_menu_button), ('--mt-replay', o.mt_replay),
+                    ('--external-display', o.external_display), ('--fps60', o.fps60), ('--no-menu-button', o.no_menu_button), ('--mt-replay', o.mt_replay),
                     ('--romfs-push', o.romfs_push)):
         if v: out.append(flag)
     return out

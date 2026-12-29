@@ -6,8 +6,6 @@ import sys
 import tempfile
 import unittest
 
-from porter.upstream import android_profile
-
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import csrc
 
@@ -22,7 +20,7 @@ class MenuScroll(unittest.TestCase):
             self.skipTest('a C compiler is required')
         source = (DM / 'android/gfx_vk_present.c').read_text(encoding='utf-8')
         draw = csrc.between(source, 'typedef struct { uint8_t *px; uint32_t stride', 'static void ov_menu_icon(')
-        menu = csrc.between(source, 'static const uint8_t C_BG', "// The layout editor's toolbar")
+        menu = csrc.between(source, 'static const uint8_t C_BG', "// The save picker (overlay_layout.h OVS_*)")
         code = r'''
 #include <assert.h>
 #include <stdio.h>
@@ -36,7 +34,7 @@ int dm_ui_zh(void) { return chinese; }
 int dm_fps_opts(void) { return FPSO_DEFAULT; }
 const uint8_t *dm_overlay_font(void) { return font; }
 float dm_overlay_scale(void) { return 1; }
-int dm_overlay_custom(int l,int c,float*x,float*y,float*s) {(void)l;(void)c;(void)x;(void)y;*s=1;return 0;}
+int dm_menu_btn_place(float *x, float *y) { (void)x; (void)y; return 0; }
 int dm_menu_external_size_available(void) { return 0; }
 int dm_menu_audio_available(void) { return 0; }
 int dm_menu_mode_available(void) { return 1; }
@@ -44,12 +42,10 @@ int dm_menu_rate_available(void) { return 1; }
 int dm_menu_res_available(void) { return 1; }
 int dm_menu_btn_available(void) { return 1; }
 int dm_menu_btn_autohide(void) { return 0; }
-int dm_overlay_stick_zone(void) { return 0; }   // (the Stick area row's segments)
 int dm_overlay_display(void) { return 0; }   // (the Display row's segments)
 int dm_overlay_res(void) { return 0; }
 int dm_overlay_power(int item) { (void)item; return 0; }
 int dm_overlay_rate60(void) { return 0; }   // (the Frame rate row's segments)
-int dm_touch_passthrough(void) { return 0; }
 int dm_save_note(char *s,int n) { if(n)s[0]=0;return OVX_IDLE; }
 ''' + draw + menu + r'''
 int main(int argc,char **argv) {
@@ -61,7 +57,7 @@ int main(int argc,char **argv) {
         float p[4];ov_menu_rect(screens[k][0],screens[k][1],p);
         unsigned w=(unsigned)(p[2]/2)+1,h=(unsigned)(p[3]/2)+1;
         uint8_t *pixels=calloc((size_t)w*h,4);assert(pixels);
-        int state=ov_menu_tab_bits(OVM_T_GAME)|(((60-OV_OPACITY_MIN)/5)<<9)|(3<<13);
+        int state=ov_menu_tab_bits(OVM_T_GAME)|(3<<13);
         ov_canvas cv={pixels,w,0,0,w,h};ov_menu_panel(&cv,state,0);
         float r[4];ov_menu_rowrect((float[4]){0,0,w,h},1,r);
         // Compare the actual body label to a reference drawn at the intended scale in this language.
@@ -97,7 +93,6 @@ int main(int argc,char **argv) {
 '''
         with tempfile.TemporaryDirectory(prefix='nx2a_menu_font_') as tmp:
             tmp = Path(tmp)
-            (tmp/'android_profile.h').write_text(android_profile.header(None))
             src, exe = tmp/'raster.c', tmp/'raster'
             src.write_text(code, encoding='utf-8')
             build = subprocess.run([cc, '-std=gnu11', '-Wall', '-Wextra', '-Werror', '-Wno-unused-function', '-I'+str(tmp), '-I'+str(DM/'android'), '-I'+str(DM/'host'), str(src), '-lm', '-o', str(exe)], capture_output=True, text=True)
@@ -118,8 +113,7 @@ int main(int argc,char **argv) {
 #include <stdio.h>
 #include "overlay_layout.h"
 float dm_overlay_scale(void) { return 1; }
-int dm_overlay_layout(void) { return 0; }
-int dm_overlay_custom(int l, int c, float *x, float *y, float *s) { (void)l; (void)c; (void)x; (void)y; *s=1; return 0; }
+int dm_menu_btn_place(float *x, float *y) { (void)x; (void)y; return 0; }
 int dm_menu_external_size_available(void) { return 1; }
 int dm_menu_audio_available(void) { return 1; }
 int dm_menu_mode_available(void) { return 1; }
@@ -137,7 +131,7 @@ typedef struct { int action; float x, y; } AInputEvent;
 #define AMotionEvent_getPointerCount(e) ((void)(e),1u)
 #define AMotionEvent_getX(e,i) ((void)(i),(e)->x)
 #define AMotionEvent_getY(e,i) ((void)(i),(e)->y)
-static _Atomic int g_edit, g_sp_on, g_set_sharp, g_set_opacity = 60, g_set_display;
+static _Atomic int g_sp_on, g_set_sharp, g_set_display;
 static void menu_display(int v) { atomic_store(&g_set_display, v); }
 int dm_overlay_res(void) { return 0; }
 static void menu_res(int i) { (void)i; }
@@ -146,12 +140,11 @@ static int actions, last_action = -1;
 static void dm_overlay_redraw(void) {}
 static void dm_haptics_android_tap(void) {}
 static void settings_save(void) {}
-static int ctl_at(float x,float y,float W,float H) { (void)x;(void)y;(void)W;(void)H;return -1; }
+static int menu_btn_at(float x,float y,float W,float H) { (void)x;(void)y;(void)W;(void)H;return 0; }
 static void menu_do(int item) { actions++; last_action=item; }
 static void menu_close(void) {}
-static void ed_key(uint64_t bit) { (void)bit; }
 static void sp_key(uint64_t bit) { (void)bit; }
-''' + state + csrc.function(front, 'static void menu_sharp(') + csrc.function(front, 'static void menu_opacity(') + next(line for line in front.splitlines(True) if line.startswith('static void menu_tab(int t)')) + csrc.function(front, 'static void menu_touch(') + csrc.function(front, 'static void menu_key(') + r'''
+''' + state + csrc.function(front, 'static void menu_sharp(') + next(line for line in front.splitlines(True) if line.startswith('static void menu_tab(int t)')) + csrc.function(front, 'static void menu_touch(') + csrc.function(front, 'static void menu_key(') + r'''
 static void touch(int action, float x, float y, float W, float H) {
     AInputEvent e={action,x,y}; menu_touch(&e,W,H);
 }
@@ -163,9 +156,9 @@ int main(void) {
         atomic_store(&g_menu_tab,1); atomic_store(&g_menu_scroll,0); g_menu_ptr=-1; actions=0;
         assert(ov_menu_body_count(1)==8 && ov_menu_scroll_limit(1)==3);   // Game: Frame rate, Mode, 3D resolution, Super resolution, Sharpness, Display, External resolution, Audio output
         menu_btn_available=1;
-        assert(ov_menu_body_count(0)==8 && ov_menu_scroll_limit(0)==3);   // Pad
+        assert(ov_menu_body_count(0)==3 && ov_menu_scroll_limit(0)==0);   // Pad
         menu_btn_available=0;
-        assert(ov_menu_body_count(0)==7 && ov_menu_scroll_limit(0)==2);
+        assert(ov_menu_body_count(0)==2 && ov_menu_scroll_limit(0)==0);
         menu_btn_available=1;
         for (int offset=0;offset<=2;offset++) for (int slot=0;slot<OVM_VIEW_ROWS;slot++) {
             ov_menu_rowrect(p,slot,r);
@@ -227,12 +220,6 @@ int main(void) {
         atomic_store(&g_menu_hi,6); menu_key(DM_BTN_RIGHT); assert(atomic_load(&g_set_display)==OV_FILL);   // the Display row: right and left step its value
         menu_key(DM_BTN_LEFT); assert(atomic_load(&g_set_display)==OV_FIT);
         menu_tab(0); assert(atomic_load(&g_menu_scroll)==0);
-        ov_menu_rowrect(p,4,r); float track[3]; ov_menu_track(p,4,track);
-        x=track[0]; y=track[1];
-        touch(AMOTION_EVENT_ACTION_DOWN,x,y,W,H);
-        touch(AMOTION_EVENT_ACTION_MOVE,x+track[2],y-rh,W,H);
-        touch(AMOTION_EVENT_ACTION_UP,x+track[2],y-rh,W,H);
-        assert(atomic_load(&g_set_opacity)==80 && atomic_load(&g_menu_scroll)==0);
         assert(ov_menu_scroll_slot(1,0,0)==0 && ov_menu_scroll_slot(1,1,0)==0);
         assert(ov_menu_scroll_slot(1,0,OVM_ROWS-1)==OVM_VIEW_ROWS-1);
         assert(ov_menu_scroll_slot(1,1,OVM_ROWS-1)==OVM_VIEW_ROWS-1);
@@ -242,7 +229,6 @@ int main(void) {
 '''
         with tempfile.TemporaryDirectory(prefix='nx2a_menu_scroll_') as tmp:
             tmp = Path(tmp)
-            (tmp / 'android_profile.h').write_text(android_profile.header(None))
             src, exe = tmp / 'check.c', tmp / 'check'
             src.write_text(code, encoding='utf-8')
             build = subprocess.run([cc, '-std=gnu11', '-Wall', '-Wextra', '-Werror', '-I'+str(tmp), '-I'+str(DM/'android'), '-I'+str(DM/'host'), str(src), '-lm', '-o', str(exe)], capture_output=True, text=True)

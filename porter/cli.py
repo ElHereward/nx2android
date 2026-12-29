@@ -28,7 +28,7 @@ def _parser():
     po.add_argument('--experimental', action='store_true', help='try a game not ported to Android yet (a profile guessed from a survey of its files; it may not start)')
     po.add_argument('--package', default='', help="the app's package instead of the profile's (a test install beside another build of the game)")
     po.add_argument('--native-keyboard', action='store_true', help='use the Android Unicode keyboard (requires JDK and Android SDK platform/build-tools)')
-    po.add_argument('--external-display', action='store_true', help='build the external-screen gamepad activity (requires Android SDK platform and build-tools)')
+    po.add_argument('--external-display', action='store_true', help='the picture on an external display, the pause menu on the phone\'s own screen (requires Android SDK platform and build-tools)')
     po.add_argument('--fps60', action='store_true', help='60 fps: the profile\'s own frame-rate cap, else the community\'s FPSLocker-Warehouse config of the game\'s build, fetched from GitHub')
     po.add_argument('--mod', dest='mods', action='append', default=[], metavar='PATH',
                     help='a mod of yours to build in, once per mod: a folder or .zip as emulators read them (exefs/<build ID>.ips or .pchtxt code patches, a romfs '
@@ -37,16 +37,13 @@ def _parser():
     po.add_argument('--aspect', default='', metavar='W:H',
                     help='the picture\'s aspect (DM_PRESENT_ASPECT in env.txt) for a mod that makes the game draw a wider scene into its 16:9 frame, such as an '
                          'ultrawide mod: 21:9; the pause menu\'s Display Fit and Fill keep this aspect, Stretch fills the screen')
-    po.add_argument('--touch', action='store_true',
-                    help='a game played by touch: the on-screen gamepad starts hidden, so every touch but the menu button\'s goes to the game (the pause menu shows it again; '
-                         'the first launch\'s default: the app keeps the player\'s own settings)')
     po.add_argument('--no-menu-button', action='store_true',
                     help='no on-screen menu button (DM_MENU_BUTTON=0 in env.txt): the Back gesture or key, or a controller\'s Home/Menu key, opens the pause menu; '
                          'it needs a port again (or env.txt edited) to show the button again')
     po.add_argument('--menu-button', action='store_true',
                     help='the on-screen menu button, even when the configuration says menu_button off (porter config, porter.local.json)')
     po.add_argument('--settings', default=None, metavar='NAME=VALUE ...',
-                    help='the pause menu\'s first-launch defaults, name=value separated by spaces (overlay=0 rumble=0 labels=1), over the profile\'s setting rows; '
+                    help='the pause menu\'s first-launch defaults, name=value separated by spaces (rumble=0 labels=1), over the profile\'s setting rows; '
                          'instead of the configuration\'s settings key ("" for none)')
     po.add_argument('--mt-replay', action='store_true',
                     help='multithread replay: the game\'s Vulkan commands are recorded on a thread of their own (DM_VK_MT_REPLAY=1 in env.txt), for a game whose replay '

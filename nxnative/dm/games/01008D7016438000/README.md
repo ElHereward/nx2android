@@ -65,14 +65,14 @@ Relevant existing paths:
 | `subsdk0` | `507f19d1240d09d00992248e8a0fd77e` |
 | `sdk` | `2d369d9999e3e10e665106f840ffff9b` |
 
-Android starts docked, with the gamepad visible. The gamepad's theme pack is the western release's (`13sentinels`), and the gamepad's layout, the pause menu's settings and the operation mode are the western profile's, so the two releases play the same way.
+Android starts docked. The pause menu's settings and the operation mode are the western profile's, so the two releases play the same way.
 
 ### Device testing
 
 Tested on the **Xiaomi 23117RK66C** (Snapdragon 8 Gen 3, Adreno 750, Android 16), the player's own dump and keys:
 
 1. The port of the version above finishes without missing inputs: the extraction, the rewriting and the shader translation all complete (the profile's 751 shader keys all resolve).
-2. A fresh save goes through the menus into gameplay: the game's Chinese text, its cutscenes and its save menu work, the sound plays, and the on-screen gamepad draws the theme.
+2. A fresh save goes through the menus into gameplay: the game's Chinese text, its cutscenes and its save menu work, and the sound plays.
 3. 58-59 fps at 1440p (the game's own frame rate), 1.4 GB resident, no red log line.
 
 The frame rate is the game's own: the western release asks for 60 fps (present interval 1) and so does this one, the same engine and the same display.

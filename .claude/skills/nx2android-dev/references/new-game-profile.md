@@ -57,9 +57,8 @@ When the game boots on the device:
    package      org.nx2a.<name>            (default org.nx2a.t<title id>)
    orientation  landscape | any
    requires     bcn                        (BC textures; the installer checks)
-   setting      overlay=1 / rumble=1 / docked=0   (pause-menu defaults → settings.txt)
+   setting      rumble=1 / docked=0   (pause-menu defaults → settings.txt)
    env          KEY=VALUE                  (a host switch the game needs → env.txt)
-   overlay      <control> <x> <y> [<r>]    (moves one control of dm/android/overlay_default.tsv)
    ```
    `android.tsv` is not part of the shader keys: editing it re-translates nothing.
 4. Port again without `--experimental`; it must reuse or rebuild cleanly from the repository profile.
@@ -68,8 +67,8 @@ When the game boots on the device:
 
 ## 4. Playable
 
-- Play it on the device: title, menus, gameplay, a save, the pause menu, the on-screen gamepad, a controller if the game uses one, text entry if it asks for names, a few minutes of steady frame rate (`[perf]` lines) and no new `[RED]` lines.
-- Set `status playable` and `tested <version> <device>`; update the header comment, and give the game its place in README.md's Games list with `readme_image` and `readme_tag` rows in `android.tsv` (`readme_name` when the list names it otherwise than `game.tsv`), then run `python docs/gen_tables.py`: it writes the list (the picture and a link to the game's page, nothing more), the checklist's marks and count, and the game's page `nxnative/dm/games/<title ID>/README.md`, started from docs/GAME_README_TEMPLATE.md, with its facts block (status, tested version and device, Vulkan driver, needs, what the profile sets) made from `android.tsv`. Never edit the list or the facts block by hand. Its picture is a gameplay frame captured on the device while porting, saved as a 1280x720 JPEG in docs/images/: a frame shot (`DM_VK_SHOTS=1`, the switch-android-port skill's `frame_shots.sh`) or the last pass of a pass dump, so the on-screen gamepad is not in it (a game whose window origin is bottom-up, like Celeste, comes out upside down: flip it). Never the game's icon or an image from the internet.
+- Play it on the device: title, menus, gameplay, a save, the pause menu, a controller, touch if the game uses it, text entry if it asks for names, a few minutes of steady frame rate (`[perf]` lines) and no new `[RED]` lines.
+- Set `status playable` and `tested <version> <device>`; update the header comment, and give the game its place in README.md's Games list with `readme_image` and `readme_tag` rows in `android.tsv` (`readme_name` when the list names it otherwise than `game.tsv`), then run `python docs/gen_tables.py`: it writes the list (the picture and a link to the game's page, nothing more), the checklist's marks and count, and the game's page `nxnative/dm/games/<title ID>/README.md`, started from docs/GAME_README_TEMPLATE.md, with its facts block (status, tested version and device, Vulkan driver, needs, what the profile sets) made from `android.tsv`. Never edit the list or the facts block by hand. Its picture is a gameplay frame captured on the device while porting, saved as a 1280x720 JPEG in docs/images/: a frame shot (`DM_VK_SHOTS=1`, the switch-android-port skill's `frame_shots.sh`) or the last pass of a pass dump, so the menu button is not in it (a game whose window origin is bottom-up, like Celeste, comes out upside down: flip it). Never the game's icon or an image from the internet.
 - Write the page's sections by hand, for players, from what you saw on the device; replace every `TODO:` line (the check fails while one is left, or a section is missing):
   - **Game version**: the update tested (`update 1.10`, `base game 1.0.0`), and other updates known to work or fail.
   - **Frame rate**: what it holds and where it dips (`60 fps (30 on Switch)`, `30 fps (as on Switch)`, `60 fps, dips to 40 in the city`).

@@ -62,4 +62,3 @@ Update 1.05 (`v262144`) over the base game, SDK 16.2.4: the Korean / Chinese rel
 
 - **Memory and alignment**: uses the western profile's 4 GB layout (`alloc_big_align on`, `mem_used 0x5c00000`, `mem_reserve 0x100000000`, `mem_alias 0x10000000`, `mem_stack 0x10000000`, `app_pool 0xCD500000`) in [`game.tsv`](game.tsv).
 - **Files and shaders**: 5 CRI CPK archives (`Unicorn.CPK`, `UnicornPatch.CPK`, `Unicorn_KO.CPK`, `Unicorn_CN.CPK`, `Unicorn_TW.CPK`) and 1,725 GLSLC shaders from `main`, matching the western shader keys.
-- **On-screen gamepad**: mapped in [`themes.tsv`](../../android/themes/themes.tsv) to the `unicornoverlord` theme pack.

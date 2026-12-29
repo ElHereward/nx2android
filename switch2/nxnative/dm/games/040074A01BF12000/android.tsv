@@ -13,7 +13,6 @@ env	DM_VK_UPSCALER_CS=131d7dcc054f92b9,c56db3d5a0f1b5af,7629d857a0a93833,eb0af4c
 env	DM_VK_UPSCALER_LINEAR_CS=c56db3d5a0f1b5af,7629d857a0a93833,75e2ecd80c1e9fb8,5e0110401b4a3d8f,7a8dcb28fa38987d,3b716012fcd10575,5c5876712b1ebd78,9e5597e2fcfc3c2f,06946f57dd8833c3,a9fed0568668bf97,7ae23d53ffb1c2ff,14a8aaf3e0a9edbd,1a4c427f99c58569,f8a6a2e42fe156a6,f585ba048398f697,f13b72178b0d5e9f
 # First-launch setting only: use handheld mode on the physical 1080p display. Existing device/user settings are preserved on install.
 setting	docked=0
-setting	overlay=1
 setting	rumble=1
 setting	fps=1
 # The Adreno governor parks at 660 MHz under a steady load; the 967 MHz floor (through the firmware PServerBinder service, else su) cut p95 frame time 47 → 36 ms in the docked tunnel. Where neither works it is logged, nothing else

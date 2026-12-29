@@ -16,7 +16,6 @@ The profile sets these for you (`android.tsv`); a player changes the pause menu 
 | Row | What it does |
 |---|---|
 | `docked=0` | pause menu default on first launch: docked mode (1) or handheld mode (0) |
-| `overlay=0` | pause menu default on first launch: on-screen gamepad shown (1) or hidden (0) |
 | `rumble=1` | pause menu default on first launch: rumble on (1) or off (0) |
 | `DM_TOUCH_DOCKED=pixels` | touch in docked mode: "screen" = the screen's points, "pixels" = the game's pixels; unset = no touch when docked |
 

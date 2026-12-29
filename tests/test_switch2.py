@@ -81,11 +81,11 @@ class Port(Case):
         from PIL import Image
         Image.new('RGB', (4, 4)).save(pic)
         args, _ = self.port('-p', 'v655360', '-l', 'ja', '--app-name', 'N', '--icon', str(pic), '--device', 'S', '--package', 'org.nx2a.t', '--shared-font', str(font), '--install', '--replace-signer',
-                            '--debug', '--experimental', '--fps60', '--touch', '--mt-replay', '--vercode-offset', '3', '--alias-headroom', '0', '--romfs-at', 'app', '--settings', 'fps=1')
+                            '--debug', '--experimental', '--fps60', '--mt-replay', '--vercode-offset', '3', '--alias-headroom', '0', '--romfs-at', 'app', '--settings', 'fps=1')
         p = switch2_parser(args)
         self.assertEqual((p['version'], p['language'], p['app_name'], p['icon'], p['device'], p['package'], p['vercode_offset'], p['alias_headroom'], p['romfs_at'], p['settings']),
                          ('v655360', 'ja', 'N', str(pic), 'S', 'org.nx2a.t', 3, 0, 'app', 'fps=1'))
-        self.assertTrue(all(p[k] for k in ('install', 'replace_signer', 'debug', 'experimental', 'fps60', 'touch', 'mt_replay')))
+        self.assertTrue(all(p[k] for k in ('install', 'replace_signer', 'debug', 'experimental', 'fps60', 'mt_replay')))
 
     def test_what_the_engine_lacks_is_refused(self):
         self.box()

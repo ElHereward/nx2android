@@ -10,7 +10,6 @@ orientation	landscape
 requires	bcn
 pacing	game
 setting	docked=1
-setting	overlay=1
 setting	rumble=1
 readme_image	docs/images/silver-pines.jpg
 readme_tag	v0.5.0

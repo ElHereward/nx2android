@@ -1,6 +1,6 @@
 #version 450
-// Android port: the on-screen gamepad, one textured quad per draw blended over the frame: the whole static layer, or a sprite (a stick's knob where the
-// finger is, the hidden gamepad's toggle button) from the texture's sprite strip. pos: the quad in clip space (x0 y0 x1 y1), uv: its texture rectangle
+// Android port: the menu button and the pause menu, one textured quad per draw blended over the frame: a sprite from the texture's strip, or the menu's
+// panel under it. pos: the quad in clip space (x0 y0 x1 y1), uv: its texture rectangle
 layout(push_constant) uniform Q { vec4 pos; vec4 uv; float alpha; float turn; } q;   // (alpha is the fragment stage's)
 layout(location = 0) out vec2 uv;
 // turn: a pre-rotated swapchain image drawn into directly (gfx_vk_present.c g_turn): 1 the window a quarter turn for ROTATE_90, -1 for ROTATE_270, 0 as it is

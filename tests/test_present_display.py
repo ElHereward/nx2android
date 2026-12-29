@@ -11,7 +11,6 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import csrc   # noqa: E402
 
-from porter.upstream import android_profile   # noqa: E402
 
 DM = Path(__file__).resolve().parents[1] / 'nxnative/dm'
 
@@ -20,7 +19,6 @@ class PresentDisplay(unittest.TestCase):
     def build(self, harness, tmp):
         cc = shutil.which('cc') or shutil.which('clang')
         if not cc: self.skipTest('a C compiler is needed for the picture geometry check')
-        (tmp / 'android_profile.h').write_text(android_profile.header(None), encoding='utf-8')
         c, exe = tmp / 'check.c', tmp / 'check'
         c.write_text(harness, encoding='utf-8')
         r = subprocess.run([cc, '-std=gnu11', '-Wall', '-Wextra', '-Werror', '-Wno-unused-function', f'-I{tmp}', f'-I{DM / "android"}', f'-I{DM / "host"}', str(c), '-lm', '-o', str(exe)],
@@ -30,7 +28,7 @@ class PresentDisplay(unittest.TestCase):
 
     def test_geometry(self):
         present = csrc.read('nxnative/dm/android/gfx_vk_present.c')
-        pic = csrc.between(present, 'static _Atomic int32_t g_pic[4]', '__attribute__((weak)) int dm_overlay_visible(void)', 'gfx_vk_present.c')
+        pic = csrc.between(present, 'static _Atomic int32_t g_pic[4]', '__attribute__((weak)) float dm_overlay_scale(void)', 'gfx_vk_present.c')
         aspect = csrc.function(present, 'static double present_aspect(void) {', 'gfx_vk_present.c')
         harness = r'''
 #include <assert.h>

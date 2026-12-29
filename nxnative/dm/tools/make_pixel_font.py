@@ -39,7 +39,7 @@ def latin1_header(b):
     sub = pack({cp: v for cp, v in unpack(b).items() if 32 <= cp < 256 or cp == 0xFFFD})
     rows = [', '.join(f'0x{c:02x}' for c in sub[i:i + 24]) for i in range(0, len(sub), 24)]
     return ('// Made by dm/tools/make_pixel_font.py --latin1 from dm/third_party/fusion-pixel-font (OFL 1.1, the licenses there): do not edit.\n'
-            "// The overlay's font for an APK without assets/font/ui.bin (overlay_theme.c dm_overlay_font): Latin-1 and U+FFFD, in pixel_font.h's format\n"
+            "// The overlay's font for an APK without assets/font/ui.bin (ui_font.c dm_overlay_font): Latin-1 and U+FFFD, in pixel_font.h's format\n"
             f'static const unsigned char PF_LATIN1[{len(sub)}] __attribute__((aligned(4))) = {{\n' + ''.join(f'    {r},\n' for r in rows) + '};\n')
 
 if __name__ == '__main__':

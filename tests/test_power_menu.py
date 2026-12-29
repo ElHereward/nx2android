@@ -53,7 +53,6 @@ int main(int argc, char **argv) {
         env = {k: v for k, v in os.environ.items() if k not in ('DM_VK_PRESENT_DRAW', 'DM_VK_DISCARD', 'DM_SVC_SPIN')}
         with tempfile.TemporaryDirectory(prefix='nx2a_power_') as tmp:
             tmp = Path(tmp)
-            (tmp / 'android_profile.h').write_text(android_profile.header(None), encoding='utf-8')
             c, exe = tmp / 'check.c', tmp / 'check'
             c.write_text(code, encoding='utf-8')
             r = subprocess.run([cc, '-std=gnu11', '-Wall', '-Wextra', '-Werror', f'-I{tmp}', f'-I{DM / "android"}', f'-I{DM / "host"}', str(c), '-lm', '-o', str(exe)], capture_output=True, text=True)

@@ -15,7 +15,6 @@ The profile sets these for you (`android.tsv`); a player changes the pause menu 
 
 | Row | What it does |
 |---|---|
-| `overlay=0` | pause menu default on first launch: on-screen gamepad shown (1) or hidden (0) |
 | `pacing fixed60` | frame pacing preset: DM_FPS_TARGET=60, DM_ADAPTIVE_FPS=0 |
 | `DM_NGC_CONTENT_VERSION=1` | nn::ngc::ProfanityFilter::GetContentVersion result; unset: 0 |
 
@@ -39,7 +38,7 @@ Read the profile's porting log in the comment header of [`android.tsv`](android.
 ## Options
 
 - Port with `--vulkan-driver` pointing at a Turnip driver for Adreno 7xx. No other option is needed.
-- The on-screen gamepad starts hidden; the pause menu brings it back.
+- Played by touch or with a controller.
 
 ## Quirks and known issues
 

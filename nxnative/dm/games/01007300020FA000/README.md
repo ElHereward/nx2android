@@ -16,7 +16,6 @@ The profile sets these for you (`android.tsv`); a player changes the pause menu 
 
 | Row | What it does |
 |---|---|
-| `overlay=0` | pause menu default on first launch: on-screen gamepad shown (1) or hidden (0) |
 | `docked=0` | pause menu default on first launch: docked mode (1) or handheld mode (0) |
 | `pacing game` | frame pacing preset: DM_FPS_TARGET=0, DM_ADAPTIVE_FPS=0 |
 | `DM_VK_CUBE_ATT_1LAYER=1` | 1 = a cube render target is drawn through its first face only, not all six layers |

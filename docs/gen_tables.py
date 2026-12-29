@@ -24,8 +24,8 @@ REQUIRED = ('## Game version', '## Frame rate', '## Tested devices', '## Options
 TEMPLATE = REPO / 'docs/GAME_README_TEMPLATE.md'
 PER_ROW = 3
 TO_REPO = '../../../../'   # from nxnative/dm/games/<title ID>/ to the repository root
-MENU = {'overlay': 'on-screen gamepad shown (1) or hidden (0)', 'rumble': 'rumble on (1) or off (0)', 'docked': 'docked mode (1) or handheld mode (0)',
-        'fps': 'frame-rate counter shown (1) or hidden (0)', 'opacity': 'on-screen gamepad opacity, percent'}
+MENU = {'rumble': 'rumble on (1) or off (0)', 'docked': 'docked mode (1) or handheld mode (0)',
+        'fps': 'frame-rate counter shown (1) or hidden (0)'}
 SYSDATA = {'0100000000000802': 'MiiModel', '0100000000000810': 'shared font (Nintendo extension)', '0100000000000811': 'shared font (standard)',
            '0100000000000812': 'shared font (Korean)', '0100000000000813': 'shared font (traditional Chinese)', '0100000000000814': 'shared font (simplified Chinese)'}
 

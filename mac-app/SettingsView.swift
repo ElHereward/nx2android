@@ -162,7 +162,6 @@ private struct PortSettings: View {
                 }
                 pause("labels", text("Controller buttons by label", "Controller-Tasten nach Beschriftung"))
                 pause("rumble", text("Rumble", "Vibration"))
-                pause("overlay", text("On-screen gamepad", "Gamepad auf dem Bildschirm"))
             } header: {
                 Text(text("For every game without a choice of its own", "Für jedes Spiel ohne eigene Auswahl"))
             } footer: {

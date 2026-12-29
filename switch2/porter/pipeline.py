@@ -17,6 +17,7 @@ PY = sys.executable
 UI_FONT = DM / 'third_party/fusion-pixel-font/fusion-pixel-12px-proportional-zh_tw.nxpf'
 
 
+GONE_SETTINGS = ('overlay', 'opacity', 'stick_zone', 'touch')   # settings of the on-screen gamepad there once was: a word of a configuration that still names one is passed over
 def ui_font_assets():   # {name under assets/: file}: the overlay's font and its license files (Port.ui_font; porter host puts them in an APK ported before them)
     d = UI_FONT.parent
     return {'font/ui.bin': UI_FONT, **{f'font/{f.relative_to(d).as_posix()}': f for f in sorted(p for p in d.rglob('*.txt'))}}
@@ -46,7 +47,6 @@ class Options:
     no_menu_button: bool = False       # no on-screen menu button: DM_MENU_BUTTON=0 in env.txt (dm/android/front_android.c g_menu_btn); Back opens the menu
     aoc_dir: Path = None               # DLC already extracted, <index>/ or <index>.img each (index = title ID - base - 0x1000), for DLC outside the container
     settings: str = ''                 # the pause menu's first-launch defaults (settings.txt rows), name=value separated by spaces
-    touch: bool = False                # a game played by touch: the on-screen gamepad starts hidden (TOUCH_SETTINGS), so it takes none of the game's touches
     seen_shaders: bool = False         # only the shaders of the profile's shader_seen.tsv in the bundle (shader_vk.py --seen); the app captures any other the game asks for
     native_keyboard: bool = False      # optional Unicode Android IME (requires SDK/JDK)
     external_display: bool = False     # compile the optional external-screen activity with the Android SDK
@@ -74,10 +74,6 @@ def app_stem(g, name):   # the file name of the APK and the data pack: the profi
     return ipa[:-4] if ipa.endswith('.ipa') else ipa
 
 
-# --touch: the pause menu's first-launch defaults for a game played by touch. The gamepad's controls take every touch that goes down on them or near them (front_android.c ctl_at,
-# overlay_layout.h ov_reach: about a quarter of a tablet's screen, at its sides); hidden, only the menu button does and every other touch is the game's, in both modes (hle_hid.c
-# touch_on). As Unpacking's profile (setting overlay=0); the pause menu's Gamepad item shows it again, and a controller works either way
-TOUCH_SETTINGS = {'overlay': '0'}
 
 VERCODE_OFFSET_MAX = 65535   # Switch versions are 65536 apart (v65536, v131072): a rebuild of one, offset by this much at most, stays below the next one's port
 
@@ -883,7 +879,7 @@ class Port:
             say(f'--vulkan-driver: {self.o.vulkan_driver.name} is packed as {driver.name} (Android extracts only lib*.so libraries)')
         nsp.run([PY, DM / 'android/apk/mkapk.py', self.so, self.apk_path, paths.signing_key(), '--package', self.package, '--label', self.app_name, '--lib', 'dmhost',
                  '--version-code', str(code), '--version-name', self.display]
-                + (['--landscape'] if self.ap.landscape else []) + icon + self.theme() + self.ui_font() + external + ([] if self.o.debug else ['--release'])
+                + (['--landscape'] if self.ap.landscape else []) + icon + self.ui_font() + external + ([] if self.o.debug else ['--release'])
                 + [a for f in ([driver] + [self.so.parent / n for n in ADRENOTOOLS_LIBS] if driver else []) for a in ('--extra-so', str(f))],
                 self.logs / 'android_apk.log', env=self.env)
         self.result['apk'] = str(self.apk_path)
@@ -906,18 +902,8 @@ class Port:
         activity = 'KeyboardExternalActivity' if self.o.native_keyboard else 'ExternalActivity'
         return ['--dex', dex / 'classes.dex', '--activity', 'org.nx2a.' + activity if self.o.external_display else 'org.nx2a.GameActivity']
 
-    def theme(self):
-        """The on-screen gamepad's theme: only the game's own pack goes in the APK (dm/android/themes/themes.tsv maps title IDs to packs; a game with no row
-        gets the ergo pack), as assets/overlay/ (theme.tsv and an atlas per layout), which the app reads at its first frame (dm/android/overlay_theme.c)"""
-        pack = android_profile.theme(self.g.id)
-        files = [pack / 'theme.tsv'] + [pack / f'{lay}.png' for lay in android_profile.LAYOUTS]
-        missing = [f.name for f in files if not f.is_file()]
-        if missing: say(f'[RED] the gamepad theme {pack.name} has no {", ".join(missing)}: the app draws its gamepad without a theme'); return []
-        self.result['theme'] = pack.name; say(f'gamepad theme: {pack.name}')
-        return [a for f in files for a in ('--asset', f'overlay/{f.name}={f}')]
-
     def ui_font(self):
-        """The overlay's font (dm/android/overlay_theme.c dm_overlay_font) and, as its license asks, the license files beside it, as assets/font/"""
+        """The overlay's font (dm/android/ui_font.c dm_overlay_font) and, as its license asks, the license files beside it, as assets/font/"""
         return [a for n, f in ui_font_assets().items() for a in ('--asset', f'{n}={f}')]
 
     def icon(self):
@@ -979,12 +965,12 @@ class Port:
                 else: put(p, dst / p.name)
         return dst
 
-    def first_settings(self):   # --touch's and --settings' rows for settings.txt (None: the profile's alone)
-        rows = dict(TOUCH_SETTINGS) if self.o.touch else {}
+    def first_settings(self):   # --settings' rows for settings.txt (None: the profile's alone)
+        rows = {}
         for x in self.o.settings.split():
             k, eq, v = x.partition('=')
             if not eq or not re.fullmatch(r'[a-z_]+', k) or not re.fullmatch(r'[A-Za-z0-9_.-]+', v): raise BuildError(f'--settings: {x!r} is not name=value')
-            rows[k] = v
+            if k not in GONE_SETTINGS: rows[k] = v
         return rows or None
 
     def data(self):

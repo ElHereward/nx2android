@@ -17,7 +17,6 @@ The profile sets these for you (`android.tsv`); a player changes the pause menu 
 | Row | What it does |
 |---|---|
 | `docked=0` | pause menu default on first launch: docked mode (1) or handheld mode (0) |
-| `overlay=0` | pause menu default on first launch: on-screen gamepad shown (1) or hidden (0) |
 | `DM_OPMODE_LOCK=1` | the operation mode stays as env.txt and the profile give it (DM_OPMODE, op_mode): settings.txt docked= is not taken over it and the pause menu has no Mode row; … |
 
 Read the profile's porting log in the comment header of [`android.tsv`](android.tsv). Back to the [games list](../../../../README.md#games).
@@ -40,7 +39,7 @@ Read the profile's porting log in the comment header of [`android.tsv`](android.
 
 ## Options
 
-- None: the default options work. The profile keeps the app in handheld mode (the pause menu has no Mode row for this game) with the on-screen gamepad hidden, as the game is played by touch only.
+- None: the default options work. The profile keeps the app in handheld mode (the pause menu has no Mode row for this game), as the game is played by touch only.
 - The game starts in English whatever language you port it with: pick yours in its own **Settings** (the arrows beside the language). It keeps the choice.
 
 ## Quirks and known issues

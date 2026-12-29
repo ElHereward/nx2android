@@ -1,4 +1,4 @@
-// Android port: vibration. The game's rumble (hle_haptics.c's state for player 1) and the touch gamepad's taps go to android.os.Vibrator through JNI, on a
+// Android port: vibration. The game's rumble (hle_haptics.c's state for player 1) and the menu's taps go to android.os.Vibrator through JNI, on a
 // thread of its own: the haptics sink runs on the game's thread under hle_haptics.c's lock, and every vibrate call is a binder transaction. Rumble goes to the
 // controller in use when it has a motor (InputDevice.getVibrator), else to the device; taps always go to the device. The player's Rumble setting turns both off.
 // Android has no continuous rumble with a changing strength, so a strength is a one-shot of RUMBLE_MS renewed while the game keeps the motor running.

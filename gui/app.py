@@ -108,11 +108,10 @@ class PortTab(QWidget):
         self.package.setToolTip('Install under another package than the profile\'s (org.nx2a.<game>.test), beside your other build of the game.\n'
                                 'An app of another package has its own saves.')
         self.fps60 = QCheckBox('60 fps (the profile\'s own frame-rate cap, else the community\'s FPSLocker-Warehouse config of the game\'s build, fetched from GitHub)')
-        self.touch = QCheckBox('Touch game: start with the on-screen gamepad hidden, so every touch but the menu button\'s goes to the game (the pause menu shows it again)')   # porter port --touch
         self.no_menu_button = QCheckBox('No menu button: hide the on-screen menu button; the Back gesture or key, or a controller\'s Home/Menu key, opens the menu (port again to show it)')   # porter port --no-menu-button
-        self.pause_settings = QLineEdit(); self.pause_settings.setPlaceholderText('the profile\'s (e.g. labels=1 rumble=0 overlay=0)')   # porter port --settings
+        self.pause_settings = QLineEdit(); self.pause_settings.setPlaceholderText('the profile\'s (e.g. labels=1 rumble=0)')   # porter port --settings
         self.pause_settings.setToolTip('The pause menu\'s settings on the app\'s first launch, name=value separated by spaces, over the profile\'s:\n'
-                                       'labels=1 face buttons by their label (A is A, a Switch-layout controller), rumble=0 no rumble, overlay=0 no on-screen gamepad,\n'
+                                       'labels=1 face buttons by their label (A is A, a Switch-layout controller), rumble=0 no rumble,\n'
                                        'fps=1 performance overlay (fps_level=1 to 5: how much it shows), docked=0 handheld mode. The app keeps the player\'s own choices made later in its pause menu.')
         self.driver = QLineEdit(); self.driver.setPlaceholderText('the device\'s own')   # porter port --vulkan-driver
         self.driver.setToolTip('A Vulkan driver library (.so), or a driver\'s folder whose meta.json names it, to pack in the APK and use instead of the device\'s own,\n'
@@ -153,7 +152,7 @@ class PortTab(QWidget):
         f.addRow('Pause menu defaults', self.pause_settings)
         f.addRow('System font', path_row(self.shared_font, self.pick_shared_font))
         f.addRow('Mods', path_row(self.mods, self.pick_mod_file, self.pick_mod_folder, 'Folder…')); f.addRow('Picture aspect', aspect)
-        f.addRow('', self.fps60); f.addRow('', self.touch); f.addRow('', self.no_menu_button); f.addRow('', self.mt_replay); f.addRow('', self.prepare_shaders); f.addRow('', self.debug); f.addRow('', self.experimental)
+        f.addRow('', self.fps60); f.addRow('', self.no_menu_button); f.addRow('', self.mt_replay); f.addRow('', self.prepare_shaders); f.addRow('', self.debug); f.addRow('', self.experimental)
         scroll = FitScroll(); scroll.setWidgetResizable(True); scroll.setFrameShape(QFrame.NoFrame); scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         scroll.setMinimumHeight(120); scroll.setWidget(inner); scroll.fit()   # the options scroll only when the window is too short for them, so the tab fits a 1080p screen
         ol = QVBoxLayout(o); ol.setContentsMargins(0, 0, 0, 0); ol.addWidget(scroll)
@@ -297,7 +296,6 @@ class PortTab(QWidget):
         if self.vercode.value(): args += ['--vercode-offset', str(self.vercode.value())]
         if self.headroom.value() >= 0: args += ['--alias-headroom', str(self.headroom.value())]
         if self.fps60.isChecked(): args.append('--fps60')
-        if self.touch.isChecked(): args.append('--touch')
         if self.no_menu_button.isChecked(): args.append('--no-menu-button')
         elif self.defaults.get('menu_button', '').lower() == 'off': args.append('--menu-button')   # unticked here over the configuration's menu_button off
         if self.mt_replay.isChecked(): args.append('--mt-replay')
