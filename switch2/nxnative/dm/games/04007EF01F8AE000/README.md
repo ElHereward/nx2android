@@ -1,5 +1,25 @@
 # Fire Emblem Fortune's Weave (`04007EF01F8AE000`)
 
+![Fire Emblem Fortune's Weave](../../../../../docs/images/fire-emblem-fortunes-weave.jpg)
+
+## On Android
+
+**Work in progress: it plays.** `python -m porter port <folder>`, or the app, as for a Switch game; the Switch 2 engine is chosen by itself.
+
+- **Game version:** 1.0 (v131072).
+- **Tested on:** AYN Thor (Adreno 740, underclocked, Turnip v27.0.0-R4-patch): a new game through the opening film, the dialogues, the character's creation and the training battle, up to its second part. Picture, films, recorded sound, input, saving, loading and a game over are right. Nothing after that was played: no hub, no large battle.
+- **Frame rate:** 30 fps, held in all of that. The pause menu has 60 fps: reached on the first battle map, with the GPU nearly at its limit there, so a heavier map will not hold it on this device.
+- **Picture:** handheld mode. A temporal upscaler of nx2android's own stands in for the game's DLSS.
+- **Saves:** the game's own, and export, import and delete in the pause menu. All three were tried.
+
+### Quirks
+
+- The first start after an install prepares shaders for about three minutes, once per driver ("Tap or press Start to play now" goes on at once). That one run takes about 0.85 GB more memory.
+- A place seen for the first time can still hold the picture for 0.1 to 0.2 s.
+- The mouse exercise of the training battle can be played with the ordinary buttons.
+
+The rest of this page is the port log of nxnative, for the Mac.
+
 A Switch 2 game: v131072, SDK 22.2.0 built for the Switch 2 (`Ounce`), NVN2 API 231.40. Intelligent Systems' engine on NintendoWare (G3d, Ui2d, Vfx, Atk), PhysX 5.6, a deferred renderer. Modules `main`, `subsdk2` (movies) and `sdk`; `subsdk0` (DLSS) and `subsdk1` (CUDA) are not loaded. **Plays on the Mac**: the opening movie, the dialogue and the first battle map, whose first turn matches published footage, and its battle scenes in the user's playtest. No IPA has been built.
 
 ## What it needs

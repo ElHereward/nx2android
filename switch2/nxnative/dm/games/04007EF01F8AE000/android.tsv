@@ -1,0 +1,28 @@
+# Fire Emblem Fortune's Weave on Android (keys in docs/ARCHITECTURE.md "Game profiles on Android"). A Switch 2 game (NVN2, Ampere shaders, SDK 22.2.0 Ounce, Intelligent Systems' engine)
+# packed from its NUP. Played on an AYN Thor (Adreno 740, underclocked) from a new game through the opening film, the dialogues, the character's creation and name and the training battle to
+# its second part: picture, films, recorded sound, input, saving, loading and a game over right. 30 fps throughout; 60 on the first battle map with the GPU at 95 to 98 % of 680 MHz.
+status	wip
+tested	AYN Thor (Adreno 740): a new game through the training battle, 30 fps
+package	org.nx2a.fortunesweave
+orientation	landscape
+# Handheld mode: the game then targets the handheld resolution instead of the docked one on a 1080p screen (as the other Switch 2 profiles)
+setting	docked=0
+# The replay on a thread of its own (hle_nvn.c nvn_async), as the other Switch 2 profiles
+env	DM_NVN_ASYNC=1
+env	DM_ADAPTIVE_FPS=0
+# 30 fps by default, as shipped in gameplay, and 60 in the pause menu: the host writes the chosen rate into the game's own target (game.tsv fps_target), which the game steps by
+env	DM_FPS_CHOICE=1
+env	DM_FPS_TARGET=30
+# Waiting threads sleep at once, the game's threads stay off the little cores (Pokemon Pokopia's profile has the measurements)
+env	DM_SVC_SPIN=0
+env	DM_SLEEP_ONCE=1
+env	DM_GUEST_CPUS=fast
+# The game filters a small reflection cube from its sky every frame (a 64x32 panorama, then six faces of nine levels: 55 dispatches). It changes slowly: every fourth present
+# instead took 11.7 % off the GPU load of the first outdoor dialogue (Snapdragon 8 Gen 2, 358 -> 317 MHz busy)
+env	DM_VK_HALF_CS=201664085efbfcce,ee2444c53652b5a0,ff282a018acabdf9,c683452aca957fc6,8f207704e19fce85
+env	DM_VK_HALF_CS_EVERY=4
+# Drawn straight into memory instead of in tiles: many short passes with a barrier between them (4 % less GPU load on the first battle map, 305 -> 293 MHz busy)
+env	TU_DEBUG=sysmem
+# The shaders of shader_drawn.tsv compiled before play, once per driver, and any other as soon as the game sets it: the first fight held the picture for 3.7 s in all, 0.1 to 0.2 s with both (about three minutes once, 0.85 GB more memory in that run)
+env	DM_VK_PROGRAM_PREP=1
+env	DM_VK_PROGRAM_AHEAD=1
