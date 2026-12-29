@@ -1,0 +1,12 @@
+<!-- The SPIR-V rewrites after the translation (SpvUbo.cs, SpvFetch.cs), a tool of its own: the translator's source hash and every shader's cache key stay as they are. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <UseAppHost>false</UseAppHost>
+  </PropertyGroup>
+</Project>

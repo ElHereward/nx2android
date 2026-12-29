@@ -43,6 +43,7 @@ import dmsh_abi as abi              # noqa: E402  the shader library ABI (dm/gfx
 import dmsh_ampere, dmsh_meshstage    # noqa: E402  NVN2 (Switch 2) control sections and task / mesh stage memory, the Mac chain's own modules (backend-neutral)
 import shader_pvgs                    # noqa: E402  the pass-through geometry shader of a fragment shader with per-vertex inputs (per_vertex = gs)
 import shader_meshwrap                # noqa: E402  task / mesh kernels wrapped for the compute emulation, and their pass-through vertex shaders
+import spv_rewrite                    # noqa: E402  the SPIR-V rewrites after the translation (--rewrite)
 import shader_padwave                 # noqa: E402  32-lane compute workgroups padded to 64 lanes for a 64-lane-wave GPU (android_pad_wave)
 from shader_split import glslc_stage   # the package reader also recognizes headerless compute code
 
@@ -56,6 +57,7 @@ ap.add_argument('--report', help='write the expected and omitted shader inventor
 ap.add_argument('--capture', help='a folder of shaders captured at run time on the device (<key>.bin)')
 ap.add_argument('--zstd', type=int, default=dmsv.LEVEL, help=f'zstd level of the SPIR-V in the bundle (default {dmsv.LEVEL}); 0: version 1, uncompressed')
 ap.add_argument('--xlate', help="the translator (dmsh_xlate.dll) to run (default: the iOS chain's dm/gfx/tools/dmsh_xlate_bin; the porter builds one from the in-repo source)")
+ap.add_argument('--rewrite', help='the SPIR-V rewriter (dmsh_spv.dll, spv_rewrite.py) to run over the vertex and fragment shaders')
 a = ap.parse_args()
 
 GAME = dmsh_chain.load_game()
@@ -644,6 +646,10 @@ def main():
         pv_gs += 1
     if pv_fs: print(f'{len(pv_fs)} fragment shaders read inputs per vertex (per_vertex gs): pass-through geometry shaders generated for {pv_gs}, {pv_bad} failed '
                     f'(flat locations {sorted({t for _, m in pv_fs.values() for v in m.values() for t in v})})', flush=True)
+    if a.rewrite and int(GAME.get('android_spv_rewrite', '1'), 0):
+        print(f'rewriting {len(entries)} shaders ...', flush=True)
+        entries, changed = spv_rewrite.rewrite(entries, a.rewrite, a.dotnet)
+        print(f'{changed} vertex and fragment shaders rewritten for the GPU\'s compiler (spv_rewrite.py)', flush=True)
     if a.zstd: print(f'compressing {len(entries)} shaders (zstd level {a.zstd}, {a.jobs} threads) ...', flush=True)
     ver, raw, stored = dmsv.write(a.out, entries, level=a.zstd, jobs=a.jobs)
     if a.report:

@@ -424,6 +424,10 @@ A Switch 2 game (title ID `04…`) needs another graphics interface (NVN2), othe
 
 - **Settings:** the child gets the same user folder (`NX2A_HOME`: one signing key) and in `NX2A_CONFIG` the language, the device and the paths of the tools, `porter.local.json` included.
 - **Its shader translator** is built to `tools/dmsh_xlate_switch2` in the user folder, beside the other one.
+- **SPIR-V rewrites after the translation** (`dm/android/tools/spv_rewrite.py`, its tool `dm/gfx/tools/dmsh_spv`, ported from Recompia): vertex and fragment shaders read the words of one constant buffer
+  vec4 with one load and constant components, and a texture read moves to the path that uses it, because Adreno's compiler does neither. Bindings and reflection stay. A module that cannot be
+  rewritten stays as it was, with a `[RED]` line. Measured outdoors in Pokémon Pokopia on an Adreno 740: 12.9 → 12.0 ms of GPU time a frame. `android_spv_rewrite 0` in `game.tsv` turns it off;
+  `spv_rewrite.py <bundle> <out> --tool <dmsh_spv.dll>` does it to a finished bundle. The Switch engine does not have it.
 - **Options it does not have:** `--program`, `--mod`, `--aspect`, `--pipelines`, `--stack-headroom`, `--no-prepare-shaders`, and `install --romfs-at sd`. porter refuses them with a reason; the apps hide or disable them.
 - **Files:** one NUP container, and DLC NSPs beside it (only those need `prod.keys`).
 - **Profile key of its own:** `shaders seen` packs only the shaders of `shader_seen.tsv` and those captured on the device, for a game with far more shaders than it draws with.

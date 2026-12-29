@@ -760,13 +760,13 @@ class Port:
         finally: self.device_oodle_end()
         self.dmsv = self.aw / 'shaders.dmsv'; kf = self.aw / 'shaders.dmsv.key'; cap = self.aw / 'captured_shaders'
         PROG.stage('Vulkan shaders', step='building the translator')
-        xlate, xkey = self.translator()
+        xlate, xkey = self.translator(); rewrite, rkey = self.rewriter()
         PROG.set(step='checking the inputs')
         seen = bool(self.o.seen_shaders or self.ap.get('shaders') == 'seen')
         if seen: say('only the shaders play has asked for so far (shader_seen.tsv) and those captured on the device: a place nobody has been to may lack some; the next port adds what the app met')
         def input_key():
-            return nsp.fingerprint(nsp.package_key(pkg), ('files', [DM / 'android/tools' / name for name in ('shader_vk.py', 'dmsv.py', 'shader_products.py', 'shader_meshwrap.py', 'shader_pvgs.py', 'shader_padwave.py')] + nsp.tool_files(NXNATIVE)),
-                                   ('files', nsp.profile_files(self.g)), xkey, product_cache.inventory(Path(xlate).parent),
+            return nsp.fingerprint(nsp.package_key(pkg), ('files', [DM / 'android/tools' / name for name in ('shader_vk.py', 'dmsv.py', 'shader_products.py', 'shader_meshwrap.py', 'shader_pvgs.py', 'shader_padwave.py', 'spv_rewrite.py')] + nsp.tool_files(NXNATIVE)),
+                                   ('files', nsp.profile_files(self.g)), xkey, product_cache.inventory(Path(xlate).parent), rkey, product_cache.inventory(Path(rewrite).parent),
                                    ('files', sorted(cap.glob('*.bin'))), seen)
         key = input_key()
         published_report = Path(str(self.dmsv) + '.report.json')
@@ -775,9 +775,9 @@ class Port:
         tmp = self.dmsv.with_name('shaders.dmsv.partial'); nsp.rmtree(tmp)
         report = Path(str(tmp) + '.report.json'); nsp.rmtree(report)
         def line(s):
-            if m := re.match(r'(translating|compressing) (\d+) shaders', s): PROG.set(step=f'{m.group(1)} {int(m.group(2)):,} shaders')   # compressing: the bundle's SPIR-V (dmsv.py)
+            if m := re.match(r'(translating|rewriting|compressing) (\d+) shaders', s): PROG.set(step=f'{m.group(1)} {int(m.group(2)):,} shaders')   # compressing: the bundle's SPIR-V (dmsv.py)
             elif s.startswith('[RED] '): say(s)
-        nsp.run([PY, DM / 'android/tools/shader_vk.py', pkg, tmp, '--jobs', str(self.o.jobs), '--dotnet', self.tools['dotnet'], '--xlate', xlate, '--capture', cap, '--report', report] + (['--seen'] if seen else []),
+        nsp.run([PY, DM / 'android/tools/shader_vk.py', pkg, tmp, '--jobs', str(self.o.jobs), '--dotnet', self.tools['dotnet'], '--xlate', xlate, '--rewrite', rewrite, '--capture', cap, '--report', report] + (['--seen'] if seen else []),
                 self.logs / 'android_shaders.log', env=self.env, on_line=line)
         import shader_products
         try:
@@ -816,21 +816,29 @@ class Port:
         """The shader translator (dm/gfx/tools/dmsh_xlate over dm/third_party/ryujinx) built from the repository's source with the player's .NET SDK, once for every game,
         in <user dir>/tools/dmsh_xlate: (dmsh_xlate.dll, the source's key). Not the iOS chain's prebuilt dm/gfx/tools/dmsh_xlate_bin, which only a Mac can rebuild
         (its lock fingerprints Apple's Metal compiler): Android takes a translator fix as soon as it is in the source"""
-        src = DM / 'gfx/tools/dmsh_xlate'; ryu = DM / 'third_party/ryujinx'
+        return self.dotnet_tool('dmsh_xlate', 'the translator', 'translator', DM / 'third_party/ryujinx')
+
+    def rewriter(self):
+        """The SPIR-V rewriter (dm/gfx/tools/dmsh_spv; spv_rewrite.py says what it does), built like the translator: (dmsh_spv.dll, the source's key)"""
+        return self.dotnet_tool('dmsh_spv', 'the SPIR-V rewriter', 'rewriter')
+
+    def dotnet_tool(self, name, what, short, *more):
+        """dm/gfx/tools/<name> (over the source folders in more) built with the player's .NET SDK in <user dir>/tools/<name>_switch2 -> (<name>.dll, its key)"""
+        src = DM / 'gfx/tools' / name
         def source_key():
-            files = sorted([p for root in (src, ryu) for p in root.rglob('*') if p.is_file() and
+            files = sorted([p for root in (src, *more) for p in root.rglob('*') if p.is_file() and
                             (p.suffix in ('.cs', '.csproj', '.props', '.targets') or p.name in ('global.json', 'NuGet.Config', 'nuget.config'))
                             and not {'bin', 'obj'} & set(p.relative_to(root).parts)])
             return nsp.fingerprint([str(p.relative_to(DM)) for p in files], ('files', files),
                                    ('cmd', [str(self.tools['dotnet']), '--version']), env=self.env)
         key = source_key()
-        out = paths.user_dir() / 'tools/dmsh_xlate_switch2'; kf = out.with_name('dmsh_xlate_switch2.key'); dll = out / 'dmsh_xlate.dll'
+        out = paths.user_dir() / 'tools' / f'{name}_switch2'; kf = out.with_name(f'{name}_switch2.key'); dll = out / f'{name}.dll'
         if dll.is_file() and product_cache.reused(kf, key, out) is not None:
             return dll, nsp.fingerprint(key, product_cache.inventory(out))
-        tmp = out.with_name('dmsh_xlate.partial'); nsp.rmtree(tmp)
-        nsp.run([self.tools['dotnet'], 'build', src, '-c', 'Release', '-o', tmp, '-nologo', '-v', 'quiet'], self.logs / 'android_translator_build.log', env=self.env)
-        if not (tmp / 'dmsh_xlate.dll').is_file(): raise BuildError(f'the translator built without dmsh_xlate.dll (see {self.logs / "android_translator_build.log"})')
-        if source_key() != key: raise BuildError('translator inputs changed during build; port again')
+        tmp = out.with_name(f'{name}.partial'); nsp.rmtree(tmp)
+        nsp.run([self.tools['dotnet'], 'build', src, '-c', 'Release', '-o', tmp, '-nologo', '-v', 'quiet'], self.logs / f'android_{short}_build.log', env=self.env)
+        if not (tmp / f'{name}.dll').is_file(): raise BuildError(f'{what} built without {name}.dll (see {self.logs / f"android_{short}_build.log"})')
+        if source_key() != key: raise BuildError(f'{short} inputs changed during build; port again')
         nsp.swap_in(tmp, out); product_cache.stamp(kf, key, out)
         return dll, nsp.fingerprint(key, product_cache.inventory(out))
 
