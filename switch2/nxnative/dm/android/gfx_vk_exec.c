@@ -5,6 +5,7 @@
 // Version 1 orders everything with whole-pipeline barriers around passes, copies and dispatches.
 #include "gfx_vk.h"
 #include "upscale_square_vk.h"
+#include "dlss_vk.h"
 #include "movie_fill_vk.h"   // the decoded movie picture in place of a skipped post-processing stage (passthru_replace)
 #include "gfx_vk_slot.h"
 #include "dmsh_abi.h"   // DMSH_GMEM_MAP_ENTRIES: the raw global memory write log's bits (stage_set RK_GMEM_LOG)
@@ -5638,11 +5639,12 @@ static void exec_ops(const uint8_t *p, const uint8_t *end) {
             else { p_draw_idx d = {m->prim, m->itype, 0, 0, 0, 1, m->ibuf, m->ind, m->cnt, 0, m->max, (int)m->stride}; draw_idx(&d); }
             break; }
         case OP_DRAW_TEX: VKRED_ONCE(113, "DrawTexture: not replayed on Android yet (upstream records it since the upsync; before it the call was not taken over)"); break;
-        case OP_DLSS: {   // an NVN2 DLSS evaluation (hle_nvn.c "NVN2's DLSS"): no neural network here, and none wanted: the colour input is scaled bilinearly into the output
+        case OP_DLSS: {   // an NVN2 DLSS evaluation (hle_nvn.c "NVN2's DLSS"): no neural network here, a temporal upscaler of the port's own; without it the colour input is scaled bilinearly into the output
             // texture, as the Metal replay does where MetalFX has no scaler. The game then composes from the output as it would; the picture is the render resolution's, upscaled
             const p_dlss *e = (const p_dlss *)a; if (g_rc_skip) break;
             if (!e->tex[DLSS_COLOR] || !e->tex[DLSS_OUTPUT]) { VKRED_ONCE(114, "DLSS evaluation without a colour input or an output texture: skipped"); break; }
-            static int said; if (!said++) VKLOG("DLSS evaluation: %dx%d colour scaled into the %dx%d output (bilinear; no DLSS on Android)", e->iw, e->ih, e->ow, e->oh);
+            if (!g_rs_live && vk_dlss_eval(e)) break;   // gathered over the frames (dlss_vk.c)
+            static int said; if (!said++) VKLOG("DLSS evaluation: %dx%d colour scaled into the %dx%d output (bilinear; the temporal upscaler is off or cannot)", e->iw, e->ih, e->ow, e->oh);
             p_copy_t2t k = {.src = e->tex[DLSS_COLOR], .dst = e->tex[DLSS_OUTPUT], .flags = NVN_COPY_FLAGS_LINEAR_FILTER_BIT};
             k.sr = (NVNcopyRegion){e->base[DLSS_COLOR][0], e->base[DLSS_COLOR][1], 0, e->iw, e->ih, 1};
             k.dr = (NVNcopyRegion){e->base[DLSS_OUTPUT][0], e->base[DLSS_OUTPUT][1], 0, e->ow, e->oh, 1};
