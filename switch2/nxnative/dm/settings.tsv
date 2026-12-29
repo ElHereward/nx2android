@@ -4,6 +4,7 @@
 #        debug = for bring-up and diagnosis only (a profile may not set it; promote it to profile first). ",ios" = read only by the iOS host.
 # when: start = read once at start-up; live = re-read while the game runs (a ctl.txt `env` line changes it); ? = not documented yet.
 # tests/test_settings.py checks that every getenv("DM_...") in the core has a row here and that profiles and porter set only rows they may.
+DM_AB	str		debug	start	guest_sched.inc	compares live settings at one place of a running game: `NAME=value,NAME2=value;NAME=value;...`. The host goes through the game as it is and each entry in turns of 240 frames, forth and back, and logs per entry the frame time, late frames, CPU and GPU time (`[ab]`)
 DM_ADAPTIVE_FPS	bool	1	profile	start	perf_android.c	the adaptive frame-rate governor (perf_android.c); 0 = off, the game runs at its own rate
 DM_ADAPT_OPMODE_RESET	bool	0	profile	start	perf_android.c	an operation mode change (handheld / docked) starts the governor again from the top step, as at launch
 DM_ADAPT_UP_PCT	int	90	profile	?	perf_android.c	the governor steps up a rate when frames fit in this percent of the faster rate's budget (1..99)
@@ -65,6 +66,7 @@ DM_GL_SWAP_INTERVAL	int	0	profile	start	gl_android.c	the smallest swap interval 
 DM_GL_WINDOW	str		profile	start	gl_android.c	the window surface's size, WxH, for a game that creates its vi layer without a size and draws a fixed size (Five Nights at Freddy's: Sister Location: 1280x720 in both modes); unset: 1920x1080
 DM_GL_ZERO_TEX	bool	0	profile	start	gl_android.c	a 2D texture made with no data (glTexStorage2D, glTexImage2D with no pixels) is cleared to 0, as the Switch's driver gives it; Adreno hands out old memory
 DM_GPU_TURBO	str		profile	live	perf_android.c	"auto" or 1: ask the GPU for its high clocks while the game is GPU-bound; "need": only while the game is held below its target; unset or 0 = no
+DM_GUEST_CPUS	str		profile	live	guest_sched.inc	the CPUs the game's threads may run on: a mask, or `fast` = without a phone's little cores (every CPU of at least half the fastest one's capacity; no limit where fewer than four are left or all are alike)
 DM_GUEST_SPAWN_TEST	int		debug	?	hle_guestthread.c	
 DM_HLECOUNT	str		debug	start	hle_count.c	count every HLE call and write a TSV (category, name, count) at exit; the `ctl.txt` line `hlecount <file>` writes the counts so far, so two dumps around one action show the calls it made
 DM_IMMERSIVE	bool	1	debug	start	front_android.c	0 = the system bars stay as before (AWINDOW_FLAG_FULLSCREEN hides the status bar only); default hides both, immersive-sticky (an edge swipe shows them until they slide away)
@@ -81,6 +83,8 @@ DM_LAN_TRACE	str		debug	start	hle_ldn.c hle_socket.c	with `DM_LAN=1`: every `nn:
 DM_LAT_PROBE	int	0	debug	live	gfx_vk_present.c	1 = measures input to screen on the frames themselves: a controller press (a key down, a stick or the hat leaving its centre) starts a probe, and one `[perf] input to screen` line gives the 30 frames after it with each one's present call and on-screen time after the event and how much of the picture changed (copies of each frame at 192x108 while on); 2 also writes those copies as `latprobe_*.ppm` in DM_ROOT
 DM_LAT_PROBE_BOX	str		debug	live	gfx_vk_present.c	`x,y,w,h` in the game's frame: `DM_LAT_PROBE` copies only that part (a character or a cursor, so a small change is not lost at 192x108)
 DM_LAUNCH_PARAMS	str		profile	start	hle_oe.c	the launch parameters a multi-program application's launcher would start this program with, separated by `|`, the first by default (LUNAR: -R or -O, remastered or original). The game gets the chosen one; when it goes back to the launcher (`oe::ExecuteProgram(0)`), the app starts again with the next. The choice is in `launch_param.txt` in the app's folder
+DM_LEAD_CPUS	str		debug	live	guest_sched.inc	the same for the lead threads only (DM_LEAD_NICE's rule)
+DM_LEAD_NICE	int	0	profile	live	guest_sched.inc	nice value (-20..-1) of the game's threads pinned to Switch core 0 at the main thread's priority or better, ahead of the process's other threads; a thread that used more than half a core in the last second keeps its own. 0 = off
 DM_LINK_VTICK	str		debug,ios	?	nvn_mtl.m	
 DM_LOADHASH	str		debug	?	loader.c	
 DM_LOG_FPS	bool	0	debug	start	gfx_vk_present.c	1 = every 600 presents a line on the replay's descriptor caches: memo hits kept and missed by cause, stage sets found by their bindings (rmemo), constant buffer paths and misses, texture views
@@ -238,6 +242,7 @@ DM_PSO_USER	str		debug,ios	?	nvn_mtl.m
 DM_QOS_EDGES	str		debug	?	hle_thread.c	
 DM_QOS_MAP	bool		debug	?	hle_thread.c	
 DM_RENDER_SCALE	float		profile	live	hle_nvn.c loader.c	games with a render-scale stub (Tears of the Kingdom, Breath of the Wild): the 3D views at that fraction of the game's size; 1.0 gives the game's own dynamic resolution back
+DM_REPLAY_CPUS	str		debug	live	guest_sched.inc	the same as DM_GUEST_CPUS for the thread that presents
 DM_RES_CHECK	str		debug,ios	?	nvn_mtl.m	
 DM_ROMFS	str		porter	?	front_android.c	a RomFS folder outside the app's files folder (porter install --romfs-at)
 DM_ROMFS_OVERLAY	str		porter	start	hle_fs.c	folders read before the game's RomFS, ':'-separated, the first that has a file wins: the player's RomFS mods (porter --mod, the data pack's RomFSmods/<n>)
@@ -249,6 +254,7 @@ DM_RUMBLE	int		debug,ios	?	haptics_apple.m
 DM_RUMBLE_GAIN	float		debug,ios	?	haptics_apple.m	
 DM_RUMBLE_LOG	str		debug	?	hle_hid.c	Count input values before deduplicating motors, including partially routed batches.
 DM_SAVE	str		app	?	saves_android.c nvn_mtl.m hle_fs.c	the save folder (the Android front end sets it)
+DM_SCHED_LOG	bool	0	debug	live	guest_sched.inc	once a second a line for every game thread above 2 % of a core: its Switch core and priority, nice value and share
 DM_SCREEN_MATCH	str		debug,ios	?	front_mac.m	
 DM_SF_TRACE	str		debug	?	hle_sf.c	
 DM_SHADER_CBUF_BOUNDS	bool	0	profile	start	shader_vk.py	1 = translator treats RZ-based LDC offsets as unsigned absolute and clamps folded constant-buffer loads to the 64 KiB bank (shader_vk.py)

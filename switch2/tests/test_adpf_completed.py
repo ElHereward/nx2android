@@ -56,6 +56,8 @@ static int64_t clock_now,g_period_now,g_work_start,g_prev_present,g_pace,g_pq,g_
 static uint64_t g_game_period;
 static int g_step,g_hint=1;
 static int64_t perf_now(void){return clock_now;}
+static void guest_sched(int force){(void)force;}
+static void ab_tick(int64_t now,int64_t period,int64_t gpu){(void)now;(void)period;(void)gpu;}
 static int hint_target_fps(const char *e){(void)e;return 0;}
 static int64_t hint_target_ns(int64_t p,uint64_t gp,int f){(void)gp;(void)f;return p;}
 static void hint_init(int64_t p){(void)p;}

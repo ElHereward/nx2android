@@ -193,6 +193,8 @@ void dm_perf_replay_thread(void) {
     LOG("[perf] replay thread on CPUs%s (%s, up to %ld MHz)", l, prime ? "prime" : "big", hi);
 }
 
+#include "guest_sched.inc"
+
 static int64_t g_work_start;
 // ---- adaptive frame rate: when the frames do not fit the period the game asks for, presentation steps to a longer one the display divides evenly
 // (60 → 40 → 30 fps; 40 asks the display for 120 Hz), and back when they fit the shorter one with room; a steady rate instead of alternating
@@ -425,6 +427,8 @@ void dm_perf_frame_id(uint64_t frame, double period) {
     }
     g_prev_present = t;
     static unsigned frames; if (frames++ % 300 == 0) hint_threads_scan((int32_t)gettid());
+    if (frames % 60 == 0) guest_sched(0);
+    ab_tick(t, p, g_frame_gpu);
     if (!g_hint) return;
     if (!(frames % 600)) hint_stats_report();
 }
