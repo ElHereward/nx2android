@@ -11,6 +11,7 @@
 #include <string.h>
 #include <time.h>
 #include "movie_yuv_comp.spv.h"
+#include "movie_nv12_comp.spv.h"
 
 zc_frame *zc_frame_new(void);   // movie_zc.c
 uint64_t mtl_last_fence(void);  // gfx_vk_core.c: the last committed submission's fence (the one being recorded commits as the next)
@@ -34,6 +35,17 @@ int zc_gpu_ok(void) {
     if (!ok) LOG("[RED] [movie] zero-copy pictures need Y'CbCr sampler conversion (%d) and the AHardwareBuffer import (%d): the CPU path stands", yf.samplerYcbcrConversion, ahb);
     return ok;
 }
+static int g_refused;   // a decoder's buffer could not become a Vulkan image
+static int import_probe(void) {   // the smallest picture of the decoders' kind, asked for as the reader asks. No such buffer to be had: not known, so yes (a decoder's own buffer decides, import_frame)
+    AHardwareBuffer_Desc d = {.width = 64, .height = 64, .layers = 1, .format = AHARDWAREBUFFER_FORMAT_Y8Cb8Cr8_420, .usage = AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE};
+    AHardwareBuffer *b = NULL; if (AHardwareBuffer_allocate(&d, &b) || !b) return 1;
+    VkAndroidHardwareBufferFormatPropertiesANDROID fp = {VK_STRUCTURE_TYPE_ANDROID_HARDWARE_BUFFER_FORMAT_PROPERTIES_ANDROID};
+    VkAndroidHardwareBufferPropertiesANDROID ap = {VK_STRUCTURE_TYPE_ANDROID_HARDWARE_BUFFER_PROPERTIES_ANDROID, &fp};
+    VkResult r = vkGetAndroidHardwareBufferPropertiesANDROID(V.dev, b, &ap); AHardwareBuffer_release(b);
+    if (r) LOG("[movie] the driver takes no Y'CbCr hardware buffer (%d): pictures reach the GPU with one copy", r);
+    return !r;
+}
+int zc_import_ok(void) { static int ok = -1; if (ok < 0) { if (!zc_gpu_ok()) return 0; ok = import_probe(); } return ok && !__atomic_load_n(&g_refused, __ATOMIC_RELAXED); }
 uint64_t zc_fence_done(void) { return V.dev ? vk_fence_done() : ~0ull; }
 
 // ---- the reader ----
@@ -76,8 +88,49 @@ zc_frame *zc_reader_acquire(zc_reader *r) {
     f->r = r; pthread_mutex_lock(&g_rd_mu); r->refs++; pthread_mutex_unlock(&g_rd_mu);
     return f;
 }
+
+// ---- pictures with one copy: buffers of our own, kept for the next picture while any is out ----
+typedef struct nvbuf { VkBuffer buf; VkDeviceMemory mem; void *map; VkDeviceSize size; struct nvbuf *next; } nvbuf;
+static pthread_mutex_t g_nv_mu = PTHREAD_MUTEX_INITIALIZER; static nvbuf *g_nv_free; static int g_nv_out;
+static void nv_drop(nvbuf *b) { while (b) { nvbuf *n = b->next; if (b->buf) vkDestroyBuffer(V.dev, b->buf, NULL); if (b->mem) vkFreeMemory(V.dev, b->mem, NULL); free(b); b = n; } }
+static nvbuf *nv_get(VkDeviceSize size) {
+    nvbuf *b = NULL, *old = NULL;
+    pthread_mutex_lock(&g_nv_mu);
+    while (g_nv_free && !b) { nvbuf *n = g_nv_free; g_nv_free = n->next; if (n->size == size) { b = n; b->next = NULL; } else { n->next = old; old = n; } }
+    if (b) g_nv_out++;
+    pthread_mutex_unlock(&g_nv_mu);
+    nv_drop(old);
+    if (b) return b;
+    b = calloc(1, sizeof *b); if (!b) return NULL;
+    b->size = size;
+    VkBufferCreateInfo bi = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, NULL, 0, size, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, VK_SHARING_MODE_EXCLUSIVE, 0, NULL};
+    VkResult r = vkCreateBuffer(V.dev, &bi, NULL, &b->buf);
+    if (!r) {
+        VkMemoryRequirements req; vkGetBufferMemoryRequirements(V.dev, b->buf, &req);
+        VkMemoryAllocateInfo ai = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, NULL, req.size, vk_mem_type(req.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, 0)};
+        r = vkAllocateMemory(V.dev, &ai, NULL, &b->mem);
+        if (!r) r = vkBindBufferMemory(V.dev, b->buf, b->mem, 0);
+        if (!r) r = vkMapMemory(V.dev, b->mem, 0, VK_WHOLE_SIZE, 0, &b->map);
+    }
+    if (r) { VKRED_ONCE(322, "movie: a buffer of %llu bytes for a decoded picture failed (%d)", (unsigned long long)size, r); nv_drop(b); return NULL; }
+    pthread_mutex_lock(&g_nv_mu); g_nv_out++; pthread_mutex_unlock(&g_nv_mu);
+    return b;
+}
+static void nv_put(nvbuf *b) {   // the GPU is done with it (zc_frame_destroy); the last one out takes the kept ones with it: no movie, no memory
+    nvbuf *old = NULL;
+    pthread_mutex_lock(&g_nv_mu); b->next = g_nv_free; g_nv_free = b; if (!--g_nv_out) { old = g_nv_free; g_nv_free = NULL; } pthread_mutex_unlock(&g_nv_mu);
+    nv_drop(old);
+}
+zc_frame *zc_nv12_new(int w, int h, int bt709) {
+    if (!zc_gpu_ok() || w <= 0 || h <= 0 || ((w | h) & 1)) return NULL;
+    nvbuf *b = nv_get(((VkDeviceSize)w * h * 3 / 2 + 3) & ~(VkDeviceSize)3); if (!b) return NULL;
+    zc_frame *f = zc_frame_new(); if (!f) { nv_put(b); return NULL; }
+    f->w = w; f->h = h; f->nv = b; f->nv12 = b->map; f->bt709 = bt709;
+    return f;
+}
 void zc_frame_destroy(zc_frame *f) {   // (movie_zc.c, with its lock held: nothing here takes it)
     if (f->img) AImage_delete(f->img);
+    if (f->nv) nv_put(f->nv);
     zc_reader *r = f->r; free(f);
     if (r) reader_unref(r);
 }
@@ -191,6 +244,44 @@ static int stage_get(uint32_t w, uint32_t h) {
     vkCmdPipelineBarrier(vk_upload_cmd(), VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 0, NULL, 0, NULL, 1, &b);
     return 1;
 }
+// The one-copy pictures' pipeline: a storage buffer in, the storage image out (movie_nv12.comp)
+typedef struct { uint32_t w, h, pw, ph; int32_t swap_rb, bt709; } nv_pc;
+static struct { VkDescriptorSetLayout dsl; VkPipelineLayout pl; VkPipeline pipe; VkDescriptorPool dp; VkDescriptorSet sets[ZC_SETS]; uint32_t next; int state; } g_nvp;   // state: 1 ready, -1 failed
+static int nvp_get(void) {
+    if (g_nvp.state) return g_nvp.state > 0;
+    g_nvp.state = -1;
+    VkDescriptorSetLayoutBinding b[2] = {{0, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, NULL}, {1, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT, NULL}};
+    VkDescriptorSetLayoutCreateInfo li = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, NULL, 0, 2, b};
+    VkPushConstantRange pr = {VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(nv_pc)};
+    VkResult r = vkCreateDescriptorSetLayout(V.dev, &li, NULL, &g_nvp.dsl);
+    VkPipelineLayoutCreateInfo pl = {VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, NULL, 0, 1, &g_nvp.dsl, 1, &pr};
+    if (!r) r = vkCreatePipelineLayout(V.dev, &pl, NULL, &g_nvp.pl);
+    VkShaderModule mod = VK_NULL_HANDLE; VkShaderModuleCreateInfo mi = {VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0, sizeof movie_nv12_comp_spv, movie_nv12_comp_spv};
+    if (!r) r = vkCreateShaderModule(V.dev, &mi, NULL, &mod);
+    VkComputePipelineCreateInfo pi = {VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO, NULL, 0, {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, NULL, 0, VK_SHADER_STAGE_COMPUTE_BIT, mod, "main", NULL}, g_nvp.pl, VK_NULL_HANDLE, -1};
+    if (!r) { r = vkCreateComputePipelines(V.dev, V.pcache, 1, &pi, NULL, &g_nvp.pipe); vk_pipeline_cache_changed(); }
+    if (mod) vkDestroyShaderModule(V.dev, mod, NULL);
+    VkDescriptorPoolSize ps[2] = {{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, ZC_SETS}, {VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, ZC_SETS}};
+    VkDescriptorPoolCreateInfo dpi = {VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, NULL, 0, ZC_SETS, 2, ps};
+    if (!r) r = vkCreateDescriptorPool(V.dev, &dpi, NULL, &g_nvp.dp);
+    VkDescriptorSetLayout ls[ZC_SETS]; for (int i = 0; i < ZC_SETS; i++) ls[i] = g_nvp.dsl;
+    VkDescriptorSetAllocateInfo ai = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO, NULL, g_nvp.dp, ZC_SETS, ls};
+    if (!r) r = vkAllocateDescriptorSets(V.dev, &ai, g_nvp.sets);
+    if (r) { VKRED_ONCE(323, "movie: the conversion of decoded pictures could not be set up (%d)", r); return 0; }
+    g_nvp.state = 1; return 1;
+}
+static void nv_dispatch(VkCommandBuffer cb, const zc_frame *f, uint32_t w, uint32_t h, VkImageView dv, int swap) {   // (the buffer's bytes were written before this submission: its commit makes them visible)
+    const nvbuf *b = f->nv; VkDescriptorSet set = g_nvp.sets[g_nvp.next++ % ZC_SETS];
+    VkDescriptorBufferInfo si = {b->buf, 0, VK_WHOLE_SIZE}; VkDescriptorImageInfo di = {VK_NULL_HANDLE, dv, VK_IMAGE_LAYOUT_GENERAL};
+    VkWriteDescriptorSet ws[2] = {{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, set, 0, 0, 1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, NULL, &si, NULL},
+                                  {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, set, 1, 0, 1, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, &di, NULL, NULL}};
+    vkUpdateDescriptorSets(V.dev, 2, ws, 0, NULL);
+    nv_pc pc = {w, h, (uint32_t)f->w, (uint32_t)f->h, swap, f->bt709};
+    vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, g_nvp.pipe);
+    vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_COMPUTE, g_nvp.pl, 0, 1, &set, 0, NULL);
+    vkCmdPushConstants(cb, g_nvp.pl, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof pc, &pc);
+    vkCmdDispatch(cb, (w + 15) / 16, (h + 15) / 16, 1);
+}
 // The game's texture over a slot: the slot's frame is converted into its image when the slot changed since the last conversion into this image (im->zc_gen)
 int zc_tex_refresh(vkimg_t *im, const void *mem, uint64_t len) {
     zc_frame *f; uint64_t gen;
@@ -202,8 +293,8 @@ int zc_tex_refresh(vkimg_t *im, const void *mem, uint64_t len) {
         VKRED_ONCE(316, "zero-copy movie: the texture over a picture slot (%ux%u nvn format %#x, vk %d) is not a 4-byte colour image: the conversion cannot write it", im->w, im->h, im->nvn_format, im->fmt); zc_frame_unref(f); return 1; }
     int direct = im->fmt == VK_FORMAT_R8G8B8A8_UNORM && (im->usage & VK_IMAGE_USAGE_STORAGE_BIT);
     int swap = im->fmt == VK_FORMAT_B8G8R8A8_UNORM || im->fmt == VK_FORMAT_B8G8R8A8_SRGB;
-    zc_imp *m = import_frame(f);
-    if (!m) { zc_frame_unref(f); return 1; }
+    zc_imp *m = f->nv ? NULL : import_frame(f);
+    if (f->nv ? !nvp_get() : !m) { if (!f->nv) __atomic_store_n(&g_refused, 1, __ATOMIC_RELAXED); zc_frame_unref(f); return 1; }   // (a refused buffer: the decoder goes over to one copy at its next packet)
     VkCommandBuffer cb = vk_upload_cmd();
     if (im->layout != VK_IMAGE_LAYOUT_GENERAL) vk_tex_prepare(cb, im);
     vk_img_barrier_all(cb);   // after the reads of earlier command buffers
@@ -212,9 +303,6 @@ int zc_tex_refresh(vkimg_t *im, const void *mem, uint64_t len) {
         g_foreign = 0; for (uint32_t i = 0; i < ne; i++) if (!strcmp(ex[i].extensionName, "VK_EXT_queue_family_foreign")) g_foreign = 1; free(ex); }
     // the codec (a foreign queue) wrote the buffer: acquire it, with its contents, for sampling; given back to the foreign queue after the dispatch
     uint32_t ext_q = g_foreign ? VK_QUEUE_FAMILY_FOREIGN_EXT : VK_QUEUE_FAMILY_EXTERNAL;
-    VkImageMemoryBarrier acq = {VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, NULL, 0, VK_ACCESS_SHADER_READ_BIT, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL, ext_q, V.qf, m->img, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
-    vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 0, NULL, 0, NULL, 1, &acq);
-    zc_conv *cv = m->cv; VkDescriptorSet set = cv->sets[cv->next++ % ZC_SETS];
     VkImageView dv = g_stage.view;
     if (direct) {
         VkImageViewCreateInfo dvi = {VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, NULL, 0, im->img, VK_IMAGE_VIEW_TYPE_2D, VK_FORMAT_R8G8B8A8_UNORM, {0, 0, 0, 0}, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
@@ -222,19 +310,26 @@ int zc_tex_refresh(vkimg_t *im, const void *mem, uint64_t len) {
         if (r) { VKRED_ONCE(318, "zero-copy movie: the storage view of the game's texture failed (%d)", r); zc_frame_unref(f); return 1; }
         vk_defer_free_view(dv);
     }
-    VkDescriptorImageInfo si = {VK_NULL_HANDLE, m->view, VK_IMAGE_LAYOUT_GENERAL}, di = {VK_NULL_HANDLE, dv, VK_IMAGE_LAYOUT_GENERAL};
-    VkWriteDescriptorSet ws[2] = {{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, set, 0, 0, 1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, &si, NULL, NULL},
-                                  {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, set, 1, 0, 1, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, &di, NULL, NULL}};
-    vkUpdateDescriptorSets(V.dev, 2, ws, 0, NULL);
-    int cx, cy, cw, ch; zc_frame_crop(f, &cx, &cy, &cw, &ch);
-    zc_pc pc = {im->w, im->h, (float)cx / m->w, (float)cy / m->h, (float)cw / m->w / im->w, (float)ch / m->h / im->h, swap};   // the crop rectangle of the buffer over the whole texture
-    vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, cv->pipe);
-    vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_COMPUTE, cv->pl, 0, 1, &set, 0, NULL);
-    vkCmdPushConstants(cb, cv->pl, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof pc, &pc);
-    vkCmdDispatch(cb, (im->w + 15) / 16, (im->h + 15) / 16, 1);
-    VkImageMemoryBarrier rel = {VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, NULL, VK_ACCESS_SHADER_READ_BIT, 0, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL, V.qf, ext_q, m->img, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
+    int cx = 0, cy = 0, cw = f->w, ch = f->h; VkImageMemoryBarrier rel; int nrel = 0;
+    if (f->nv) nv_dispatch(cb, f, im->w, im->h, dv, swap);
+    else {
+        VkImageMemoryBarrier acq = {VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, NULL, 0, VK_ACCESS_SHADER_READ_BIT, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL, ext_q, V.qf, m->img, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
+        vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 0, NULL, 0, NULL, 1, &acq);
+        zc_conv *cv = m->cv; VkDescriptorSet set = cv->sets[cv->next++ % ZC_SETS];
+        VkDescriptorImageInfo si = {VK_NULL_HANDLE, m->view, VK_IMAGE_LAYOUT_GENERAL}, di = {VK_NULL_HANDLE, dv, VK_IMAGE_LAYOUT_GENERAL};
+        VkWriteDescriptorSet ws[2] = {{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, set, 0, 0, 1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, &si, NULL, NULL},
+                                      {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, set, 1, 0, 1, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, &di, NULL, NULL}};
+        vkUpdateDescriptorSets(V.dev, 2, ws, 0, NULL);
+        zc_frame_crop(f, &cx, &cy, &cw, &ch);
+        zc_pc pc = {im->w, im->h, (float)cx / m->w, (float)cy / m->h, (float)cw / m->w / im->w, (float)ch / m->h / im->h, swap};   // the crop rectangle of the buffer over the whole texture
+        vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, cv->pipe);
+        vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_COMPUTE, cv->pl, 0, 1, &set, 0, NULL);
+        vkCmdPushConstants(cb, cv->pl, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof pc, &pc);
+        vkCmdDispatch(cb, (im->w + 15) / 16, (im->h + 15) / 16, 1);
+        rel = (VkImageMemoryBarrier){VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, NULL, VK_ACCESS_SHADER_READ_BIT, 0, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL, V.qf, ext_q, m->img, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}}; nrel = 1;
+    }
     VkMemoryBarrier mb = {VK_STRUCTURE_TYPE_MEMORY_BARRIER, NULL, VK_ACCESS_SHADER_WRITE_BIT, VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT};
-    vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 1, &mb, 0, NULL, 1, &rel);
+    vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 1, &mb, 0, NULL, nrel, &rel);
     if (!direct) {   // the staging image's bytes into the game's texture
         VkImageCopy rc = {{VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {0, 0, 0}, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {0, 0, 0}, {im->w, im->h, 1}};
         vkCmdCopyImage(cb, g_stage.img, VK_IMAGE_LAYOUT_GENERAL, im->img, VK_IMAGE_LAYOUT_GENERAL, 1, &rc);
@@ -243,7 +338,7 @@ int zc_tex_refresh(vkimg_t *im, const void *mem, uint64_t len) {
     }
     im->zc_gen = gen; im->gpu_w = 1;   // (the GPU holds the picture: nothing uploads the slot's bytes over it)
     zc_frame_used(f, mtl_last_fence() + 1);   // the submission being recorded commits as the next fence
+    static int n; if (n++ < 3) VKLOG("%s movie: picture %ux%u (crop %d,%d %dx%d) converted into the %ux%u texture at %p (vk format %d, %s)", f->nv ? "one-copy" : "zero-copy", (unsigned)f->w, (unsigned)f->h, cx, cy, cw, ch, im->w, im->h, mem, im->fmt, direct ? "written directly" : "through the staging image");
     zc_frame_unref(f);
-    static int n; if (n++ < 3) VKLOG("zero-copy movie: picture %ux%u (crop %d,%d %dx%d) converted into the %ux%u texture at %p (vk format %d, %s)", m->w, m->h, cx, cy, cw, ch, im->w, im->h, mem, im->fmt, direct ? "written directly" : "through the staging image");
     return 1;
 }

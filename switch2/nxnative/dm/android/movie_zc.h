@@ -2,6 +2,8 @@
 // converted on the GPU into the game's texture over the decoder pool's picture slot, with no CPU copy (movie_avc.c decodes, hle_codec_video.c shows, gfx_vk_tex.c samples).
 // Three parts: movie_zc.c (no Android or Vulkan: picture slots, frame references, release once the GPU is done; unit-tested on the host, dm/android/tests/t_movie_zc.c),
 // movie_zc_vk.c (the AImageReader, the import and the conversion dispatch), movie_avc.c (the codec's surface mode: mavc_set_zero_copy, mavc_take_frame).
+// A driver that cannot import the codec's buffers (Turnip without the platform's gralloc: vkGetAndroidHardwareBufferPropertiesANDROID refuses every Y'CbCr format) takes the pictures
+// with one copy instead: the codec's NV12 goes into a Vulkan buffer (zc_nv12_new) and the GPU converts it into the same texture (movie_nv12.comp).
 // DM_MOVIE_ZEROCOPY=0 (start-up) keeps the CPU path (NV12 copies converted by the host, as before)
 #pragma once
 #include <stdint.h>
@@ -35,6 +37,8 @@ int zc_tsmap_take(zc_tsmap *m, int64_t codec_us, int64_t *game_us);   // 1 and t
 
 // ---- Android / Vulkan side (movie_zc_vk.c) ----
 int zc_gpu_ok(void);   // the device can take zero-copy pictures (the Vulkan device is up with Y'CbCr sampler conversion and the AHardwareBuffer import)
+int zc_import_ok(void);   // the driver takes a Y'CbCr AHardwareBuffer (asked once with a small one; 0 from then on when a decoder's buffer is refused): the surface mode is worth opening
+zc_frame *zc_nv12_new(int w, int h, int bt709);   // a frame of our own for one NV12 picture (one reference; w, h even): the caller fills f->nv12 (w * h * 3 / 2 bytes, write only) before it is shown. NULL: no room
 zc_reader *zc_reader_new(int w, int h, int max_images);   // NULL when it could not be made
 void zc_reader_free(zc_reader *r);     // the decoder is done with it: it goes once its frames out are given back
 void *zc_reader_window(zc_reader *r);  // its ANativeWindow for AMediaCodec_configure
@@ -60,5 +64,6 @@ struct zc_frame {
     int refs;                   // references out (slots, the decoder's queue, hle_codec_video's held ring)
     uint64_t fence;             // the last submission fence the GPU reads it in (0: never)
     zc_reader *r;
+    void *nv; uint8_t *nv12; int bt709;   // a frame of our own (zc_nv12_new; img, ahb and r are NULL): its Vulkan buffer, mapped, and the picture's matrix (BT.601 when 0)
     zc_frame *next;             // zc_reap's pending list
 };

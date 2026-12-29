@@ -61,10 +61,11 @@ typedef struct {
     int eos_pending;
 #ifdef __ANDROID__
     zc_frame *held_zc[CV_HOLD];   // zero copy: the held picture is a frame (held[i] NULL)
-    int zc, zc_off;               // the H.264 / AV1 decoder's pictures are frames; a CPU read of a pool asked for the CPU path (the next packet switches)
+    int zc, zc_off;               // the H.264 / AV1 decoder's pictures are frames (CV_ZC_SURFACE: the codec's own buffers; CV_ZC_NV12: copied once into ours, for a driver that cannot import those); a CPU read of a pool asked for the CPU path (the next packet switches)
 #endif
 } cv_dec;
 #ifdef __ANDROID__
+enum { CV_ZC_SURFACE = 1, CV_ZC_NV12 };
 static int zc_wanted(void) { static int v = -1; if (v < 0) { const char *e = getenv("DM_MOVIE_ZEROCOPY"); v = !e || atoi(e) != 0; } return v; }
 static void cv_held_zc_drop(cv_dec *d) { for (int i = 0; i < d->nheld; i++) if (d->held_zc[i]) { zc_frame_unref(d->held_zc[i]); d->held_zc[i] = NULL; } }
 // the picture slot of pool picture i: what the game's native-image texture is made over (dm_native_image)
@@ -75,7 +76,7 @@ static void cv_fill_zc(cv_dec *d, uint32_t i, zc_frame *zf, int64_t ts, uint8_t 
     if (b->pool && b->pidx < b->pool->count && b->pool->mem && (b->pidx + 1) * native_size(b->pool->w, b->pool->h) <= b->pool->size)
         zc_slot_set(b->pool->mem + b->pidx * native_size(b->pool->w, b->pool->h), native_size(b->pool->w, b->pool->h), zf);
     zc_frame_unref(zf);
-    if (!d->pictures++) LOG("[codec] %s decoder %u: first picture %ux%u into buffer %u (zero copy: shown by the GPU from the codec's buffer)", k_cv_name[d->codec], d->id, b->w, b->h, i);
+    if (!d->pictures++) LOG("[codec] %s decoder %u: first picture %ux%u into buffer %u (%s)", k_cv_name[d->codec], d->id, b->w, b->h, i, d->zc == CV_ZC_NV12 ? "one copy: converted by the GPU" : "zero copy: shown by the GPU from the codec's buffer");
 }
 #endif
 
@@ -371,7 +372,8 @@ static void cv_open(cv_dec *d) {   // (re)creates the codec state: a new stream 
         // Android: pictures stay in MediaCodec's buffers, imported into Vulkan and converted into the game's native-image texture (the Switch 2's 4K movies; Welcome Tour's intro at 3840x2160).
         // Not when the game asked for the CPU path (zc_off), or DM_MOVIE_ZEROCOPY=0
         if (d->zc_off && d->zc) d->zc = mavc_set_zero_copy(d->avc, 0, d->w, d->h);
-        else if (zc_wanted() && !d->zc_off) { int was = d->zc; d->zc = mavc_set_zero_copy(d->avc, 1, d->w, d->h); if (d->zc && !was) LOG("[codec] %s decoder %u: zero-copy pictures (MediaCodec → AImageReader → Vulkan Y'CbCr sampling → the game's texture)", k_cv_name[d->codec], d->id); }
+        else if (zc_wanted() && !d->zc_off && zc_gpu_ok() && !zc_import_ok() && !((d->w | d->h) & 1)) { mavc_set_zero_copy(d->avc, 0, d->w, d->h); d->zc = CV_ZC_NV12; }
+        else if (zc_wanted() && !d->zc_off) { int was = d->zc; d->zc = mavc_set_zero_copy(d->avc, 1, d->w, d->h) ? CV_ZC_SURFACE : 0; if (d->zc && !was) LOG("[codec] %s decoder %u: zero-copy pictures (MediaCodec → AImageReader → Vulkan Y'CbCr sampling → the game's texture)", k_cv_name[d->codec], d->id); }
 #endif
         return; }
     if (d->vpx_ok) vpx_codec_destroy(&d->vpx);
@@ -493,14 +495,18 @@ static Result cv_dec_submit(uint64_t *out, void *t, const void *data, uint64_t s
     int got = 0;
     if (CV_MC(d->codec) && d->avc) {   // VideoToolbox reorders: pictures leave in presentation order, all of them at the end of the stream
 #ifdef __ANDROID__
-        if (d->zc && d->zc_off) {   // the game reads on the CPU: the codec opens again in the CPU mode
+        if (d->zc && (d->zc_off || (d->zc == CV_ZC_SURFACE && !zc_import_ok()))) {   // the game reads on the CPU, or the driver refused the codec's buffer: the codec opens again in the CPU mode
             cv_held_zc_drop(d); for (int i = 0; i < d->nheld; i++) vpx_img_free(d->held[i]); d->nheld = 0;
             // the picture slots the zero-copy frames were shown in go back to being plain storage: a texture over a slot still in the table is refreshed from the slot
             // (zc_tex_refresh), never copied from the storage the CPU path writes (gfx_vk_tex.c lin_copy), and Ocarina of Time's movies stayed black after the switch
             for (int i = 0; i < CV_BUFS; i++) if (d->buf[i].pool && d->buf[i].pool->mem) zc_slot_clear(d->buf[i].pool->mem, d->buf[i].pool->size);
             cv_open(d); }
         if (size && mavc_decode(d->avc, data, (int)size, ts / 1000) < 0) { static int n; if (n++ < 4) LOG("[RED] nn::codec %s: MediaCodec could not decode a packet", k_cv_name[d->codec]); }
-        if (d->zc) { zc_frame *zf; int64_t pts = 0;
+        if (d->zc == CV_ZC_NV12) { zc_frame *zf; int64_t pts = 0;
+            while (d->nheld < CV_HOLD && (zf = zc_nv12_new(d->w, d->h, mavc_bt709(d->avc, d->h)))) {
+                if (mavc_take(d->avc, eos, zf->nv12, d->w, d->h, &pts) != 1) { zc_frame_unref(zf); break; }
+                zf->bt709 = mavc_bt709(d->avc, d->h); d->held[d->nheld] = NULL; d->held_zc[d->nheld] = zf; d->held_ts[d->nheld] = pts * 1000; d->held_eos[d->nheld] = 0; d->nheld++; got++; }
+        } else if (d->zc) { zc_frame *zf; int64_t pts = 0;
             while (d->nheld < CV_HOLD && mavc_take_frame(d->avc, eos, &zf, &pts) == 1) { d->held[d->nheld] = NULL; d->held_zc[d->nheld] = zf; d->held_ts[d->nheld] = pts * 1000; d->held_eos[d->nheld] = 0; d->nheld++; got++; }
         } else {
         uint8_t *nv12 = malloc((size_t)d->w * d->h * 3 / 2); int64_t pts = 0;
