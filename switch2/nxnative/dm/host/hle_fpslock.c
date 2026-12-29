@@ -12,6 +12,7 @@
 // the time that passed is left as it is
 // A port can also bring rows of its own from a FPSLocker config of its main build (DM_FPS_LOCKS, "Imported rows" below)
 #include "hle.h"
+#include "dm_pacing.h"   // dm_pacing_choice
 #include <mach/mach.h>
 #include <sys/mman.h>
 
@@ -385,6 +386,7 @@ void dm_fps_lock_tick(void) {
                   if (g_nimp) LOG("main: %d FPSLocker write(s) left out (%s 0)", g_nimp, src); return; }
         target = t; state = 0;
     }
+    if (!high) { int t = dm_pacing_choice(); if (t) target = t; }   // the pause menu's Frame rate changes it while the game runs
     if (high) target = nvn_fps_high_now();   // 120 while frames fit, else 60: the game's step stays what the screen shows (hle_nvn.c fps_high)
     if (nier) {
         // NieR:Automata US/EU 1.0.3 (3c10ec35c5ef4c3686b4053afb0e58e7):

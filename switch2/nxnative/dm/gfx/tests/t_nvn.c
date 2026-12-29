@@ -141,6 +141,10 @@ int main(void) {
       EXPECT("stub state takes precedence over env",60,fps_present_cap());
       *(uint32_t *)(state+4)=1;
       EXPECT("the state page's movie flag is the host's copy, not read for the cap",60,fps_present_cap());
+      dm_fps_state=NULL;setenv("DM_FPS_TARGET","30",1);g_present_cap=-1;EXPECT("an engine limiter at 30",30,fps_present_cap());
+      setenv("DM_FPS_TARGET","60",1);EXPECT("no choice in the pause menu: the cap of the start stays",30,fps_present_cap());
+      setenv("DM_FPS_CHOICE","1",1);EXPECT("the pause menu's choice moves the cap while the game runs",60,fps_present_cap());
+      setenv("DM_FPS_TARGET","30",1);EXPECT("and back",30,fps_present_cap());unsetenv("DM_FPS_CHOICE");
       dm_fps_state=NULL;unsetenv("DM_FPS_TARGET");g_present_cap=-1;nvn_present_config(0,0);
     }
     // No frame step page and no engine limiter the host writes (a main the profile's
