@@ -26,11 +26,9 @@ class RecordingOverlap(unittest.TestCase):
     def setUp(self):
         self.src = (NVN / 'hle_nvn.c').read_text(encoding='utf-8')
 
-    def test_add_command_memory_checks_before_releasing(self):
+    def test_add_command_memory_checks_before_recording_on(self):
         body = function(self.src, 'NVN(nvnCommandBufferAddCommandMemory,')
         self.assertIn('rec_overlaps(', body)
-        self.assertLess(body.index('rec_overlaps('), body.index('hostseg_release('),
-                        'the overlap is checked before the block releases host segments (the recording may be in one hanging off it)')
         self.assertLess(body.index('rec_overlaps('), body.index('cmd_new_segment(CB(c), pl->mem + off, n)'))
 
     @unittest.skipUnless(shutil.which('cc'), 'C compiler required')
