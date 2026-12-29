@@ -20,7 +20,7 @@ spec.loader.exec_module(helper)
 
 MOCK = r"""
 using System;using System.Linq;using System.Collections.Generic;
-enum Instruction {Copy,Load,ImageLoad,Call,Add,Store,AtomicAdd,AtomicAnd,AtomicCompareAndSwap,AtomicMaxS32,AtomicMaxU32,AtomicMinS32,AtomicMinU32,AtomicOr,AtomicSwap,AtomicXor,ImageAtomic,Ballot,VoteAll,VoteAllEqual,VoteAny,Shuffle,ShuffleDown,ShuffleUp,ShuffleXor,Mask=0xffff}
+enum Instruction {Copy,Load,ImageLoad,Call,Add,Store,AtomicAdd,AtomicAnd,AtomicCompareAndSwap,AtomicMaxS32,AtomicMaxU32,AtomicMinS32,AtomicMinU32,AtomicOr,AtomicSwap,AtomicXor,ImageAtomic,Ballot,VoteAll,VoteAllEqual,VoteAny,ReduceOrWarp,Shuffle,ShuffleDown,ShuffleUp,ShuffleXor,Mask=0xffff}
 enum OperandType{LocalVariable,Constant}
 enum StorageKind{None,Input,InputPerPatch,Output,OutputPerPatch,ConstantBuffer,StorageBuffer,LocalMemory,SharedMemory,SharedMemory8,SharedMemory16,GlobalMemory,GlobalMemoryS8,GlobalMemoryS16,GlobalMemoryU8,GlobalMemoryU16,GlobalMemoryVector}
 enum TargetLanguage{Spirv}
@@ -109,7 +109,7 @@ static class Test {
   }
   var dbg=Graph(StorageKind.LocalMemory,true,debug:true);Actual.Optimize(dbg,TargetLanguage.Spirv);
   Check(Run(dbg)==10,"debug mode changed");
-  foreach(var warp in new[]{Instruction.Ballot,Instruction.VoteAll,Instruction.VoteAllEqual,Instruction.VoteAny,Instruction.Shuffle,Instruction.ShuffleDown,Instruction.ShuffleUp,Instruction.ShuffleXor})
+  foreach(var warp in new[]{Instruction.Ballot,Instruction.VoteAll,Instruction.VoteAllEqual,Instruction.VoteAny,Instruction.ReduceOrWarp,Instruction.Shuffle,Instruction.ShuffleDown,Instruction.ShuffleUp,Instruction.ShuffleXor})
   foreach(bool nested in new[]{false,true}) {   // a warp operation stays where every lane reaches it: its use can sit in a branch only some take
    var c=new StructuredProgramContext();var b=c.CurrentFunction.MainBlock;var v=new AstOperand(1);c.CurrentFunction.Locals.Add(v);
    IAstNode op=new AstOperation(warp,StorageKind.None,C(1));if(nested)op=new AstOperation(Instruction.Add,StorageKind.None,op,C(1));

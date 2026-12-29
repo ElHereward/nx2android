@@ -109,36 +109,8 @@ namespace Ryujinx.Graphics.Shader.Instructions
             {
                 return context.Ballot(pred, 0);
             }
-            else if (subgroupSize == 64)
-            {
-                // TODO: Add support for vector destination and do that with a single operation.
 
-                Operand laneId = context.Load(StorageKind.Input, IoVariable.SubgroupLaneId);
-                Operand low = context.Ballot(pred, 0);
-                Operand high = context.Ballot(pred, 1);
-
-                return context.ConditionalSelect(context.BitwiseAnd(laneId, Const(32)), high, low);
-            }
-            else
-            {
-                // TODO: Add support for vector destination and do that with a single operation.
-
-                Operand laneId = context.Load(StorageKind.Input, IoVariable.SubgroupLaneId);
-                Operand element = context.ShiftRightU32(laneId, Const(5));
-
-                Operand res = context.Ballot(pred, 0);
-                res = context.ConditionalSelect(
-                    context.ICompareEqual(element, Const(1)),
-                    context.Ballot(pred, 1), res);
-                res = context.ConditionalSelect(
-                    context.ICompareEqual(element, Const(2)),
-                    context.Ballot(pred, 2), res);
-                res = context.ConditionalSelect(
-                    context.ICompareEqual(element, Const(3)),
-                    context.Ballot(pred, 3), res);
-
-                return res;
-            }
+            return context.BallotWarp(pred, subgroupSize == 64 ? 64 : 128);   // nxnative: Translation/Optimizations/WarpVotes.cs
         }
     }
 }

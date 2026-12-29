@@ -142,6 +142,7 @@ namespace Ryujinx.Graphics.Shader.CodeGen.Spirv
             Add(Instruction.UnpackHalf2x16,           GenerateUnpackHalf2x16);
             Add(Instruction.VectorExtract,            GenerateVectorExtract);
             Add(Instruction.VoteAll,                  GenerateVoteAll);
+            Add(Instruction.ReduceOrWarp,             GenerateReduceOrWarp);
             Add(Instruction.VoteAllEqual,             GenerateVoteAllEqual);
             Add(Instruction.VoteAny,                  GenerateVoteAny);
 #pragma warning restore IDE0055
@@ -1721,6 +1722,17 @@ namespace Ryujinx.Graphics.Shader.CodeGen.Spirv
             SpvInstruction execution = context.Constant(context.TypeU32(), Scope.Subgroup);
             SpvInstruction result = context.GroupNonUniformAllEqual(context.TypeBool(), execution, context.Get(AggregateType.Bool, operation.GetSource(0)));
             return new OperationResult(AggregateType.Bool, result);
+        }
+
+        private static OperationResult GenerateReduceOrWarp(CodeGenContext context, AstOperation operation)
+        {
+            context.AddCapability(Capability.GroupNonUniformClustered);
+
+            SpvInstruction execution = context.Constant(context.TypeU32(), Scope.Subgroup);
+            SpvInstruction lanes = context.Constant(context.TypeU32(), 32);
+            SpvInstruction result = context.GroupNonUniformBitwiseOr(context.TypeU32(), execution, GroupOperation.ClusteredReduce, context.GetU32(operation.GetSource(0)), lanes);
+
+            return new OperationResult(AggregateType.U32, result);
         }
 
         private static OperationResult GenerateVoteAny(CodeGenContext context, AstOperation operation)

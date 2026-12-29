@@ -18,6 +18,7 @@ namespace Ryujinx.Graphics.Shader.IntermediateRepresentation
         AtomicSwap,
         AtomicXor,
         Ballot,
+        BallotWarp,    // nxnative: the ballot of the lane's own warp, on a host with wider subgroups (Translation/Optimizations/WarpVotes.cs replaces it)
         Barrier,
         BitCount,
         BitfieldExtractS32,
@@ -125,6 +126,7 @@ namespace Ryujinx.Graphics.Shader.IntermediateRepresentation
         VoteAll,
         VoteAllEqual,
         VoteAny,
+        ReduceOrWarp,  // nxnative: the bitwise OR of a word over the lanes of the warp
         // nxnative: Ampere HMMA.16816 with an f16 accumulator, lowered to a call by TensorPass, and a barrier for the lanes of one subgroup
         MatrixMultiplyAdd,
         SubgroupBarrier,
