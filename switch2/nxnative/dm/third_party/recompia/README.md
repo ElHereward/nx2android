@@ -10,5 +10,6 @@ Taken, and ported from C++ to C# in `dm/gfx/tools/dmsh_spv/` so that a player's 
 | `SpvVertexUbo.cs` | `nvn_spirv_ubo_vec4.cpp` |
 | `SpvFragmentUbo.cs` | `nvn_spirv_frag_ubo.cpp` |
 | `SpvFetchSink.cs` | `nvn_spirv_frag_fetch.cpp` |
+| `SpvUnscaled.cs` | `nvn_spirv_unscaled.cpp` |
 
-The port gives the same bytes as the original for all 6,958 vertex and fragment shaders of Pokémon Pokopia (3,936 of them change). Left out: the loop rewrites (`nvn_spirv_frag_unloop.cpp`, `nvn_spirv_frag_shadow.cpp`, `nvn_spirv_frag_min.cpp`), which found seven shaders of that game.
+The port gives the same bytes as the original for all 6,958 vertex and fragment shaders of Pokémon Pokopia (5,751 of them change). Left out: the loop rewrites (`nvn_spirv_frag_unloop.cpp`, `nvn_spirv_frag_shadow.cpp`, `nvn_spirv_frag_min.cpp`), which found seven shaders of that game.
