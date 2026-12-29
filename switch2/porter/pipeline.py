@@ -159,28 +159,41 @@ def scan(folder, want=None):
                      + ': nx2android ports a game from one NUP container, which holds its files already decrypted')
 
 
+UNPACKING = 'RomFS.img.unpacking'
+
+
+def drop_partial_unpack(d):   # what a stopped unpack_romfs_image left: a shortened image and the files taken from it so far. Neither is of use
+    (d / UNPACKING).unlink(missing_ok=True)
+    if (d / 'RomFS.unpack').exists(): shutil.rmtree(d / 'RomFS.unpack')
+
+
 def unpack_romfs_image(d):
     """nxnative's extraction writes the RomFS as one image (RomFS.img, dm/tools/romfs_image.py: header, the files' bytes, then the index), which its hosts mount in place
     (hle_fs.c). The Android pack, porter install and the device decode of Oodle archives read a RomFS folder (datapack.py, front_android.c DM_ROMFS = files/RomFS), so the image is
     unpacked into RomFS/ beside the modules and removed; a later run finds the folder (the extract stage's fresh test) and skips the extraction.
+    From the last file to the first, the image cut short after each: so the two never take twice the game's size (Fire Emblem Fortune's Weave: 28 GB). An image being
+    unpacked has a name of its own, so a run that was stopped does not leave a short one that looks whole (drop_partial_unpack)
     TODO(upsync): ship the image itself, as iOS does: hle_fs.c mounts a file named by DM_ROMFS, and one 6 GB file pushes faster through the adb shim than 18,000 small ones"""
     import romfs_image
     img, out, tmp = d / 'RomFS.img', d / 'RomFS', d / 'RomFS.unpack'
     if not img.is_file(): return
+    drop_partial_unpack(d)
     PROG.stage(f'unpack {d.name} RomFS')
     idx = romfs_image.read_index(img)
-    if tmp.exists(): shutil.rmtree(tmp)
-    files = sorted((off, size, path) for path, (isdir, off, size) in idx.items() if not isdir)
+    cut = img.with_name(UNPACKING); img.rename(cut); img = cut
+    files = sorted(((off, size, path) for path, (isdir, off, size) in idx.items() if not isdir), reverse=True)
     for path, (isdir, _, _) in idx.items():
         if isdir: (tmp / path).mkdir(parents=True, exist_ok=True)
-    with open(img, 'rb') as f:
-        for off, size, path in files:   # in image order: one sequential read of the 6 GB
+    tmp.mkdir(parents=True, exist_ok=True)
+    with open(img, 'r+b') as f:
+        for off, size, path in files:
             dst = tmp / path; dst.parent.mkdir(parents=True, exist_ok=True)
             f.seek(off); left = size
             with open(dst, 'wb') as o:
                 while left:
                     chunk = f.read(min(left, 1 << 24)); o.write(chunk); left -= len(chunk)
                     if not chunk: raise BuildError(f'{img.name} is cut short at {path}')
+            f.truncate(off)
     if out.exists(): shutil.rmtree(out)
     tmp.rename(out); img.unlink()
     PROG.end(f'{len(files):,} files')
@@ -369,11 +382,11 @@ class Port:
         self.env.update(DM_GAME=g.id, DM_ROOT=str(self.work), WORK=str(self.work / 'tmp'))
 
     def check_space(self):
-        """Stop before extracting when the game folder's drive cannot hold the port: a build folder takes about 1 to 2 times the game files (NEO 7.0 GB of 6.8,
-        Viractal 2.7 of 1.4), less what an earlier port left there, plus a margin"""
+        """Stop before extracting when the game folder's drive cannot hold the port: a build folder takes the game's files and as much again, at most 5 GB, of shaders and libraries (Pokemon
+        Pokopia 12 GB of 6.5), less what an earlier port left there, plus a margin"""
         game = self.nup.stat().st_size
         built = sum(f.stat().st_size for f in self.work.rglob('*') if f.is_file()) if self.work.is_dir() else 0
-        need, free = max(0, 2 * game - built) + 2**30, shutil.disk_usage(self.o.folder).free
+        need, free = max(0, game + min(game, 5 * 2**30) - built) + 2**30, shutil.disk_usage(self.o.folder).free
         if free < need: raise BuildError(f'not enough disk space on {self.o.folder.anchor}: the port needs about {need / 2**30:.1f} GB more, {free / 2**30:.1f} GB is free')
 
     def use_profile_dir(self, pdir, first):   # every tool finds the game's profile in pdir (game.py DM_GAMES_DIR; first: before dm/games)
@@ -412,7 +425,8 @@ class Port:
         ex = self.work / 'extract'; ex.mkdir(parents=True, exist_ok=True)
         fresh = lambda v: (ex / v / 'ExeFS/main').exists() and (ex / v / 'RomFS' / g.get('romfs_marker')).exists()   # the reuse test, on the unpacked folder
         n = self.fam['nup']
-        need = sum(n.tree_bytes(nsp.pack_nup.romfs_of(u or b, b)) for b, u in picks.values()) * 2 / 2**30 + 6   # the image, then its unpacked folder
+        for v in self.versions: drop_partial_unpack(ex / v)
+        need = (sum(n.tree_bytes(nsp.pack_nup.romfs_of(u or b, b)) for b, u in picks.values()) + max(f[1] for f in n.files)) / 2**30 + 6   # the image, a file taken out of it (unpack_romfs_image), the rest of the port
         if nsp.free_gb(self.work) < need and not all(fresh(v) for v in self.versions): raise BuildError(f'less than {need:.0f} GB free on the volume of {self.work}')
         self.dirs = {ver: ex / ver if fresh(ver) else nsp.extract_nup(ex, ver, picks[ver][1] or picks[ver][0], picks[ver][0], self.app, n) for ver in self.versions}
         for d in self.dirs.values(): unpack_romfs_image(d)
