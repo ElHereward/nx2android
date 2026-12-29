@@ -23,6 +23,9 @@ env	DM_VK_HALF_CS=201664085efbfcce,ee2444c53652b5a0,ff282a018acabdf9,c683452aca9
 env	DM_VK_HALF_CS_EVERY=4
 # Drawn straight into memory instead of in tiles: many short passes with a barrier between them (4 % less GPU load on the first battle map, 305 -> 293 MHz busy)
 env	TU_DEBUG=sysmem
+# The lights' shadow cubes and the reflection probes are filled by draws with no render target (their pixel shaders write images). Skipped, every torch counted as shadowed and
+# dungeons were black. On an Adreno 830 such draws of another game hung the GPU: not tried there with this one
+env	DM_VK_NOATT=1
 # The shaders of shader_drawn.tsv compiled before play, once per driver, and any other as soon as the game sets it: the first fight held the picture for 3.7 s in all, 0.1 to 0.2 s with both (about three minutes once, 0.85 GB more memory in that run)
 env	DM_VK_PROGRAM_PREP=1
 env	DM_VK_PROGRAM_AHEAD=1
