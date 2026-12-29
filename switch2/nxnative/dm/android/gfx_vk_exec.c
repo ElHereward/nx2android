@@ -5662,7 +5662,7 @@ static void exec_ops(const uint8_t *p, const uint8_t *end) {
             // texture, as the Metal replay does where MetalFX has no scaler. The game then composes from the output as it would; the picture is the render resolution's, upscaled
             const p_dlss *e = (const p_dlss *)a; if (g_rc_skip) break;
             if (!e->tex[DLSS_COLOR] || !e->tex[DLSS_OUTPUT]) { VKRED_ONCE(114, "DLSS evaluation without a colour input or an output texture: skipped"); break; }
-            if (!g_rs_live && vk_dlss_eval(e)) break;   // gathered over the frames (dlss_vk.c)
+            if (vk_dlss_eval(e)) break;   // gathered over the frames (dlss_vk.c)
             static int said; if (!said++) VKLOG("DLSS evaluation: %dx%d colour scaled into the %dx%d output (bilinear; the temporal upscaler is off or cannot)", e->iw, e->ih, e->ow, e->oh);
             p_copy_t2t k = {.src = e->tex[DLSS_COLOR], .dst = e->tex[DLSS_OUTPUT], .flags = NVN_COPY_FLAGS_LINEAR_FILTER_BIT};
             k.sr = (NVNcopyRegion){e->base[DLSS_COLOR][0], e->base[DLSS_COLOR][1], 0, e->iw, e->ih, 1};

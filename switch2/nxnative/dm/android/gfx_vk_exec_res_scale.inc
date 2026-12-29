@@ -7,6 +7,8 @@
 // multiplies it back to the game's pixels (pkey.fdz's upper bits). The window's own image is never small, so what a game draws straight into it (often the HUD) stays
 // sharp. Colour arrays of up to 8 layers are scaled whole (Pokemon Pokopia's G-buffer draws into layers of one). Not scaled: multisampled targets, cubes, 3D and linear images, targets smaller than the scene, square ones (shadow maps; DM_VK_RES_SCALE_SHADOWS=1 draws depth-only ones of 2048 and more at the same percentage). A target that goes back and
 // forth between its two images more than RS_SWAPS times in a present stays full-size from then on, and with it the passes that draw into it.
+// A game that asks for DLSS draws its scene at the evaluation's input size and gathers it into a larger picture: only targets of the input's size are scaled then, the evaluation
+// gathers from the small images (dlss_vk.c), and everything after it (effects, text, menus) keeps the full size.
 // With 100 percent and no small image left nothing here does anything (rs_plan, g_rs_live)
 enum { RS_SWAPS = 4 };
 static int depth_scale(VkCommandBuffer cb, vkimg_t *s, vkimg_t *d, VkImageSubresourceLayers ss, VkImageSubresourceLayers ds, const p_copy_t2t *k);
@@ -45,7 +47,7 @@ void vk_rs_use(vkimg_t *im, int write) {   // the full image is about to be read
 static int rs_fits(const tex_t *t, const vkimg_t *im) {
     const vkfmt_t *f = vk_fmt(t->d.format);
     return !im->rs_no && f && !f->compressed && !f->dec && ((t->d.target == 1 && im->vtype == VK_IMAGE_VIEW_TYPE_2D && im->layers == 1) || (t->d.target == 4 && im->vtype == VK_IMAGE_VIEW_TYPE_2D_ARRAY && im->layers <= 8 && im->aspect == VK_IMAGE_ASPECT_COLOR_BIT)) && im->samples <= 1 && im->d <= 1 && !im->packaged &&
-           !((t->d.flags | im->flags) & (NVN_TEXTURE_FLAGS_DISPLAY | NVN_TEXTURE_FLAGS_LINEAR | NVN_TEXTURE_FLAGS_LINEAR_RENDER_TARGET | NVN_TEXTURE_FLAGS_SPARSE)) && (vk_rs_scene_size(im->w, im->h) || (g_rs_shadows && vk_rs_shadow_size(im->w, im->h) && im->aspect == VK_IMAGE_ASPECT_DEPTH_BIT));
+           !((t->d.flags | im->flags) & (NVN_TEXTURE_FLAGS_DISPLAY | NVN_TEXTURE_FLAGS_LINEAR | NVN_TEXTURE_FLAGS_LINEAR_RENDER_TARGET | NVN_TEXTURE_FLAGS_SPARSE)) && ((vk_rs_scene_size(im->w, im->h) && vk_dlss_scene(im->w, im->h)) || (g_rs_shadows && vk_rs_shadow_size(im->w, im->h) && im->aspect == VK_IMAGE_ASPECT_DEPTH_BIT));
 }
 static uint32_t rs_dim(uint32_t n) { return g_rs_pct == 67 ? n * 2 / 3 : n * (uint32_t)g_rs_pct / 100; }   // (vk_rs_factor)
 static int rs_make(vkimg_t *im) {   // its small image at today's percentage

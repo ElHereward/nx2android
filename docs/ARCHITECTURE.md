@@ -433,7 +433,8 @@ A Switch 2 game (title ID `04…`) needs another graphics interface (NVN2), othe
   rewritten stays as it was, with a `[RED]` line. Measured outdoors in Pokémon Pokopia on an Adreno 740: 12.9 → 12.0 ms of GPU time a frame. `android_spv_rewrite 0` in `game.tsv` turns it off;
   `spv_rewrite.py <bundle> <out> --tool <dmsh_spv.dll>` does it to a finished bundle. The Switch engine does not have it.
 - **DLSS** (`dm/android/dlss_vk.c`, `shaders/dlss_temporal.comp`): a game that asks NVN2 for DLSS gets a temporal upscaler of the host's own, which gathers the shifted frames
-  into the larger picture by the game's motion vectors. On by default where a game asks (`DM_VK_DLSS=0`: a plain enlargement).
+  into the larger picture by the game's motion vectors. On by default where a game asks (`DM_VK_DLSS=0`: a plain enlargement). With such a game the 3D resolution acts on
+  the evaluation's input only: the scene is drawn smaller still, the upscaler gathers the full picture from it, and what the game draws after it (effects, text, menus) keeps its size.
 - **Barriers between compute dispatches** (`dm/android/gfx_vk_bar.c`): the replay adds none of its own between two of them, and a barrier of the game's waits until a dispatch shares memory with one before it
   (`gfx_vk_exec.c` `dispatch_use`: the shader's buffer ranges; images it writes or an address it computes count as unknown, and then the barrier stays). `DM_VK_BAR_SPANS=0`, `DM_VK_BAR_OWN=1` are the old ways, live.
 - **Texture tables of games that bind by handle list** are a ring of persistent sets, patched with what changed since that set was last used (`gfx_vk_exec.c` `tbl_ring`, `DM_VK_POOL_RING`).

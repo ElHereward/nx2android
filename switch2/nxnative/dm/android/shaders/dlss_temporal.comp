@@ -28,12 +28,13 @@ void main() {
     vec2 uv = (vec2(p) + 0.5) / pc.out_size, at = uv * pc.in_size + pc.jitter;
     ivec2 c = ivec2(floor(at)), hi = ivec2(pc.in_size) - 1;
     vec2 f = at - vec2(c) - 0.5;             // the pixel's place from the centre texel
-    // the current frame
+    // the current frame. A texel counts for the output pixels it covers, not for its input's: past twice the size the weight falls off faster, or the picture stays as soft as the input
+    float ratio = max(pc.out_size.x / pc.in_size.x * 0.5, 1.0), fall = -2.3 * ratio * ratio;
     mediump vec3 sum = vec3(0.0), m1 = vec3(0.0), m2 = vec3(0.0), lo = vec3(1e4), top = vec3(-1e4); mediump float ws = 0.0, near = 0.0;
     ivec2 k6[6] = ivec2[6](ivec2(0), ivec2(-1, 0), ivec2(1, 0), ivec2(0, -1), ivec2(0, 1), ivec2(f.x < 0.0 ? -1 : 1, f.y < 0.0 ? -1 : 1));   // the three far corners weigh next to nothing
     for (int i = 0; i < 6; i++) {
         mediump vec3 s = enc(texelFetch(t_color, pc.base_c + clamp(c + k6[i], ivec2(0), hi), 0).rgb);
-        vec2 d = vec2(k6[i]) - f; mediump float w = exp(-2.3 * dot(d, d));
+        vec2 d = vec2(k6[i]) - f; mediump float w = exp(fall * dot(d, d)) + 1e-4;
         sum += s * w; ws += w; m1 += s; m2 += s * s; lo = min(lo, s); top = max(top, s); near = max(near, w);
     }
     mediump vec3 cur = sum / ws; m1 /= 6.0; m2 = sqrt(max(m2 / 6.0 - m1 * m1, vec3(0.0)));
@@ -61,7 +62,7 @@ void main() {
         hw *= 1.0 - 0.75 * off; h.rgb = k;
         hw = min(hw, mix(7.0, 14.0, still));
     }
-    mediump float w = max(near, 0.06);
+    mediump float w = max(near, 0.06 / (ratio * ratio));
     mediump vec3 res = max(dec((h.rgb * hw + cur * w) / (hw + w)), vec3(0.0));
     imageStore(o_new, p, vec4(res, min(hw + w, 16.0) / 16.0));
 }
