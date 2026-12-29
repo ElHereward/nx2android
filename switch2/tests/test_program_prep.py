@@ -69,8 +69,8 @@ static uint64_t key64(const uint8_t k[8]) { uint64_t v = 0; for (int i = 0; i < 
 static struct { void *pcache; } V = {(void *)1}; typedef struct { uint64_t key[3]; } pkey;
 void (*g_nvn_on_program)(const uint8_t (*)[8], int);
 int vk_shader_stage(uint64_t key) { return key >= 3000 ? -1 : key >= 2000 ? 1 : key >= 1000 ? 0 : 2; }
-static _Atomic int built[1000], started, hold;
-static void program_build(uint64_t vs, uint64_t fs, uint32_t flip, const uint64_t um[2], uint64_t sm) { assert(!um && !sm && fs == vs + 1000 && !flip); started++; while (hold) usleep(500); built[vs - 1000]++; }
+static _Atomic int built[1000], started, hold, masked;
+static void program_build(uint64_t vs, uint64_t fs, uint32_t flip, const uint64_t um[2], uint64_t sm, int fdz) { assert(!um == (vs != 1020) && !sm && !fdz && fs == vs + 1000 && !flip); if (um) { assert(um[0] == 3 && um[1] == 8); masked++; } started++; while (hold) usleep(500); built[vs - 1000]++; }
 ''' + inc[inc.index('enum { PA_QUEUED = 1'):] + r'''
 static void set(uint64_t a, uint64_t b, int n) { uint8_t k[6][8] = {0}; for (int i = 0; i < 8; i++) { k[0][i] = a >> (56 - 8 * i); k[1][i] = b >> (56 - 8 * i); } g_nvn_on_program(k, n); }
 int main(void) {
@@ -78,12 +78,14 @@ int main(void) {
     set(1000, 2000, 2); set(1000, 2000, 2); set(2001, 1001, 2); set(5, 2002, 2); set(3000, 2003, 2); set(1004, 2004, 1); assert(g_pa_n == 2);
     pkey t = {{1001, 2001, 0}}; program_ahead_take(&t); assert(g_pa_taken == 1);              // still queued: the replay thread's
     pkey u = {{1500, 2500, 0}}; program_ahead_take(&u); assert(!g_pa_waits);                  // never set
+    uint64_t rows[2][5] = {{1020, 2020, 3, 8, 0}, {1021, 2021, 0, 0, 0}}; pa_masks(rows[0], 2, 5);   // a pair with integer views in the list is built with them
     hold = 1; program_ahead_start(); while (!started) usleep(500);
     pthread_t r; pkey w = {{1000, 2000, 0}}; pthread_create(&r, NULL, (void *(*)(void *))program_ahead_take, &w); while (!g_pa_waits) usleep(500);
     hold = 0; pthread_join(r, NULL); assert(built[0] == 1);
     for (int i = 10; i < 1000; i++) set(1000 + i, 2000 + i, 2);
     for (int i = 0; i < 2000; i++) { pthread_mutex_lock(&g_pa_mu); uint64_t n = g_pa_built; pthread_mutex_unlock(&g_pa_mu); if (n == 991) break; usleep(1000); }
     assert(built[0] == 1 && !built[1]); for (int i = 10; i < 1000; i++) assert(built[i] == 1);
+    assert(masked == 1);
     return 0;
 }
 ''')
