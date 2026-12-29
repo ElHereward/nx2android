@@ -6,6 +6,7 @@
 #include "gfx_vk.h"
 #include "upscale_square_vk.h"
 #include "dlss_vk.h"
+#include "gfx_vk_bar.h"
 #include "movie_fill_vk.h"   // the decoded movie picture in place of a skipped post-processing stage (passthru_replace)
 #include "gfx_vk_slot.h"
 #include "dmsh_abi.h"   // DMSH_GMEM_MAP_ENTRIES: the raw global memory write log's bits (stage_set RK_GMEM_LOG)
@@ -490,7 +491,7 @@ static void x_read(void) {
     { const char *tz = getenv("DM_VK_TRACE_SIZE"); snprintf(g_x_tracesize, sizeof g_x_tracesize, "%s", tz ? tz : ""); } const char *e; g_x_nobar = (e = getenv("DM_VK_X_NOBAR")) && atoi(e); g_x_depth = (e = getenv("DM_VK_X_DEPTH")) && atoi(e); g_x_color = (e = getenv("DM_VK_X_COLOR")) && atoi(e);
     g_drv_compact = !((e = getenv("DM_VK_DRV_COMPACT")) && !atoi(e)); g_buffer_memo = !((e = getenv("DM_VK_BUFFER_MEMO")) && !atoi(e));
     g_x_nosetc = (e = getenv("DM_VK_X_NOSETC")) && atoi(e) == 1; g_x_nosetc_bits = e ? atoi(e) & ~1 : 0; g_x_nodrvc = (e = getenv("DM_VK_X_NODRVC")) && atoi(e); g_x_landcut = (e = getenv("DM_VK_X_LANDCUT")) && atoi(e);
-    g_x_nodispbar = (e = getenv("DM_VK_X_NODISPBAR")) && atoi(e); { void vk_bar_narrow(int on); e = getenv("DM_VK_BAR_NARROW"); vk_bar_narrow(!(e && *e && !atoi(e))); }
+    g_x_nodispbar = (e = getenv("DM_VK_X_NODISPBAR")) && atoi(e); { void vk_bar_spans(int on); e = getenv("DM_VK_BAR_SPANS"); vk_bar_spans(!(e && *e && !atoi(e))); } { void vk_bar_narrow(int on); e = getenv("DM_VK_BAR_NARROW"); vk_bar_narrow(!(e && *e && !atoi(e))); void vk_bar_own(int on); e = getenv("DM_VK_BAR_OWN"); vk_bar_own(e && atoi(e)); }
     g_ubo_bounds = !((e = getenv("DM_VK_UBO_BOUNDS")) && !atoi(e));
     g_x_nokeep = (e = getenv("DM_VK_X_NOKEEP")) && atoi(e); g_x_nobc = (e = getenv("DM_VK_X_NOBC")) && atoi(e); g_x_noshc = (e = getenv("DM_VK_X_NOSHC")) && atoi(e); g_x_cutany = (e = getenv("DM_VK_X_CUTANY")) && atoi(e); g_x_nogs = (e = getenv("DM_VK_X_NOGS")) && atoi(e); g_spv_alt = (e = getenv("DM_VK_SPV_ALT")) && atoi(e); g_spv_key = (e = getenv("DM_VK_SPV_KEY")) ? strtoull(e, NULL, 16) : 0; g_rd_touch = !((e = getenv("DM_VK_RD_TOUCH")) && !atoi(e));
     { uint64_t key = (e = getenv("DM_VK_FDZ_FS")) ? strtoull(e, NULL, 16) : 0; if (key != g_fdz_fs) { g_fdz_fs = key; VKLOG("FDZ fragment diagnostic: %016llx (depth bias still excluded)", (unsigned long long)key); } }
@@ -4967,6 +4968,24 @@ static int dispatch_indirect_spans(uint64_t addr, VkBuffer src[3], VkBufferCopy 
 static uint64_t g_half_cs[16]; static int g_half_n; static int g_half_every = 2;   // DM_VK_HALF_CS_EVERY: in every third to eighth instead
 static void half_cs_read(const char *e) { g_half_n = 0; while (e && *e && g_half_n < 16) { char *q; uint64_t k = strtoull(e, &q, 16); if (q == e) break; if (k) g_half_cs[g_half_n++] = k; e = *q == ',' ? q + 1 : q; if (e == q) break; } }
 static int half_cs_skip(uint64_t key) { if (!g_half_n || !(g_tex_frame % (uint64_t)g_half_every)) return 0; for (int i = 0; i < g_half_n; i++) if (g_half_cs[i] == key) return 1; return 0; }
+// The memory a direct dispatch touches, for the barriers between dispatches (gfx_vk_bar.h): its shader's storage buffers and constants. Sampled images are only read, and no dispatch
+// whose memory is known writes an image (an image over memory a buffer wrote is filled by a copy, which gets its full barrier). Any other binding: not known
+static void dispatch_use(const vkshader_t *cs, bar_use *u) {
+    u->known = 1; u->nr = u->nw = 0;
+    for (int i = 0; i < cs->nbind && u->known; i++) {
+        const dmsv_bind *b = &cs->b[i];
+        switch (b->kind) {
+        case RK_SUPPORT: case RK_C1: case RK_DRV: case RK_TEX: case RK_TEXD: case RK_SAMPD: break;   // the host's own memory, and images only read
+        case RK_CBUF: if (b->reg < 0 || b->reg > 15) u->known = 0;
+            else if (S.ubo[5][b->reg].addr) { uint64_t n = S.ubo[5][b->reg].size; bar_use_add(u, 0, S.ubo[5][b->reg].addr, n && n < 65536 ? n : 65536); } break;
+        case RK_UBO_PTR: if (b->reg < 0 || b->reg > 15) u->known = 0;   // a constant buffer read as a storage buffer (sbuf_desc)
+            else if (S.ubo[5][b->reg].addr) bar_use_add(u, 0, S.ubo[5][b->reg].addr, S.ubo[5][b->reg].size); break;
+        case RK_SBUF: if (b->reg < 0 || b->reg > 15) u->known = 0;
+            else if (S.ssbo[5][b->reg].addr) bar_use_add(u, b->flags & 4, S.ssbo[5][b->reg].addr, S.ssbo[5][b->reg].size); break;
+        default: u->known = 0; break;
+        }
+    }
+}
 static void dispatch(const p_dispatch *d) {
     vkshader_t *cs = S.sh[5]; int native_trace = 0;
     if (!cs) { VKRED_ONCE(60, "dispatch with no compute shader in the bundle: skipped"); return; }
@@ -5034,7 +5053,7 @@ static void dispatch(const p_dispatch *d) {
     if (p == (void *)1) { if (selected_trace) VKLOG("compute trace key %016llx returned: pipeline unavailable", (unsigned long long)cs->key); return; }
     if (g_cs_images_n) cs_trace_images_copy(cb, cs->key, 0);
     if (g_cs_buffers_n) cs_trace_buffers_copy(cb, cs->key, 0);
-    vk_img_barrier_all(cb);
+    void vk_img_barrier_own(VkCommandBuffer cb); vk_img_barrier_own(cb);
     vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, p);
     vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_COMPUTE, layout, 0, 1, &set, (uint32_t)cs->ndyn, dofs);
     void vk_pass_ts(int end, uint32_t w, uint32_t h, uint32_t fmt, uint32_t draws); vk_pass_ts(0, 0, 0, 0, 0);   // DM_VK_PASS_TIMES: dispatches are timed as passes
@@ -5053,13 +5072,13 @@ static void dispatch(const p_dispatch *d) {
         vkCmdDispatchIndirect(cb, b, o);
     }
     else if (d->ind) { VkBuffer b; VkDeviceSize o; if (!(d->ind & 3) && vk_buf_at(d->ind, 12, &b, &o) && !(o & 3)) vkCmdDispatchIndirect(cb, b, o); else dispatched = 0; }   // (Vulkan: a 4-byte-aligned offset)
-    else vkCmdDispatch(cb, (uint32_t)d->x, (uint32_t)d->y, (uint32_t)d->z);
+    else { bar_use u; dispatch_use(cs, &u); void vk_bar_use(const bar_use *u); vk_bar_use(&u); vkCmdDispatch(cb, (uint32_t)d->x, (uint32_t)d->y, (uint32_t)d->z); }
     vk_pass_ts(1, (uint32_t)d->x, (uint32_t)d->y, PT_DISPATCH, (uint32_t)d->z);
     if (g_cs_images_n) cs_trace_images_copy(cb, cs->key, 1);
     if (g_cs_buffers_n && dispatched) cs_trace_buffers_copy(cb, cs->key, 1);
     if (selected_trace) VKLOG("compute trace key %016llx native dispatch %s%s", (unsigned long long)cs->key,
         dispatched ? "recorded" : "not recorded: indirect buffer unavailable", dispatched && d->ind ? " (indirect counts remain GPU-owned)" : "");
-    if (!g_x_nodispbar) vk_img_barrier_all(cb);   // DM_VK_X_NODISPBAR=1 (live, a cost measurement that may draw wrong): no barrier after the dispatch
+    if (!g_x_nodispbar) vk_img_barrier_own(cb);   // DM_VK_X_NODISPBAR=1 (live, a cost measurement that may draw wrong): no barrier after the dispatch
     crumb_dispatch(cs->key);
     if (g_x_tracepass == -2 || mdi_log_now()) {   // (DM_VK_TRACE_PASS=-2 lists the dispatches too, with their storage buffers: the addresses for a DM_CTL memdump)
         char sb[512]; int o = 0; for (int r = 0; r < 16 && o < (int)sizeof sb - 40; r++) if (S.ssbo[5][r].addr) o += snprintf(sb + o, sizeof sb - (size_t)o, " s%d %#llx+%#llx", r, (unsigned long long)S.ssbo[5][r].addr, (unsigned long long)S.ssbo[5][r].size);
