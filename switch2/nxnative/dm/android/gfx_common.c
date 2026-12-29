@@ -62,6 +62,7 @@ uint64_t mtl_pkg_copy_absorbs(void) { return 0; }   // (the Metal backend's pack
 void mtl_gsb_stats(uint64_t *n, uint64_t *b) { *n = *b = 0; }   // GPU textures' writes stored into their storage (Metal's gsb_store, hle_nvn.c's stats line; upstream nxnative 6c3aeb376): none counted here
 void mtl_pso_line(char *out, size_t n) { if (n) out[0] = 0; }
 int mtl_pso_prebuild_tool(void) { return 0; }   // DM_PSO_PREBUILD=tool is a Metal pipeline-archive step: no such tool here, the game runs
+void mtl_link_mode_set(int mode) { (void)mode; }   // Apple's display link: Android's presents are timed in gfx_vk_present.c
 void mtl_ab_gpu(uint64_t f, double gpu_ms, double frame_ms) { (void)f; (void)gpu_ms; (void)frame_ms; }   // DM_AB phases
 void dm_gfx_restop(void) {}   // DM_CTL "restop": the Metal residency set
 // The display link (CVDisplayLink / CADisplayLink pacing): Android presents through the swapchain (gfx_vk_present.c) and mtl_link_active is 0, so these are never consulted for pacing
