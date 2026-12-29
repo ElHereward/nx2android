@@ -52,8 +52,9 @@ def production():
         'static vksub_t *cur(', 'static VkDeviceSize scratch_cap(void) {', 'void *vk_scratch('])
     # every barrier a full one here, as with DM_VK_BAR_NARROW=0 (tests/test_vk_bar.py has the narrower ones)
     bar = (DM / 'android/gfx_vk_bar.c').read_text(encoding='utf-8')
-    functions += 'enum { BAR_NONE, BAR_FULL, BAR_COMPUTE };\nstatic int g_on; static uint64_t g_vk_nbar_comp; static PFN_vkCmdPipelineBarrier r_vkCmdPipelineBarrier;\n' + function(bar, 'static void record(') \
-        + 'void vk_img_barrier_all(VkCommandBuffer cb) { record(cb, BAR_FULL); }\n'
+    ring = next(x for x in replay.splitlines() if x.startswith('static uint64_t g_ring_full')) + '\nint nvn_logical_queues_on(void) { return 0; }\nuint64_t mtl_samp_seq(void) { return 0; }\n'
+    functions += ring + '#include "gfx_vk_bar.h"\nstatic struct { VkCommandBuffer cb; bar_epoch ep; } t_ep;\nvoid vk_bar_use(const bar_use *u) { (void)u; }\nstatic int g_on; static uint64_t g_vk_nbar_comp; static PFN_vkCmdPipelineBarrier r_vkCmdPipelineBarrier;\n' + function(bar, 'static void record(') \
+        + 'void vk_img_barrier_all(VkCommandBuffer cb) { record(cb, BAR_FULL); }\nvoid vk_img_barrier_own(VkCommandBuffer cb) { record(cb, BAR_FULL); }\n'
     # the fork's storage-buffer dynamic offsets and storage-image preparation, used by the set memo and dispatch
     fork = function(replay, 'static uint32_t storage_dynamic_offset(') + function(replay, 'static void stage_storage_prepare(')
     driver = function(replay, 'static uint64_t c2_handle(') + drvs + cache + fork + memo + indirect
