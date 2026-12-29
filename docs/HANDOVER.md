@@ -1,6 +1,6 @@
 # Handover
 
-For the agent that takes over this fork. State of 2026-12-29, `dev` with `perf/lead-threads` merged. It says what the last stretch of work did, what is left, and where to look; it is not a second rule book.
+For the agent that takes over this fork. State of 2026-12-29, `dev` with `perf/x18-direct` merged. It says what the last stretch of work did, what is left, and where to look; it is not a second rule book.
 
 Read in this order:
 
@@ -33,6 +33,7 @@ Read in this order:
 | Switch 2 games: fewer barriers around compute work, cheaper waits and sleeps; Pokémon Pokopia uses them | `perf/compute-barriers`, `perf/short-sleep-switch2`, `perf/pokopia-power` | Odin 2 Mini: 5.3 W at 60 fps in the first cave, picture and recorded sound right; a session of an hour not played (FORK_STATUS.md, Open) |
 | Switch 2 games: shader rewrites from Recompia, the pause menu upright with direct output; the fork under GPL-3.0 | `perf/recompia-shaders`, `fix/overlay-turn-switch2`, `chore/license-gpl3` | Odin 2 Mini: about 7 % less GPU time outdoors in Pokopia, the menu upright |
 | Switch 2 games: threads off the little cores, one more shader rewrite, lent command memory comes back | `perf/lead-threads`, `perf/shader-texture-scale`, `fix/lent-command-memory` | Odin 2 Mini: Pokopia outdoors 58 to 59 fps instead of 53 to 55, picture and recorded sound right |
+| Switch 2 games: x18 stays in the register on Android | `perf/x18-direct` | Odin 2 Mini: Pokopia outdoors 286 to 289 % CPU instead of 296 to 299 %, picture and recorded sound right |
 | 42 pull requests to the original project (928-969), 8 closed that had no failing case to show | | see below |
 
 ## To do

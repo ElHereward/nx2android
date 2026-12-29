@@ -424,6 +424,7 @@ A Switch 2 game (title ID `04…`) needs another graphics interface (NVN2), othe
 
 - **Settings:** the child gets the same user folder (`NX2A_HOME`: one signing key) and in `NX2A_CONFIG` the language, the device and the paths of the tools, `porter.local.json` included.
 - **Its shader translator** is built to `tools/dmsh_xlate_switch2` in the user folder, beside the other one.
+- **The game's x18** (`dm/tools/patch_nso.py` X18_DIRECT, Switch 2 engine): for `DM_TARGET=android` the rewriter leaves instructions that name x18 as they are, exclusive windows included; `<name>.fixups.tsv` says so (`X18_DIRECT`), and the host then takes a thread's x18 from its registers. Darwin's build keeps slot K18. `DM_X18=slot` at the port brings the slot back for a device whose system libraries push a shadow call stack through x18.
 - **Which game threads run first, and where** (`dm/android/guest_sched.inc`): `DM_GUEST_CPUS=fast` keeps the game's threads off a phone's little cores, `DM_LEAD_NICE=-14` puts those of
   Switch core 0 ahead of the others. Both are profile rows, off by default. `DM_AB=NAME=value;...` compares any live settings at one place of a running game, without a restart.
 - **SPIR-V rewrites after the translation** (`dm/android/tools/spv_rewrite.py`, its tool `dm/gfx/tools/dmsh_spv`, ported from Recompia): vertex and fragment shaders read the words of one constant buffer
