@@ -13,7 +13,7 @@
 int vk_rs_scene_size(uint32_t w, uint32_t h); int vk_rs_shadow_size(uint32_t w, uint32_t h); int spv_uses_frag_coord(const uint32_t *w, uint32_t nw); uint32_t *spv_texel_scale(const uint32_t *w, uint32_t nw, const uint16_t *binding, int nb, uint64_t mask, float k, uint32_t *onw);
 uint64_t spv_texel_bindings(const uint32_t *w, uint32_t nw, const uint16_t *b, int nb);
 typedef struct { uint16_t binding; } bind_t;
-typedef struct { bind_t b[4]; int nbind, stage, rs_known, rs_coord, rs_fix, up_known; uint64_t rs_texel, key; const uint32_t *spv; uint32_t nspv; } vkshader_t;
+typedef struct { bind_t b[4]; int nbind, stage, rs_known, rs_coord, rs_fix, up_known; uint64_t rs_texel, rs_scene, key; const uint32_t *spv; uint32_t nspv; } vkshader_t;
 static struct { VkPhysicalDevice pd; } V;
 static struct { uint64_t passes; } g_vkst;
 static uint64_t g_tex_frame = 1; uint64_t g_tex_gen = 1;
@@ -90,6 +90,8 @@ int main(void) {
       assert(rs_up_key(up) == 0); sr_menu = 1; sr_percent = 50; assert(rs_up_key(up) == (up | 2u << 1)); sr_percent = 100; assert(rs_up_key(up) == (up | 4u << 1)); g_up_fs_n = 0; }
     // a game that asks for DLSS: only the evaluation's input size is drawn small
     image(&scene, &tscene, 1, 1920, 1080, NVN_FORMAT_RGBA8, 0); dlss_w = 960; assert(!pass(&tscene, NULL, 0) && !scene.rs); image(&scene, &tscene, 1, 960, 540, NVN_FORMAT_RGBA8, 0); assert(pass(&tscene, NULL, 0) && scene.rs->w == 720); dlss_w = 0;
+    // a binding seen with a scene's image is remembered for the variants of another percentage, one with a shadow map is not
+    { static vkshader_t f; vkimg_t im = {.w = 1920, .h = 1080, .layers = 1, .levels = 1, .samples = 1, .d = 1}; rs_note_scene(&f, 2, &im); im.w = im.h = 2048; rs_note_scene(&f, 1, &im); rs_note_scene(&f, 3, NULL); assert(f.rs_scene == 4); }
     // not the scene: shadow maps, small bloom targets, a texture the CPU fills, a linear one
     assert(vk_rs_shadow_size(2048, 2048) && vk_rs_shadow_size(4096, 4096) && !vk_rs_shadow_size(1024, 1024) && !vk_rs_shadow_size(2048, 1024));
     assert(vk_rs_scene_size(1280, 720) && vk_rs_scene_size(1600, 900) && !vk_rs_scene_size(2048, 2048) && !vk_rs_scene_size(2048, 1024) && !vk_rs_scene_size(480, 270) && !vk_rs_scene_size(1080, 1920));

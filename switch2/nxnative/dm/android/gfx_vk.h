@@ -242,7 +242,7 @@ typedef struct {
     uint32_t omap; int omap_known;      // a fragment shader's output map (SPH word 18, shader_vk.py ps_omap): 4 bits per colour output; the components it writes (gfx_vk_exec.c wmask)
     uint32_t gs_claim_invocations;     // transformed geometry shader: claim slots per input primitive, zero when unchanged
     int storage_images;                 // replay preflight: 0 unknown, 1 has reflected storage images, 2 none
-    int rs_known, rs_coord, rs_fix; uint64_t rs_texel;   // gfx_vk_exec_res_scale.inc rs_texel: it reads gl_FragCoord; its bindings that read single texels or ask for the size; whether a variant can do so on a small image
+    int rs_known, rs_coord, rs_fix; uint64_t rs_texel, rs_scene;   // gfx_vk_exec_res_scale.inc rs_texel: it reads gl_FragCoord; its bindings that read single texels or ask for the size; whether a variant can do so on a small image; its bindings seen with an image the 3D resolution scales (gfx_vk_exec_res_switch.inc)
     int up_known;                       // gfx_vk_exec_res_scale.inc rs_up: 1 it only puts one 2D texture on the screen (one read, no other image), 2 not, 0 not known yet
     int setmemo;                        // gfx_vk_exec.c stage_set: 1 its set may be memoized per stage, 2 not (it reads handles or addresses from uniform buffer memory), 0 not known yet
     int pv_gs;   // a geometry shader shader_vk.py generated for a fragment shader that reads inputs per vertex (shader_pvgs.py): bound in place of a program's missing geometry stage

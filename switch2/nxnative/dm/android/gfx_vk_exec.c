@@ -51,6 +51,7 @@ static void up_fs_read(const char *e) {
     if (n != g_up_fs_n || memcmp(k, g_up_fs, sizeof k)) { memcpy(g_up_fs, k, sizeof k); g_up_fs_n = n; g_tex_gen++; }   // sets chosen before are looked up anew
 }
 static int up_fs_named(uint64_t key) { for (int i = 0; i < g_up_fs_n; i++) if (g_up_fs[i] == key) return 1; return 0; }
+static int rs_switch(int want); static int g_rs_gather; static nvn_hmap g_rs_drawn;   // gfx_vk_exec_res_switch.inc: 1 while it notes the pipelines the draws take
 static int g_rs_pct = 100, g_rs_shadows, g_rs_need; static struct { int on; uint32_t w, h; } g_rsp;   // g_rs_need: the binding whose view is looked up needs the full image (stage_set)
 static int rs_plan(void); static void rs_commit(void); static void rs_wrote(vkimg_t *att);
 static p_tf_bind g_tf[4]; static uint64_t g_tf_off[4]; static int g_tf_on, g_tf_in_pass; static uint32_t g_tf_verts;   // transform feedback: buffers, bytes written into each, capture on, a capture in the open pass (xfb_begin), vertices captured since Begin
@@ -499,7 +500,7 @@ static void x_read(void) {
       if ((e = getenv("DM_VK_DEPTH_FUNC_FS")) && *e) { key = strtoull(e, &end, 16); if (*end == ':') { long f = strtol(end + 1, &end, 0); if (!*end && f >= 1 && f <= 8) func = (int)f; } if (!func) key = 0; }
       if (!key) func = 0;
       if (key != g_depth_func_fs || func != g_depth_func) { g_depth_func_fs = key; g_depth_func = func; VKLOG("depth function diagnostic: %016llx func %d (depth enable/write unchanged)", (unsigned long long)key, func); } }
-    g_rs_pct = (e = getenv("DM_VK_RES_SCALE")) && atoi(e) >= 40 && atoi(e) < 100 ? atoi(e) : 100;
+    g_rs_pct = rs_switch((e = getenv("DM_VK_RES_SCALE")) && atoi(e) >= 40 && atoi(e) < 100 ? atoi(e) : 100);
     g_rs_shadows = (e = getenv("DM_VK_RES_SCALE_SHADOWS")) && *e == '1';
     g_lrz_touch = (e = getenv("DM_VK_LRZ_TOUCH")) ? atoi(e) : 1; if (g_lrz_touch == 1) g_lrz_touch = LRZ_ALL;   /* 0 none, 1 all, else LRZ_* bits */ g_fdz = !((e = getenv("DM_VK_FDZ")) && !atoi(e)); g_xfb_on = !((e = getenv("DM_VK_XFB")) && !atoi(e));
     g_pace = !((e = getenv("DM_VK_PART_PACE")) && !atoi(e)); g_psplit = (e = getenv("DM_VK_PASS_SPLIT")) ? atoi(e) : 0; g_setsplit = (e = getenv("DM_VK_SETSPLIT")) && atoi(e); g_psplit_depth = (e = getenv("DM_VK_PASS_SPLIT_DEPTH")) && atoi(e);
@@ -2030,6 +2031,7 @@ void mtl_create_stats(uint64_t *lib, uint64_t *pso) { *lib = 0; *pso = __atomic_
 void mtl_create_ns(uint64_t *lib, uint64_t *pso) { *lib = 0; *pso = __atomic_load_n(&g_sync_pipe_ns, __ATOMIC_RELAXED); }
 static void program_ahead_take(const pkey *key);
 static VkPipeline graphics_pipeline(const pkey *k, VkPipelineLayout layout) {
+    if (g_rs_gather && !nvn_hm_get(&g_rs_drawn, k)) nvn_hm_put(&g_rs_drawn, k, (void *)1);
     if (g_last_p && !memcmp(k, &g_last_k, sizeof *k)) return g_last_p == (void *)1 ? VK_NULL_HANDLE : g_last_p;
     pthread_mutex_lock(&g_pipe_mu); VkPipeline p = nvn_hm_get(&g_pipes, k);
     // This key may have been queued by a draw that could be left out, or as a sibling (pipe_sibling). Wait for that build rather than dropping a draw that cannot be.
@@ -2075,24 +2077,26 @@ static void pipe_record(const pkey *k) {   // (under g_pipe_mu: only queued here
     if (g_precq_n < PREC_Q) g_precq[g_precq_n++] = *k;   // (a full queue drops the record: that pipeline is only not prewarmed next time)
     pthread_cond_signal(&g_precq_cv); pthread_mutex_unlock(&g_precq_mu);
 }
+static void pipe_make(const pkey *k) {   // a background thread: the key's pipeline into the table, unless it is there or a shader is missing
+    pthread_mutex_lock(&g_pipe_mu); int have = nvn_hm_get(&g_pipes, k) != NULL; pthread_mutex_unlock(&g_pipe_mu);
+    if (have) return;
+    vkshader_t *stg[3] = {0}; int ok = 1;
+    for (int s = 0; s < 3; s++) if (k->key[s] && !(s == 1 && k->raster_discard)) { stg[s] = vk_shader(k->key[s], s); if (!stg[s]) ok = 0; }
+    if (!ok || !stg[0]) return;
+    VkDescriptorSetLayout dsl[VK_NSETS] = {vk_tbl_dsl()}; int nsets = 1;
+    for (int s = 0; s < 3; s++) if (stg[s]) { dsl[stg[s]->set] = stg[s]->dsl; if (stg[s]->set + 1 > nsets) nsets = stg[s]->set + 1; }
+    VkPipeline p = build_pipeline(k, vk_pipeline_layout(dsl, nsets), stg);
+    pthread_mutex_lock(&g_pipe_mu);
+    if (!nvn_hm_get(&g_pipes, k)) nvn_hm_put(&g_pipes, k, p); else if (p != (void *)1) vkDestroyPipeline(V.dev, p, NULL);
+    pthread_mutex_unlock(&g_pipe_mu);
+}
 static pkey *g_pw; static size_t g_pw_n; static volatile size_t g_pw_next, g_pw_done;
 static void *prewarm_thread(void *arg) {
     (void)arg; pthread_setname_np(pthread_self(), "vk prewarm");
     setpriority(PRIO_PROCESS, 0, 10);   // below the game's threads: prewarm uses idle cores
     for (;;) {
         size_t i = __atomic_fetch_add(&g_pw_next, 1, __ATOMIC_RELAXED); if (i >= g_pw_n) break;
-        const pkey *k = &g_pw[i];
-        pthread_mutex_lock(&g_pipe_mu); int have = nvn_hm_get(&g_pipes, k) != NULL; pthread_mutex_unlock(&g_pipe_mu);
-        if (have) continue;
-        vkshader_t *stg[3] = {0}; int ok = 1;
-        for (int s = 0; s < 3; s++) if (k->key[s] && !(s == 1 && k->raster_discard)) { stg[s] = vk_shader(k->key[s], s); if (!stg[s]) ok = 0; }
-        if (!ok || !stg[0]) continue;
-        VkDescriptorSetLayout dsl[VK_NSETS] = {vk_tbl_dsl()}; int nsets = 1;
-        for (int s = 0; s < 3; s++) if (stg[s]) { dsl[stg[s]->set] = stg[s]->dsl; if (stg[s]->set + 1 > nsets) nsets = stg[s]->set + 1; }
-        VkPipeline p = build_pipeline(k, vk_pipeline_layout(dsl, nsets), stg);
-        pthread_mutex_lock(&g_pipe_mu);
-        if (!nvn_hm_get(&g_pipes, k)) nvn_hm_put(&g_pipes, k, p); else if (p != (void *)1) vkDestroyPipeline(V.dev, p, NULL);
-        pthread_mutex_unlock(&g_pipe_mu);
+        pipe_make(&g_pw[i]);
         size_t d = __atomic_add_fetch(&g_pw_done, 1, __ATOMIC_RELAXED);
         if (d == g_pw_n || d % 500 == 0) VKLOG("prewarm: %zu of %zu pipelines", d, g_pw_n);
     }
@@ -3008,7 +3012,7 @@ static VkDescriptorSet stage_set(int st, vkshader_t *s, uint32_t *dofs, VkDescri
                 g_tex_sseq = b->kind == RK_TEX && b->reg >= 0 && b->reg < 256 ? S.tex_sseq[st][b->reg] : 0;
                 int num = tex_desc_for(st, b, h, &ii[nii + k], 0);
                 fs_trace_texture_note(st, b, h, &ii[nii + k], g_desc_im);
-                if (g_rs_need == 2 && g_desc_im && g_desc_im->rs_of) g_num_sm |= 1ull << i;
+                rs_note_scene(s, i, g_desc_im); if (g_rs_need == 2 && g_desc_im && g_desc_im->rs_of) g_num_sm |= 1ull << i;
                 if (g_rs_live && !g_rs_need && st == 1 && g_desc_im && g_desc_im->rs_of && !g_rsp.on && !num) g_num_up = rs_up(s, g_desc_im);
                 if (num && i < 64) { if (num == 1) g_num_um |= 1ull << i; else g_num_im |= 1ull << i; }
             }
@@ -4579,6 +4583,7 @@ static VkPipeline compute_build(vkshader_t *cs, uint64_t um, uint64_t im, uint64
     if (r) { LOG("[RED] [vk] compute pipeline failed (%d): %016llx, local %ux%ux%u, %u bytes of SPIR-V", r, (unsigned long long)cs->key, cs->local[0], cs->local[1], cs->local[2], cs->nspv * 4); p = (VkPipeline)1; }
     return p;
 }
+#include "gfx_vk_exec_res_switch.inc"   // the 3D resolution changed in play
 // Compute pipelines made ahead. One depends only on its shader (and integer-texel variants, rare), and building one costs Adreno 45-105 ms: Super Mario Odyssey's
 // particle emitters run on compute shaders (EffectPtcl), and the first cap throw at a breakable object built one on the replay thread (a 65 ms frame), the first scenes
 // several. A game has few (Odyssey 41), so at the first submission a background thread builds every compute shader in the bundle with no integer-texel variant (up to a cap, below)

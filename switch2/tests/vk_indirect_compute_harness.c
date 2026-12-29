@@ -17,7 +17,7 @@ vkdev_t V;
 #define DEFINE(f) PFN_##f f;
 VK_FNS(DEFINE) VK_DEV_FNS(DEFINE)
 // The 3D resolution is off: no texture has a small image (tests/test_vk_res_scale.py covers it)
-static int g_rs_need; int g_rs_live, g_rs_pct = 100; static int rs_texel(vkshader_t *s, int i) { (void)s; (void)i; return 0; }
+static int g_rs_need; int g_rs_live, g_rs_pct = 100; static int rs_texel(vkshader_t *s, int i) { (void)s; (void)i; return 0; } static void rs_note_scene(vkshader_t *s, int i, const vkimg_t *im) { (void)s; (void)i; (void)im; }
 /* STATE */
 /* SLOTS */
 static vkpool_t g_pool[MAXPOOL]; static int g_npool, g_pool_ord[MAXPOOL]; static uint32_t g_pool_gen;
