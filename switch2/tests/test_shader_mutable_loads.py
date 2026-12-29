@@ -20,7 +20,7 @@ spec.loader.exec_module(helper)
 
 MOCK = r"""
 using System;using System.Linq;using System.Collections.Generic;
-enum Instruction {Copy,Load,ImageLoad,Call,Add,Store,AtomicAdd,AtomicAnd,AtomicCompareAndSwap,AtomicMaxS32,AtomicMaxU32,AtomicMinS32,AtomicMinU32,AtomicOr,AtomicSwap,AtomicXor,ImageAtomic,Mask=0xffff}
+enum Instruction {Copy,Load,ImageLoad,Call,Add,Store,AtomicAdd,AtomicAnd,AtomicCompareAndSwap,AtomicMaxS32,AtomicMaxU32,AtomicMinS32,AtomicMinU32,AtomicOr,AtomicSwap,AtomicXor,ImageAtomic,Ballot,VoteAll,VoteAllEqual,VoteAny,Shuffle,ShuffleDown,ShuffleUp,ShuffleXor,Mask=0xffff}
 enum OperandType{LocalVariable,Constant}
 enum StorageKind{None,Input,InputPerPatch,Output,OutputPerPatch,ConstantBuffer,StorageBuffer,LocalMemory,SharedMemory,SharedMemory8,SharedMemory16,GlobalMemory,GlobalMemoryS8,GlobalMemoryS16,GlobalMemoryU8,GlobalMemoryU16,GlobalMemoryVector}
 enum TargetLanguage{Spirv}
@@ -109,6 +109,13 @@ static class Test {
   }
   var dbg=Graph(StorageKind.LocalMemory,true,debug:true);Actual.Optimize(dbg,TargetLanguage.Spirv);
   Check(Run(dbg)==10,"debug mode changed");
+  foreach(var warp in new[]{Instruction.Ballot,Instruction.VoteAll,Instruction.VoteAllEqual,Instruction.VoteAny,Instruction.Shuffle,Instruction.ShuffleDown,Instruction.ShuffleUp,Instruction.ShuffleXor})
+  foreach(bool nested in new[]{false,true}) {   // a warp operation stays where every lane reaches it: its use can sit in a branch only some take
+   var c=new StructuredProgramContext();var b=c.CurrentFunction.MainBlock;var v=new AstOperand(1);c.CurrentFunction.Locals.Add(v);
+   IAstNode op=new AstOperation(warp,StorageKind.None,C(1));if(nested)op=new AstOperation(Instruction.Add,StorageKind.None,op,C(1));
+   b.Nodes.Add(new AstAssignment(v,op));b.Nodes.Add(new AstOperation(Instruction.Store,StorageKind.None,v));
+   Actual.Optimize(c,TargetLanguage.Spirv);Check(b.Nodes.OfType<AstAssignment>().Count()==1,$"{warp} moved to its use");cases++;
+  }
   Console.WriteLine($"PASS {cases} mutable-load snapshots, nested reads, immutable folding and unused-load DCE cases");
  }
 }
@@ -120,7 +127,7 @@ class MutableLoads(unittest.TestCase):
         if not dotnet:
             self.skipTest("requires .NET 10; set DOTNET")
         source = SOURCE.read_text(encoding='utf-8')
-        names = ("Optimize", "HasSideEffects", "ReadsMutableMemory", "UsedByCall",
+        names = ("Optimize", "HasSideEffects", "ReadsMutableMemory", "DependsOnActiveLanes", "UsedByCall",
                  "IsWorthPropagating", "PropagateExpression")
         actual = chr(10).join(helper.method(source, name) for name in names)
         code = MOCK + chr(10) + "static class Actual {" + chr(10) + "static void RemoveEmptyBlocks(AstBlock b,TargetLanguage t){}" + chr(10) + actual + CHECKS
@@ -145,6 +152,11 @@ class MutableLoads(unittest.TestCase):
             failed = run(old)
             self.assertNotEqual(failed.returncode, 0)
             self.assertIn("after store", failed.stderr)
+            old = code.replace(" && !DependsOnActiveLanes(assignment.Source)", "")
+            self.assertNotEqual(code, old)
+            failed = run(old)
+            self.assertNotEqual(failed.returncode, 0)
+            self.assertIn("moved to its use", failed.stderr)
 
 if __name__ == "__main__":
     unittest.main()
