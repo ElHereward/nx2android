@@ -169,4 +169,6 @@ Nintendo's takedown notices so far have gone to whoever hosts a project (13 Swit
 
 ## License
 
-MIT, as nxnative (see `nxnative/LICENSE`). Third-party code keeps its own license.
+This fork as a whole is under the GNU General Public License, version 3 ([LICENSE](LICENSE)), from 2026-12-29 on: it takes in code under that license.
+
+Parts of it stay under the licenses they came with, and their notices stay in place: nxnative and the nx2android code up to that day are MIT ([nxnative/LICENSE](nxnative/LICENSE)), and third-party code keeps its own license ([list](nxnative/dm/third_party/README.md), for Switch 2 games [this one](switch2/nxnative/dm/third_party/README.md)).
