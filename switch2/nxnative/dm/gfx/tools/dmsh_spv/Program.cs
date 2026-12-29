@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// SPIR-V rewrites after the translation, for Adreno's compiler: SpvVertexUbo.cs, SpvFetchSink.cs and SpvFragmentUbo.cs, taken from Recompia (GPL-3.0-or-later; third_party/recompia).
+// SPIR-V rewrites after the translation, for Adreno's compiler: SpvUnscaled.cs, SpvVertexUbo.cs, SpvFetchSink.cs and SpvFragmentUbo.cs, taken from Recompia (GPL-3.0-or-later; third_party/recompia).
 // The picture stays the same: a module computes the same values from the same bindings, so its reflection stays valid.
 // Usage: dmsh_spv < modules > rewritten     each module: u32 words, u32 stage (0 vertex, 1 fragment, others pass), the words; the answer has the same form in the same order, with
 //        0 words for a module that stays as it is. One pass that fails on a module leaves that module as it is and says so on stderr.
@@ -13,10 +13,10 @@ static class DmshSpv
 {
     static uint[] Rewrite(uint stage, uint[] w)
     {
-        if (stage == 0) return SpvVertexUbo.Run(w);
-        if (stage != 1) return null;
-        uint[] a = SpvFetchSink.Run(w), b = SpvFragmentUbo.Run(a ?? w);   // the uniform reads are grouped once the code has its final place
-        return b ?? a;
+        if (stage > 1) return null;
+        uint[] r = SpvUnscaled.Run(w); w = r ?? w;
+        if (stage == 0) return SpvVertexUbo.Run(w) ?? r;
+        r = SpvFetchSink.Run(w) ?? r; return SpvFragmentUbo.Run(r ?? w) ?? r;   // the uniform reads are grouped once the code has its final place
     }
 
     static int Main()

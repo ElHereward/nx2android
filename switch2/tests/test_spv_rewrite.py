@@ -19,6 +19,11 @@ FRAGMENT = ('#version 450\n' + BLOCK + 'layout(location = 0) flat in uint idx; l
 SINK = ('#version 450\nlayout(binding = 1) uniform sampler2D t; layout(location = 0) flat in ivec2 at; layout(location = 1) in float d; layout(location = 0) out vec4 c;\n'
         'void main() { vec4 v = texelFetch(t, at, 0); if (d > 1.0) { c = vec4(0.0); } else { c = v; } }\n')
 
+# The translator's texelFetch helper: the coordinates scaled by the texture's render scale, which is 1 for every texture here
+SCALED = ('#version 450\nlayout(std140, binding = 0) uniform S { uint a; uint b; vec4 c; ivec4 d; ivec4 e; float render_scale[73]; } support_buffer;\nlayout(binding = 1) uniform sampler2D t;\n'
+          'layout(location = 0) flat in ivec2 at; layout(location = 0) out vec4 c;\nint scaled(int v) { float scale = abs(support_buffer.render_scale[1]); if (scale == %s) { return v; } return int(float(v) * scale); }\n'
+          'void main() { c = texelFetch(t, ivec2(scaled(at.x), scaled(at.y)), 0); }\n')
+
 
 def ops(spv):   # the opcodes in order
     w = struct.unpack(f'<{len(spv) // 4}I', spv); i, out = 5, []
@@ -80,6 +85,12 @@ class Tool(unittest.TestCase):
         before, after, n = self.rewritten(SINK, 'frag'); self.assertEqual(n, 1)
         self.assertLess(ops(before).index(95), ops(before).index(250)); self.assertGreater(ops(after).index(95), ops(after).index(250))   # OpImageFetch, OpBranchConditional
         self.assertEqual(sorted(ops(before)), sorted(ops(after)))
+
+    def test_the_render_scale_is_known_to_be_one(self):
+        before, after, n = self.rewritten(SCALED % '1.0', 'frag'); self.assertEqual((n, len(after), ops(after)), (1, len(before), ops(before)))
+        a, b = (struct.unpack(f'<{len(x) // 4}I', x) for x in (before, after)); d = [i for i in range(len(a)) if a[i] != b[i]]
+        self.assertEqual(len(d), 1); self.assertEqual(b[d[0]], b[d[0] + 1])   # OpFOrdEqual with 1.0 on both sides
+        before, after, n = self.rewritten(SCALED % '2.0', 'frag'); self.assertEqual((n, after), (0, before))
 
     def test_a_second_run_finds_nothing(self):
         _, after, _ = self.rewritten(FRAGMENT, 'frag'); _, n = spv_rewrite.rewrite([(1, 1, after, b'')], self.dir / 'tool/dmsh_spv.dll'); self.assertEqual(n, 0)
