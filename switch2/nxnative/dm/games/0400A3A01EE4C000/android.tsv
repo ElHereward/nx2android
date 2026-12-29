@@ -57,3 +57,7 @@ env	DM_VK_LRZ_TOUCH=0
 # (5.6 and 5.4 W, six turns each, the spread larger than the difference)
 env	DM_SVC_SPIN=0
 env	DM_SLEEP_ONCE=1
+# The game's threads stay off the three little cores and those of Switch core 0 go first: a job on a little core held up the frame. Outdoors beside the tent, switched in the running game
+# at one place, several runs: late frames 9 to 19% -> 2 to 3%, 53 to 55 fps -> 58 to 59, dropped 13 to 22 of 300 -> 1 to 5, the power the same (7.4 W both, the GPU at up to 680 MHz)
+env	DM_GUEST_CPUS=fast
+env	DM_LEAD_NICE=-14

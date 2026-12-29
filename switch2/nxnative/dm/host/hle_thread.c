@@ -672,6 +672,15 @@ int thr_list(pthread_t *out, int max) {
     pthread_mutex_unlock(&G);
     return n;
 }
+// The game's own running threads: their OS thread ids, the Switch core each is pinned to (-1: more than one) and their Switch priority (android/guest_sched.inc)
+int dm_guest_threads(int *tid, int *core, int *prio, int cap) {
+    int n = 0;
+    G_lock();
+    for (thr_t *t = g_all; t && n < cap; t = t->all) if (t->entered && !t->exited && !t->host_owned && t->mport) {
+        tid[n] = (int)t->mport; prio[n] = t->prio; core[n++] = t->mask && !(t->mask & (t->mask - 1)) ? __builtin_ctzll(t->mask) : -1; }
+    pthread_mutex_unlock(&G);
+    return n;
+}
 // Soak readings (DM_SOAK): handle table usage, live guest threads, total thread objects (including exited but not yet freed)
 void thr_counts(int *handles, int *live, int *objs) {
     int nh = 0, nl = 0, no = 0;
