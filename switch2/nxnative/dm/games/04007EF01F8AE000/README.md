@@ -7,9 +7,9 @@
 **Work in progress: it plays.** `python -m porter port <folder>`, or the app, as for a Switch game; the Switch 2 engine is chosen by itself.
 
 - **Game version:** 1.0 (v131072).
-- **Tested on:** AYN Thor (Adreno 740, underclocked, Turnip v27.0.0-R4-patch): a new game through the opening film, the dialogues, the character's creation and the training battle, up to its second part. Picture, films, recorded sound, input, saving, loading and a game over are right. Nothing after that was played: no hub, no large battle.
+- **Tested on:** AYN Thor (Adreno 740, underclocked, Turnip v27.0.0-R4-patch): a new game through the opening film, the dialogues, the character's creation and the training battle, up to its second part, and the first dungeon up to its second dialogue. Picture, films, recorded sound, input, saving, loading and a game over are right. Not played: a fight in the dungeon, the hub, a large battle.
 - **Frame rate:** 30 fps, held in all of that. The pause menu has 60 fps: reached on the first battle map, with the GPU nearly at its limit there, so a heavier map will not hold it on this device.
-- **Picture:** handheld mode. A temporal upscaler of nx2android's own stands in for the game's DLSS.
+- **Picture:** handheld mode. A temporal upscaler of nx2android's own stands in for the game's DLSS. The pause menu's 3D resolution shrinks what it starts from: 75 % takes about 16 % less GPU work and looks softer.
 - **Saves:** the game's own, and export, import and delete in the pause menu. All three were tried.
 
 ### Quirks

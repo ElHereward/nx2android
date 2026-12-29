@@ -9,7 +9,7 @@
 - **Game version:** 2.0.1 (update v655360) with its DLC.
 - **Tested on:** AYN Odin 2 Mini (Adreno 740, its GPU held at 401 MHz, Turnip v27.0.0-R4-patch): a new game through the first cave to the professor outdoors. Picture, recorded sound, input, saving and loading are right. Nothing after that was played.
 - **Frame rate:** 60 fps, 0 to 2 dropped frames of 300 in that stretch; the pause menu has 30 fps.
-- **Picture:** the 3D scene at 45 % of the game's size with Super resolution and Sharpness; texts and menus stay sharp. A faster device can take more (pause menu, 3D resolution). Ambient occlusion is off.
+- **Picture:** the 3D scene at 45 % of the game's size with Super resolution (AMD FSR 1) and Sharpness; texts and menus stay sharp. A faster device can take more (pause menu, 3D resolution). Ambient occlusion is off.
 - **Power:** 5.3 W at 60 fps and 3.7 W at 30 in the first cave, the whole device at the lowest brightness (2.2 W on its home screen), read at the cable with the battery full. Outdoors and on battery: not measured since.
 - **Zero FG** (pause menu, off by default): repeats a shifted picture between two frames, to try how it feels. The frame counter does not count it.
 
