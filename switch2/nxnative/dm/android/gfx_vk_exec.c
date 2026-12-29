@@ -254,7 +254,7 @@ static void set_profile_poll(void);
 static int g_pdum_lo = -1, g_pdum_hi, g_pdum_nf; static unsigned g_pdum_kinds; static uint32_t g_pdum_f[16];   // + DM_VK_POOL_DUMMY_KINDS=mask, DM_VK_POOL_DUMMY_FMT=hex nvn formats
 //   // DM_VK_POOL_DUMMY=lo-hi (live, diagnostic): those texture IDs read the dummy in the pool tables, to bisect which bindless read is wrong
 static int g_pool_strict;
-static uint64_t g_ring_full, g_ring_patch, g_ring_ids, g_ring_hits, g_ring_none, g_ring_ns;   // the pool tables ring (tbl_ring)
+static uint64_t g_ring_full, g_ring_patch, g_ring_ids, g_ring_hits, g_ring_none, g_ring_ns; static int g_ring_n;   // the pool tables ring (tbl_ring); its sets
 // DM_VK_TRACE_FS_BUFFERS=<fragment key>: first matching draw in each of at most three
 // presents, default target 128x128. Consumed once; copies share the bounded compute completion ring.
 // DM_VK_LIGHT_DIAG=<fragment key in hex>:<uint32 mask> (live, diagnostic only).
@@ -3270,7 +3270,7 @@ void vk_table_report(void) {
     prev = g_tblpd;
     static uint64_t builds, hits, persistent, all_ns, full_ns, refresh_ns, refresh_n, fallback;
     { extern uint64_t g_tex_gen_why[4]; VKLOG("texture generation bumps (cumulative): orphan %llu, first use %llu, view drop %llu, registration %llu", (unsigned long long)g_tex_gen_why[0], (unsigned long long)g_tex_gen_why[1], (unsigned long long)g_tex_gen_why[2], (unsigned long long)g_tex_gen_why[3]); }
-    VKLOG("pool table ring (cumulative): %llu whole writes, %llu patches (%llu IDs), %llu reuses, %llu times no free set; %.1f ms in all", (unsigned long long)g_ring_full, (unsigned long long)g_ring_patch, (unsigned long long)g_ring_ids, (unsigned long long)g_ring_hits, (unsigned long long)g_ring_none, g_ring_ns / 1e6);
+    VKLOG("pool table ring (cumulative): %llu whole writes, %llu patches (%llu IDs), %llu reuses, %llu times no free set, %d sets; %.1f ms in all", (unsigned long long)g_ring_full, (unsigned long long)g_ring_patch, (unsigned long long)g_ring_ids, (unsigned long long)g_ring_hits, (unsigned long long)g_ring_none, g_ring_n, g_ring_ns / 1e6);
     VKLOG("texture tables per frame (last 600): %.2f full builds, %.1f submission hits, %.2f persistent hits; total %.3f ms, build %.3f ms, refresh %.3f ms (%.1f sources), %.2f refresh fallbacks; metadata %.2f MB",
         (g_tbl_builds - builds) / 600.0, (g_tbl_hits - hits) / 600.0, (g_tblp_hits - persistent) / 600.0,
         (g_ns_tbl - all_ns) / 6e8, (g_tbl_full_ns - full_ns) / 6e8, (g_tblp_refresh_ns - refresh_ns) / 6e8,
@@ -3298,10 +3298,13 @@ static void tbl_trace(unsigned c, int st, const vkshader_t *s, int reused) {
 // first-use generations), the pool bases changed, the log wrapped or the replay went back to an earlier job. An image whose views went
 // (eviction; gfx_vk_tex.c's drop log) has only the IDs that held it written again: Ocarina of Time places each frame's render targets at new offsets of one pool, so images
 // go nearly every frame, and every one had the set after it written whole (21 ms on the Odin 3, 4 x 65,536 entries). IDs that read the dummy for lack of
-// contents or of first-use budget are retried by later patches, RING_RETRY at a time. Each take marks the images the set holds as used by the submission (eviction waits for it)
-enum { RING_N = 6, RING_TIDS = 2048, RING_RETRY = 256, RING_DROPS = 1024 };
-typedef struct { VkDescriptorSet set; uint64_t fence, logpos, fullgen, sampgen, sampseq, jobpos, dropseq, firstgen; uint32_t poolgen; int tex_base, samp_base, valid; vkimg_t **img; int *itid; size_t nimg, capimg; int *pend; size_t npend, cappend, pcur; } ring_slot;
-static ring_slot g_ring[RING_N]; static int g_ring_on = -1, g_ring_cur = -1;
+// contents or of first-use budget are retried by later patches, RING_RETRY at a time. A shader that also reads a handle list out of a uniform buffer (tbl_set's table slots, in the
+// same set 0) takes a ring set of its own for each list a submission reads: the pool part is patched as above and the list's entries, which name the same texture IDs, are written with
+// it. Such draws had the pool tables written whole for every list in every submission: Fire Emblem Fortune's Weave reads three lists of about 112 handles a frame, 12 ms of the
+// replay's 20 on a Snapdragon 8 Gen 2. So the ring grows, a set at a time, up to RING_MAX (DM_VK_POOL_RING=1: only the draws without a list, as before). Each take marks the images the set holds as used by the submission (eviction waits for it)
+enum { RING_N = 6, RING_MAX = 16, RING_TIDS = 2048, RING_RETRY = 256, RING_DROPS = 1024 };
+typedef struct { VkDescriptorSet set; uint64_t fence, logpos, fullgen, sampgen, sampseq, jobpos, dropseq, firstgen; uint32_t poolgen; int tex_base, samp_base, valid; uint64_t tblh; uint32_t tbln, tblw; vkimg_t **img; int *itid; size_t nimg, capimg; int *pend; size_t npend, cappend, pcur; } ring_slot;
+static ring_slot g_ring[RING_MAX]; static int g_ring_on = -1, g_ring_cur = -1;   // tblh, tbln: the handle list in its table slots; tblw: the entries written there since the set was made (0: none, not even dummies)
 uint64_t vk_reglog_visible_end(uint64_t before); uint64_t vk_reglog_head(void); int vk_reglog_pending(uint64_t p, uint64_t before); uint64_t vk_reglog_take(uint64_t from, uint64_t before, int *tids, int max, int *n);
 int vk_alloc_sets_owned(VkDescriptorSetLayout l, int n, VkDescriptorSet *out); unsigned vk_pool_kinds(void); uint64_t nvn_replaying_job(void);
 extern uint64_t g_tex_gen_why[4], g_samp_gen;
@@ -3379,28 +3382,43 @@ static void pool_prefetch(void) {
     }
     vk_image_memory_soft(0); vk_tex_pool_fill(0);
 }
-static VkDescriptorSet tbl_ring(int st, unsigned poolmask) {
+static int tbl_slots_fill(int st, const vkshader_t *s, const uint32_t *words, uint32_t n, uint32_t upto, VkDescriptorSet set, VkDescriptorImageInfo *ii, VkWriteDescriptorSet *w);
+static int ring_current(const ring_slot *r, uint64_t f, uint64_t fg, uint64_t sg, uint64_t sampseq, uint32_t pg, uint64_t jp) {   // written for this submission, and nothing it holds changed since
+    return r->valid && r->fence == f && r->fullgen == fg && r->sampgen == sg && r->sampseq == sampseq && r->poolgen == pg && r->tex_base == g_pool_tex_base && r->samp_base == g_pool_samp_base &&
+           r->jobpos <= jp && r->dropseq == vk_droplog_seq() && r->firstgen == g_tex_gen_why[1] && !vk_reglog_pending(r->logpos, jp);
+}
+static VkDescriptorSet tbl_ring(int st, unsigned poolmask, const vkshader_t *s, const uint32_t *words, uint32_t n, uint64_t tblh) {   // s: the shader whose handle list (words, n of them, hash tblh) the table slots take; NULL: none is read
     // Global sampler generations describe the newest registration, while queued jobs
     // resolve IDs at their own enqueue snapshot. Never reuse historical contents
-    // without that visible identity (legacy unpinned jobs use the ordinary table path).
+    // without that visible identity. A job of the plain replay thread (DM_NVN_ASYNC without logical queues) has no snapshot and needs none: its sampler IDs resolve
+    // to the newest registration (samp_job_at), so the count of those, read before the entries are written, is what they stand for; textures go by the job's number
+    // in the registration log either way. The ring was refused to these jobs before, so no game on that thread had it.
     uint64_t texseq, sampseq;
-    if (!vk_registry_snapshot(&texseq, &sampseq)) return VK_NULL_HANDLE;
-    if (g_ring_on < 0) { const char *e = getenv("DM_VK_POOL_RING"); g_ring_on = !e || atoi(e);
+    if (!vk_registry_snapshot(&texseq, &sampseq)) { if (nvn_logical_queues_on()) return VK_NULL_HANDLE; sampseq = mtl_samp_seq(); }
+    if (g_ring_on < 0) { const char *e = getenv("DM_VK_POOL_RING"); g_ring_on = e ? atoi(e) : 2;
         if (g_ring_on) { VkDescriptorSet sets[RING_N]; if (!vk_alloc_sets_owned(vk_tbl_dsl(), RING_N, sets)) { g_ring_on = 0; VKLOG("[RED] pool table ring: its descriptor pool could not be made; tables are built as before"); }
-            else { for (int i = 0; i < RING_N; i++) g_ring[i].set = sets[i]; VKLOG("pool table ring: %d persistent sets (DM_VK_POOL_RING=0 builds tables as before)", RING_N); } } }
-    if (!g_ring_on || !(poolmask & ((1u << POOL_TEX_SLOTS) - 1))) return VK_NULL_HANDLE;
+            else { g_ring_n = RING_N; for (int i = 0; i < RING_N; i++) g_ring[i].set = sets[i]; VKLOG("pool table ring: %d persistent sets (DM_VK_POOL_RING=0 builds tables as before)", RING_N); } } }
+    if (!g_ring_on || (s && g_ring_on < 2)) return VK_NULL_HANDLE;
+    if (!(poolmask & ((1u << POOL_TEX_SLOTS) - 1)) && !(s && vk_pool_n() > 1 && vk_pool_samp_n() > 1)) return VK_NULL_HANDLE;   // (a list alone takes the ring too where the game has pool tables: the same set serves both)
     uint64_t t0 = tick(), f = mtl_last_fence() + 1, job = nvn_replaying_job(), jp = job ? job : UINT64_MAX, fg = ring_fullgen(), sg = __atomic_load_n(&g_samp_gen, __ATOMIC_ACQUIRE); uint32_t pg = vk_pool_gen();
-    if (g_ring_cur >= 0) { ring_slot *r = &g_ring[g_ring_cur];
-        if (r->valid && r->fence == f && r->fullgen == fg && r->sampgen == sg && r->sampseq == sampseq && r->poolgen == pg && r->tex_base == g_pool_tex_base && r->samp_base == g_pool_samp_base && r->jobpos <= jp && r->dropseq == vk_droplog_seq() && r->firstgen == g_tex_gen_why[1] && !vk_reglog_pending(r->logpos, jp)) {
-            g_ring_hits++; g_ring_ns += tick() - t0; return r->set; } }
+    if (g_ring_cur >= 0) for (int q = 0; q < g_ring_n; q++) { int i = (g_ring_cur + q) % g_ring_n; ring_slot *r = &g_ring[i];
+        if ((s && (r->tblh != tblh || r->tbln != n || !r->tblw)) || !ring_current(r, f, fg, sg, sampseq, pg, jp)) continue;
+        g_ring_cur = i; g_ring_hits++; g_ring_ns += tick() - t0; return r->set; }
     // a set the GPU is done with and the recording command buffer does not hold: the most recently written one (fewest IDs to take again)
     uint64_t done = vk_fence_done(); int pick = -1;
-    for (int i = 0; i < RING_N; i++) { ring_slot *r = &g_ring[i]; if (r->fence > done || r->fence == f) continue;
+    for (int i = 0; i < g_ring_n; i++) { ring_slot *r = &g_ring[i]; if (r->fence > done || r->fence == f) continue;
         if (pick < 0 || (r->valid && (!g_ring[pick].valid || r->logpos > g_ring[pick].logpos))) pick = i; }
+    if (pick < 0 && s && g_ring_n < RING_MAX && vk_alloc_sets_owned(vk_tbl_dsl(), 1, &g_ring[g_ring_n].set)) { pick = g_ring_n++; }
     if (pick < 0) { g_ring_none++; return VK_NULL_HANDLE; }
     ring_slot *r = &g_ring[pick]; const int NP = vk_pool_n(), NS = vk_pool_samp_n(); const unsigned kinds = vk_pool_kinds();
     static VkDescriptorImageInfo *dd; static VkWriteDescriptorSet *ww; static int *tids;
     if (!dd) { dd = calloc((size_t)POOL_TEX_SLOTS * NP + NS + (size_t)(RING_TIDS + RING_RETRY) * POOL_TEX_SLOTS, sizeof *dd); ww = calloc((size_t)(RING_TIDS + RING_RETRY + RING_DROPS) * POOL_TEX_SLOTS + 8, sizeof *ww); tids = calloc(RING_TIDS + RING_DROPS, sizeof *tids); }
+    static VkDescriptorImageInfo *lii; VkWriteDescriptorSet lw[TBL_SLOTS]; int nlw = 0;
+    if (s || !r->tblw) {   // the list first: a first use it makes is then part of what the pool entries below are written after. A set without a list still gets the dummies once
+        uint32_t N = (uint32_t)vk_tbl_n(), upto = !r->tblw ? N : n > r->tbln ? n : r->tbln;
+        if (N) { if (!lii) lii = calloc((size_t)TBL_SLOTS * N, sizeof *lii); nlw = tbl_slots_fill(st, s, words, n, upto, r->set, lii, lw); }
+        r->tblh = tblh; r->tbln = n; r->tblw = N ? N : 1; fg = ring_fullgen(); sg = __atomic_load_n(&g_samp_gen, __ATOMIC_ACQUIRE);
+    } else r->tblh = ~0ull;   // (the list left in it may name textures that are gone: nobody takes this set for it; tbln still says how far the entries reach)
     int full = !r->valid || r->fullgen != fg || r->tex_base != g_pool_tex_base || r->samp_base != g_pool_samp_base || r->jobpos > jp || r->nimg > 8u * (size_t)NP;
     int lazy_n = 0; uint64_t lazy_b = 0; uint32_t nw = 0; uint64_t head = vk_reglog_head(), pos = r->logpos; int ntid = 0;
     if (!full) { pos = vk_reglog_take(r->logpos, jp, tids, RING_TIDS, &ntid); if (pos == UINT64_MAX || (ntid == RING_TIDS && vk_reglog_pending(pos, jp))) full = 1; }
@@ -3453,22 +3471,44 @@ static VkDescriptorSet tbl_ring(int st, unsigned poolmask) {
         for (int k = 1; k < NS; k++) { VkSampler sm = k < hw && !(g_pdum_kinds & 16) ? vk_samp_by_id(g_pool_samp_base + k) : VK_NULL_HANDLE; d[k] = (VkDescriptorImageInfo){sm ? sm : vk_dummy_sampler(), VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL}; }
         ww[nw++] = (VkWriteDescriptorSet){VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, r->set, POOL_SAMP_B, 0, (uint32_t)NS, VK_DESCRIPTOR_TYPE_SAMPLER, d, NULL, NULL}; }
     if (nw) vkUpdateDescriptorSets(V.dev, nw, ww, 0, NULL);
+    if (nlw) vkUpdateDescriptorSets(V.dev, (uint32_t)nlw, lw, 0, NULL);
     r->valid = 1; r->fullgen = fg; r->sampgen = sg; r->sampseq = sampseq; r->poolgen = pg; r->tex_base = g_pool_tex_base; r->samp_base = g_pool_samp_base; r->jobpos = jp; r->logpos = pos; r->fence = f; r->dropseq = dseq; r->firstgen = fu;
     // (the list is for the drop log alone: full rewrites drop it, and a view drop or orphan forces one before a freed image could be reached. Nothing reads an image's last_use here)
     g_ring_cur = pick; g_ring_ns += tick() - t0;
     return r->set;
 }
+// The table slots of a set 0 from a handle list: the first upto entries of every slot (those from n on: the dummy). s: the shader that reads it (NULL: n is 0). Returns the writes added to w
+static int tbl_slots_fill(int st, const vkshader_t *s, const uint32_t *words, uint32_t n, uint32_t upto, VkDescriptorSet set, VkDescriptorImageInfo *ii, VkWriteDescriptorSet *w) {
+    const uint32_t N = (uint32_t)vk_tbl_n(); int nw = 0; if (upto > N) upto = N; if (!upto) return 0;
+    for (int slot = 0; slot < TBL_SLOTS; slot++) {
+        const dmsv_bind *b = NULL; if (s) for (int i = 0; i < s->nbind && i < 96; i++) if (s->tbl[i] == 1 + slot) b = &s->b[i];
+        dmsv_bind vb = b ? *b : (dmsv_bind){.kind = RK_TEX_UBO, .desc = RD_SAMPLED, .dim = (uint8_t)(slot == 2 ? 3 : 1), .flags = (uint8_t)(slot == 1 ? 1 : 0), .samp = RS_TEX, .reg = (int16_t)(s ? s->tbl_reg : -1), .off = s ? s->tbl_off : -1};
+        VkDescriptorImageInfo dummy = {vk_dummy_sampler(), vk_dummy_view(vb.dim, vb.flags & 1, 0, 0, 0), VK_IMAGE_LAYOUT_GENERAL}, *d = ii + (size_t)slot * N;
+        for (uint32_t k = 0; k < n && k < upto; k++) {
+            uint64_t hh = mem_handle(words[2 * k]); int tid = (int)(hh & 0xfffff); const view_t *v = NULL; const tex_t *t = NULL; int fits = 0;
+            if (tid && vk_tex_by_id(tid, &v, &t) && t) { int target = v && v->set_target ? v->target : t->d.target;
+                fits = vb.dim == 3 ? (t->d.width == t->d.height && (target == 8 || target == 9 || (target == 4 && t->d.depth >= 6))) : (target == 1 || target == 4 || target == 8 || target == 9);
+                if (fits && view_num(t, v)) fits = 0; }   // (the arrays declare floating-point texels)
+            if (fits) { tex_desc_for(st, &vb, hh, &d[k], 0); if (!d[k].imageView) d[k] = dummy; } else d[k] = dummy;
+        }
+        for (uint32_t k = n; k < upto; k++) d[k] = dummy;
+        w[nw++] = (VkWriteDescriptorSet){VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, set, (uint32_t)slot, 0, upto, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, d, NULL, NULL};
+    }
+    return nw;
+}
 static VkDescriptorSet tbl_set(int st, vkshader_t *s, unsigned poolmask) {   // poolmask: kinds used by ALL active raster stages, bit 0..3 images and bit 4 samplers
     uint64_t t0 = tick(); const int N = vk_tbl_n(), NP = vk_pool_n(), NS = vk_pool_samp_n(); const int ntbl = s && s->ntbl;
     static uint32_t words[2 * 65536 / 8]; static VkDescriptorImageInfo *ii;   // the handles read (8 bytes each), and TBL_SLOTS x N + POOL_TEX_SLOTS x NP + NS descriptors
     const p_bind_buf *u = ntbl && s->tbl_reg >= 0 && s->tbl_reg < 16 ? &S.ubo[st][s->tbl_reg] : NULL; uint32_t n = 0;
-    if (!ntbl && poolmask && !g_x_nosetc && !(g_x_nosetc_bits & 8) && !g_var_now) { VkDescriptorSet rs = tbl_ring(st, poolmask); if (rs) { g_ns_tbl += tick() - t0; g_tbl_binds++; return rs; } }
     if (u && u->addr && s->tbl_off >= 0) { uint64_t a = u->addr + (uint64_t)s->tbl_off, size = u->size ? u->size : 65536; if (size > 65536) size = 65536;
         vkpool_t *p = vk_pool_peek(a, 8);
         if (p && size > (uint64_t)s->tbl_off) { uint64_t bytes = size - (uint64_t)s->tbl_off; if (a + bytes > p->end) bytes = p->end > a ? p->end - a : 0;
             n = (uint32_t)(bytes / 8); if (n > (uint32_t)N) n = (uint32_t)N; if (n) vk_ubd_read(a, (uint64_t)n * 8, (uint8_t *)words);
             if (bytes > g_tbl_max_bytes || n > g_tbl_max_n) { g_tbl_max_bytes = bytes > g_tbl_max_bytes ? (uint32_t)bytes : g_tbl_max_bytes; g_tbl_max_n = n > g_tbl_max_n ? n : g_tbl_max_n;
                 static int nl; if (nl++ < 12) VKLOG("texture table: stage %d uniform buffer %d +%d bound with %llu bytes: %u handles read (table length %d)", st, s->tbl_reg, s->tbl_off, (unsigned long long)size, n, N); } } }
+    if ((poolmask || ntbl) && !g_x_nosetc && !(g_x_nosetc_bits & 8) && !g_var_now) {
+        uint64_t th = 0xcbf29ce484222325ull ^ (uint64_t)n; for (uint32_t k = 0; k < n; k++) th = (th ^ words[2 * k]) * 0x100000001b3ull;
+        VkDescriptorSet rs = tbl_ring(st, poolmask, ntbl ? s : NULL, words, n, ntbl ? th : 0); if (rs) { g_ns_tbl += tick() - t0; g_tbl_binds++; return rs; } }
     // Pool bindings do not change registry generations: the bases and the pool kinds are part of the identity. The handle-table slots are not: every slot of a set is filled
     // from its handles (the shader's binding where it has one, the slot's own kind otherwise), so any shader reading the same handles takes the same set. With the slots
     // the shader used in the identity (8569eeb7b: slots it did not use were left dummies), Nintendo Switch 2 Welcome Tour's ~420 table shaders, which read 1-3 slots of
@@ -3558,20 +3598,7 @@ static VkDescriptorSet tbl_set(int st, vkshader_t *s, unsigned poolmask) {   // 
         if ((poolmask & ((1u << POOL_TEX_SLOTS) - 1)) && vk_tex_id_max() - g_pool_tex_base >= NP) VKRED_ONCE(101, "texture pool table: a texture ID (%d) is registered past the table's %d entries: reads of it take the last entry (DM_VK_POOL_N raises the length)", vk_tex_id_max() - g_pool_tex_base, NP);
         if ((poolmask & (1u << POOL_TEX_SLOTS)) && vk_samp_id_max() - g_pool_samp_base >= NS) VKRED_ONCE(102, "sampler pool table: a sampler ID (%d) is registered past the table's %d entries", vk_samp_id_max() - g_pool_samp_base, NS);
     }
-    for (int slot = 0; slot < TBL_SLOTS && ntbl; slot++) {
-        const dmsv_bind *b = NULL; for (int i = 0; i < s->nbind && i < 96; i++) if (s->tbl[i] == 1 + slot) b = &s->b[i];
-        dmsv_bind vb = b ? *b : (dmsv_bind){.kind = RK_TEX_UBO, .desc = RD_SAMPLED, .dim = (uint8_t)(slot == 2 ? 3 : 1), .flags = (uint8_t)(slot == 1 ? 1 : 0), .samp = RS_TEX, .reg = (int16_t)s->tbl_reg, .off = s->tbl_off};
-        VkDescriptorImageInfo dummy = {vk_dummy_sampler(), vk_dummy_view(vb.dim, vb.flags & 1, 0, 0, 0), VK_IMAGE_LAYOUT_GENERAL}, *d = ii + (size_t)slot * (size_t)N;
-        for (uint32_t k = 0; k < n; k++) {
-            uint64_t hh = mem_handle(words[2 * k]); int tid = (int)(hh & 0xfffff); const view_t *v = NULL; const tex_t *t = NULL; int fits = 0;
-            if (tid && vk_tex_by_id(tid, &v, &t) && t) { int target = v && v->set_target ? v->target : t->d.target;
-                fits = vb.dim == 3 ? (t->d.width == t->d.height && (target == 8 || target == 9 || (target == 4 && t->d.depth >= 6))) : (target == 1 || target == 4 || target == 8 || target == 9);
-                if (fits && view_num(t, v)) fits = 0; }   // (the arrays declare floating-point texels)
-            if (fits) { tex_desc_for(st, &vb, hh, &d[k], 0); if (!d[k].imageView) d[k] = dummy; } else d[k] = dummy;
-        }
-        for (uint32_t k = n; k < (uint32_t)N; k++) d[k] = dummy;
-        w[nwr++] = (VkWriteDescriptorSet){VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, set, (uint32_t)slot, 0, (uint32_t)N, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, d, NULL, NULL};
-    }
+    if (ntbl) nwr += (uint32_t)tbl_slots_fill(st, s, words, n, (uint32_t)N, set, ii, w + nwr);
     if (nwr) vkUpdateDescriptorSets(V.dev, nwr, w, 0, NULL);
     if (persistent) tbl_persist_save(&persistent_key, set, &sources);
     tbl_sources_free(&sources); g_tbl_full_ns += tick() - build_start;

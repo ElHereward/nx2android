@@ -16,12 +16,16 @@ def function(source, name):
     return source[start:source.index("\n}\n", start) + 3]
 
 
+def slots_fill(source):   # (its definition: the ring's section declares it first)
+    return function(source, "static int tbl_slots_fill(int st, const vkshader_t *s, const uint32_t *words, uint32_t n, uint32_t upto, VkDescriptorSet set, VkDescriptorImageInfo *ii, VkWriteDescriptorSet *w) {")
+
+
 def fixture(source):
     header = (ROOT / "nxnative/dm/android/gfx_vk.h").read_text(encoding='utf-8')
     defs = header[header.index("enum { RK_SUPPORT"):header.index("_Static_assert(sizeof(dmsv_bind)")]
     start = source.index("static struct { uint64_t h, epoch, tex, samp;")
     cache = source[start:source.index("// ---------------- the pool tables' ring", start)]
-    cache += "\nstatic VkDescriptorSet tbl_ring(int st,unsigned mask){(void)st;(void)mask;return VK_NULL_HANDLE;}\n"
+    cache += "\nstatic VkDescriptorSet tbl_ring(int st,unsigned mask,const vkshader_t*s,const uint32_t*w,uint32_t n,uint64_t h){(void)st;(void)mask;(void)s;(void)w;(void)n;(void)h;return VK_NULL_HANDLE;}\n"
     cache += "static void pool_prefetch(void){}\n"   # (prepare_draw's once-a-present prefetch of pool images: DM_VK_POOL_PREFETCH, off here)
     kinds = function(source, "static unsigned tbl_kinds(") if "static unsigned tbl_kinds(" in source else ""
     draw = function(source, "static int prepare_draw(")
@@ -54,7 +58,7 @@ static struct { p_bind_buf ubo[6][16]; vkshader_t *sh[6]; } S;
 static struct {VkDevice dev;} V;
 static uint64_t g_set_epoch=1,g_tex_gen=1,g_samp_gen=1,clock_,allocs;
 static int g_tracing,g_x_nosetc,g_x_nosetc_bits,g_pool_tex_base,g_pool_samp_base,g_var_now,g_fs_buffer_collect;
-static uint64_t g_ring_full,g_ring_patch,g_ring_ids,g_ring_hits,g_ring_none,g_ring_ns;
+static uint64_t g_ring_full,g_ring_patch,g_ring_ids,g_ring_hits,g_ring_none,g_ring_ns;static int g_ring_n;
 static int g_pool_strict,g_pdum_lo=-1,g_pdum_hi,g_pdum_nf;
 static unsigned g_pdum_kinds,g_pdum_f[16];
 uint64_t g_tex_gen_why[4];
@@ -273,7 +277,7 @@ int main(int argc,char **argv){
  return 0;
 }
 """.replace("DEFINITIONS", defs).replace("HELPERS", "\n".join((
-        function(source, "static uint64_t mem_handle("), kinds, cache,
+        function(source, "static uint64_t mem_handle("), kinds, cache, slots_fill(source),
         function(source, "static VkDescriptorSet tbl_set(")))).replace("SELECTION", selection).replace("HAS_KINDS", str(int(bool(kinds))))
 
 
@@ -283,7 +287,7 @@ def ring_fixture(source):
     header = (ROOT / "nxnative/dm/android/gfx_vk.h").read_text(encoding='utf-8')
     defs = header[header.index("enum { RK_SUPPORT"):header.index("_Static_assert(sizeof(dmsv_bind)")]
     start = source.index("// ---------------- the pool tables' ring")
-    ring = source[start:source.index("static VkDescriptorSet tbl_set", start)]
+    ring = source[start:source.index("static VkDescriptorSet tbl_set", start)]   # (tbl_slots_fill with it)
     ring = ring.replace(function(source, "static void pool_prefetch(void) {"), "")   # (the prefetch walks the texture registry, not the ring)
     return r"""
 #include <vulkan/vulkan_core.h>
@@ -295,6 +299,8 @@ def ring_fixture(source):
 #include <string.h>
 DEFS
 enum {TBL_SLOTS=3,POOL_TEX_SLOTS=4,POOL_B0=3,POOL_SAMP_B=7};
+typedef struct {uint64_t key;int ntbl,npool,tbl_reg,tbl_off,nbind,set;uint8_t tbl[96];const dmsv_bind*b;} vkshader_t;
+static int vk_tbl_n(void){return 4;}
 #define H(t,n) ((t)(uintptr_t)(n))
 #define VKLOG(...) ((void)0)
 typedef struct {int set_target,target;} view_t;
@@ -304,8 +310,8 @@ static struct {VkDevice dev;} V;
 static int g_pool_tex_base,g_pool_samp_base,g_pool_strict,g_pdum_lo=-1,g_pdum_hi,g_pdum_nf;
 static unsigned g_pdum_kinds,g_pdum_f[16];
 uint64_t g_tex_gen_why[4],g_samp_gen=2;
-static uint64_t g_ring_full,g_ring_patch,g_ring_ids,g_ring_hits,g_ring_none,g_ring_ns;
-static uint64_t job=1,last_fence=10,done=10,clock_,set_fence[7];
+static uint64_t g_ring_full,g_ring_patch,g_ring_ids,g_ring_hits,g_ring_none,g_ring_ns;static int g_ring_n;
+static uint64_t job=1,last_fence=10,done=10,clock_,set_fence[17];
 uint64_t nvn_replaying_job(void){return job;}
 static uint64_t tick(void){return ++clock_;}
 static uint64_t mtl_last_fence(void){return last_fence;}
@@ -316,7 +322,7 @@ static int vk_pool_samp_n(void){return 4;}
 unsigned vk_pool_kinds(void){return 1;}
 static VkDescriptorSetLayout vk_tbl_dsl(void){return H(VkDescriptorSetLayout,1);}
 int vk_alloc_sets_owned(VkDescriptorSetLayout l,int n,VkDescriptorSet *sets){
- (void)l;assert(n==6);for(int i=0;i<n;i++)sets[i]=H(VkDescriptorSet,i+1);return 1;
+ (void)l;static int made;assert(made?n==1:n==6);for(int i=0;i<n;i++)sets[i]=H(VkDescriptorSet,++made);assert(made<=16);return 1;
 }
 uint64_t vk_reglog_visible_end(uint64_t before){(void)before;return 5;}
 uint64_t vk_reglog_head(void){return 5;}
@@ -332,6 +338,8 @@ static struct {uint64_t id;int refs;uint64_t sampler_seq,texture_seq;} g_registr
 static size_t g_registry_njobs=4;
 SNAPSHOT
 JOBSEQ
+static int nvn_logical_queues_on(void){return g_registry_logical;}
+uint64_t mtl_samp_seq(void){return g_sregs;}
 typedef struct {uint64_t native;} samp_par;
 static samp_par params[3]={{0},{1001},{2001}};
 static const samp_par *samp_at(int sid,uint64_t seq){
@@ -360,24 +368,29 @@ static void drop(const void *im){ // as vk_tex_view_drop_all logs an image whose
 }
 MEMHANDLE
 static void tex_desc_for(int st,const dmsv_bind*b,uint64_t h,VkDescriptorImageInfo*d,int x){
- (void)st;(void)b;(void)x;uint64_t t,s;assert(vk_registry_snapshot(&t,&s));
+ (void)st;(void)b;(void)x;uint64_t t,s;if(!vk_registry_snapshot(&t,&s))t=job;
  *d=(VkDescriptorImageInfo){0,H(VkImageView,10000+t*100+(h&0xfffff)),VK_IMAGE_LAYOUT_GENERAL};
 }
-static VkDescriptorImageInfo captured[7][8][4];
-static unsigned updates,sampler_updates,image_updates;
+static VkDescriptorImageInfo captured[17][8][4];
+static unsigned updates,sampler_updates,image_updates,list_entries;
 static void mock_update(VkDevice dev,uint32_t n,const VkWriteDescriptorSet*w,uint32_t nc,const VkCopyDescriptorSet*c){
  (void)dev;(void)nc;(void)c;updates++;
  for(unsigned i=0;i<n;i++){
-  uintptr_t id=(uintptr_t)w[i].dstSet;assert(id>0&&id<=6);
+  uintptr_t id=(uintptr_t)w[i].dstSet;assert(id>0&&id<=16);
   assert(set_fence[id]<=done); // Never mutate a pending or recording draw's set.
   assert(w[i].dstBinding<8&&w[i].dstArrayElement+w[i].descriptorCount<=4);
   memcpy(&captured[id][w[i].dstBinding][w[i].dstArrayElement],w[i].pImageInfo,w[i].descriptorCount*sizeof(VkDescriptorImageInfo));
-  if(w[i].dstBinding==7)sampler_updates++;else image_updates++;
+  if(w[i].dstBinding==7)sampler_updates++;else if(w[i].dstBinding>=3)image_updates++;else list_entries+=w[i].descriptorCount;
  }
 }
 #define vkUpdateDescriptorSets mock_update
 RING
-static VkDescriptorSet take(void){VkDescriptorSet s=tbl_ring(0,17);if(s)set_fence[(uintptr_t)s]=last_fence+1;return s;}
+static VkDescriptorSet take(void){VkDescriptorSet s=tbl_ring(0,17,NULL,NULL,0,0);if(s)set_fence[(uintptr_t)s]=last_fence+1;return s;}
+static const dmsv_bind lbind={.kind=RK_TEX_UBO,.desc=RD_SAMPLED,.dim=1,.samp=RS_TEX,.reg=0};
+static const vkshader_t lshader={.ntbl=1,.nbind=1,.tbl={1},.b=&lbind};
+static VkDescriptorSet list(uint32_t id,uint32_t n){ // a draw whose shader reads a list of n handles, all of them texture id
+ uint32_t w[8];for(uint32_t i=0;i<n;i++)w[2*i]=id;VkDescriptorSet s=tbl_ring(0,17,&lshader,w,n,id*100+n);if(s)set_fence[(uintptr_t)s]=last_fence+1;return s;}
+static uintptr_t entry(VkDescriptorSet s,int k){return(uintptr_t)captured[(uintptr_t)s][0][k].imageView;}
 static uintptr_t sampler(VkDescriptorSet s){return(uintptr_t)captured[(uintptr_t)s][7][1].sampler;}
 static uintptr_t img(VkDescriptorSet s){return(uintptr_t)captured[(uintptr_t)s][3][1].imageView;}
 static void next(uint64_t nextjob){done=++last_fence;job=nextjob;}
@@ -419,11 +432,36 @@ int main(int argc,char **argv){
   drop(&image);next(1);assert(take()==a&&g_ring_full==fulls&&g_ring_patch==patches+1&&image_updates>iu);
   for(int i=0;i<=DROPLOG_N;i++)drop(&image);
   next(1);assert(take()==a&&g_ring_full==fulls+1);
+ }else if(mode==10){
+  // Every list of a submission has a set of its own, with the pool tables beside it; the same list again is a hit.
+  VkDescriptorSet a=list(1,3),b=list(2,2);unsigned u=updates;assert(a!=b&&list(1,3)==a&&list(2,2)==b&&updates==u);
+  assert(entry(a,0)==10101&&entry(a,2)==10101&&entry(a,3)==999&&entry(b,1)==10102&&entry(b,2)==999&&img(a)==10101&&img(b)==10101);
+  VkDescriptorSet c=take();assert(c==a||c==b); // a draw without a list takes either: it reads none of it
+  // Completed: the pool part is patched, not written whole again, and only the entries a list reached are written.
+  assert(tbl_ring(0,0,&lshader,(uint32_t[]){1,0,1,0,1,0},3,103)==a&&!tbl_ring(0,16,NULL,NULL,0,0)); // a list alone: the same set
+  unsigned fulls=g_ring_full;list_entries=0;next(1);assert(list(3,1)&&g_ring_full==fulls&&list_entries<=3*3);
+ }else if(mode==11){
+  // Pending lists make the ring grow to its limit, then fall back; a completed set serves again and nothing pending is written (mock_update).
+  VkDescriptorSet a=list(1,1);for(int i=1;i<16;i++){last_fence++;assert(list(1,1));}
+  last_fence++;assert(!list(1,1)&&g_ring_n==RING_MAX);done=11;assert(list(2,1)==a&&entry(a,0)==10102);
+ }else if(mode==12){
+  // An image of the list went: the set is not taken again as it is, in the same submission either.
+  VkDescriptorSet a=list(1,2);drop(&image);VkDescriptorSet b=list(1,2);assert(b&&a!=b&&entry(b,0)==10101);
+ }else if(mode==13){
+  // A set patched for a draw without a list is not taken for the list it still holds: that list's textures may have gone meanwhile.
+  VkDescriptorSet a=list(1,2);next(1);assert(take()==a);assert(list(1,2)!=a);
+ }else if(mode==14){
+  // The plain replay thread: a job without a snapshot takes the ring too, and its samplers are the newest ones.
+  g_registry_logical=0;g_sregs=1;VkDescriptorSet a=take();assert(a&&sampler(a)==1002&&take()==a);
+  g_sregs=2;g_samp_gen++;VkDescriptorSet b=take();assert(b&&b!=a&&sampler(b)==2002);
+  next(2);assert(take()&&g_ring_full==2&&g_ring_patch==1);
+ }else if(mode==15){
+  g_registry_njobs=0;assert(!take()); // a logical job that is not pinned: refused
  }else if(mode==8){
   VkDescriptorSet a=take();next(4);assert(take()==a&&sampler(a)==1002);
   assert(sampler_updates==1&&g_ring_patch==1);
  }
- for(int i=0;i<RING_N;i++){free(g_ring[i].img);free(g_ring[i].pend);}
+ for(int i=0;i<RING_MAX;i++){free(g_ring[i].img);free(g_ring[i].pend);}
  return 0;
 }
 """.replace("DEFS", defs).replace("SNAPSHOT", function(tex, "int vk_registry_snapshot(")).replace(
@@ -482,10 +520,15 @@ class PoolTables(unittest.TestCase):
                                 str(c), "-o", str(exe)], check=True)
                 return exe
             exe = compile_one(source, "candidate")
-            for mode in range(10):
+            for mode in range(16):
                 subprocess.run([str(exe), str(mode)], check=True, timeout=15)
+            # A set reused without a list that keeps the key of the list it held.
+            stale = source.replace("} else r->tblh = ~0ull;", "}")
+            self.assertNotEqual(stale, source)
+            old = compile_one(stale, "stale-list-key")
+            self.assertNotEqual(subprocess.run([str(old), "13"], capture_output=True, timeout=15).returncode, 0)
             # Recreate the previous global-generation-only hit/update predicates.
-            previous = source.replace(" && r->sampseq == sampseq", "").replace(
+            previous = source.replace(" && r->sampseq == sampseq", " && sampseq != ~0ull").replace(
                 " || r->sampseq != sampseq", "")
             self.assertNotEqual(previous, source)
             old = compile_one(previous, "global-generation-only")
