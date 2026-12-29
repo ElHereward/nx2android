@@ -37,7 +37,7 @@ Read in this order:
 | Switch 2 games: cheaper thread wakes | `perf/thread-wake` | Thor: 4.7 % less CPU time in Pokopia outdoors, picture and recorded sound right; the power not measured |
 | Fire Emblem Fortune's Weave (Switch 2), with a temporal upscaler, fewer barriers, prepared shader variants, films and the frame rate choice in the engine | `feat/fortunes-weave-android` and the nine branches merged before it | Thor: a new game through the training battle at 30 fps, 60 reached on the first map |
 | Switch 2 games: Fire Emblem's missing lights, light culling 15.5 -> 0.86 ms, 3D resolution changed without a long hold, AMD FSR 1 | `fix/switch2-warp-propagation`, `perf/switch2-warp-votes`, `fix/fortunes-weave-lighting`, `perf/switch2-res-switch-ahead`, `feat/switch2-dlss-res-scale`, `feat/switch2-fsr`, `fix/switch2-pool-whole` | Thor: the first dungeon at 30 fps, Pokopia outdoors at 60, recorded sound right |
-| No on-screen gamepad any more, in both engines: no buttons, sticks, layout editor or themes; the menu button, the pause menu and the game's own touch stay | `feat/no-screen-gamepad` | the tests only, no device yet |
+| No on-screen gamepad any more, in both engines: no buttons, sticks, layout editor or themes; the menu button, the pause menu and the game's own touch stay | `feat/no-screen-gamepad` | Odin 2 Mini: Pokopia walked outdoors at 60 fps with a controller; dragging the menu button, touch in a game and the external display not tried |
 | 42 pull requests to the original project (928-969), 8 closed that had no failing case to show | | see below |
 
 ## To do
