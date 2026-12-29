@@ -18,7 +18,7 @@ STUB = r'''
 #include <stdio.h>
 #define LOG(...) do { if (0) printf(__VA_ARGS__); } while (0)
 enum { OBS_FRAME_CAP = 28, OBS_RES_PARAM = 29 };
-enum { DM_FRAME_CAP_NONE, DM_FRAME_CAP_GAME, DM_FRAME_CAP_PACE, DM_FRAME_CAP_STEP };
+enum { DM_FRAME_CAP_NONE, DM_FRAME_CAP_GAME, DM_FRAME_CAP_PACE, DM_FRAME_CAP_STEP, DM_FRAME_CAP_TARGET };
 enum { DM_RES_PERF, DM_RES_BALANCED, DM_RES_QUALITY, DM_RES_MAX, DM_RES_N };
 enum { DM_RES_P_GPU_PCT = 1, DM_RES_P_MIN_SCALE, DM_RES_P_NDSR_MIN, DM_RES_P_NDSR_MAX, DM_RES_P_N };
 extern int t_gate, t_ms;
@@ -101,12 +101,32 @@ int main(void) {
 '''
 
 
+# A game whose own frame limit the host writes (hle_fpslock.c; Fire Emblem Fortune's Weave): the rate is offered, the limit and the present cap carry it, no period is held
+HARNESS_TARGET = r'''
+#include <assert.h>
+#include <string.h>
+int t_gate = 0, t_ms, engine;
+uint8_t *dm_fps_state;
+int dm_fps_lock_engine(void) { return engine; }
+void gate_obs_set(int id, void (*fn)(uint64_t *, int)) { (void)id; (void)fn; }
+int main(void) {
+    assert(dm_frame_cap_how() == DM_FRAME_CAP_NONE);
+    engine = 1; assert(dm_frame_cap_how() == DM_FRAME_CAP_TARGET);
+    dm_frame_cap_set(30); assert(dm_frame_cap_period(16666667) == 16666667);
+    puts("ok"); return 0;
+}
+'''
+
+
 class FrameCap(unittest.TestCase):
     def test_cap_and_resolution(self):
         self.run_harness(HARNESS)
 
     def test_cap_paced_by_host(self):
         self.run_harness(HARNESS_PACE, DM_FRAME_CAP_MODE='pace')
+
+    def test_cap_in_the_engine_limiter(self):
+        self.run_harness(HARNESS_TARGET)
 
     def run_harness(self, harness, **env):
         cc = shutil.which('cc') or shutil.which('clang')

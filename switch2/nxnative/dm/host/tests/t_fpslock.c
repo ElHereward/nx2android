@@ -7,6 +7,8 @@ static int test_fps_max = 120;
 #define DM_GAME_FPS_MAX test_fps_max
 static int test_high = 120;   // what the frame step's hold allows (hle_nvn.c)
 int nvn_fps_high_now(void) { return test_high; }
+int dm_frame_cap(void) { return 0; }   // hle_framecap.c: no cap from the pause menu
+int dm_frame_cap_how(void) { return DM_FRAME_CAP_NONE; }
 #include "../hle_fpslock.c"
 #include <assert.h>
 #include <math.h>
@@ -60,6 +62,7 @@ static void check(int which) {
     uint8_t object[0x500] = {0};
     float *f = NULL; int32_t *sync = NULL;
     if (which <= 5 && which != 3) g_mod[0].unity_target_fps = 0x4afc868;   // 0 to 5: Unity's targetFrameRate where the rewriter found it (Pokémon Brilliant Diamond 1.3.0); 3: nothing found
+    if (which == 3) strcpy(g_mod[0].build_id, "0123456789abcdef0123456789abcdef");   // (the build above has a row of its own)
     if (which == 6) {
         strcpy(g_mod[0].build_id, "c9a3dd7702075ecd90101f4555389582");
         *(uintptr_t *)(base + 0x1295b3f0) = (uintptr_t)object;
@@ -195,6 +198,9 @@ static void check(int which) {
         assert(*t == 60 && writes == 1);
         dm_fps_lock_tick(); assert(writes == 1);
         *t = 30; dm_fps_lock_tick(); assert(*t == 60 && writes == 2);   // the game sets 30 again where gameplay starts
+        setenv("DM_FPS_TARGET", "30", 1); dm_fps_lock_tick(); assert(*t == 60 && writes == 2);   // no choice in the pause menu: the target of the start stays
+        setenv("DM_FPS_CHOICE", "1", 1); dm_fps_lock_tick(); assert(*t == 30 && writes == 3);   // the pause menu's Frame rate, both ways while the game runs
+        setenv("DM_FPS_TARGET", "60", 1); dm_fps_lock_tick(); assert(*t == 60 && writes == 4);
     } else if (which == 18) assert(*(int32_t *)(object + 0x1dc) == 30 && writes == 1);
     else if (which == 16) assert(*(float *)(object + 0x34) == 30 && *(int32_t *)(object + 0x38) == 30 && writes == 0);
     else if (which == 13) {

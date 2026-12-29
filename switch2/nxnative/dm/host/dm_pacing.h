@@ -3,10 +3,17 @@
 // writes (hle_fpslock.c), the present interval (hle_nvn.c), presents and the window's rate vote (gfx_vk_present.c), the adaptive governor (perf_android.c).
 // They ask this module what to do, and dm_pacing_log() writes the whole policy as one log line. docs/ARCHITECTURE.md, Frame pacing.
 #pragma once
+#include <stdlib.h>
 
 // The frame-rate target: 0 (the game's own limit), 30 or 60. The profile's fps_target, DM_FPS_TARGET over it; another value is logged and gives 0.
 // *src (when not NULL) names where it came from, for logs.
 int dm_pacing_target(const char **src);
+// The player's choice in the pause menu (DM_FPS_CHOICE=1: its Frame rate row sets DM_FPS_TARGET while the game runs), 30 or 60; 0 = the game has no such row.
+// In the header: the engine limiter (hle_fpslock.c) and the present cap (hle_nvn.c) ask at every frame, and their unit tests are built without dm_pacing.c
+static inline int dm_pacing_choice(void) {
+    const char *c = getenv("DM_FPS_CHOICE"), *t = getenv("DM_FPS_TARGET"); int v = c && c[0] == '1' && t ? atoi(t) : 0;
+    return v == 30 || v == 60 ? v : 0;
+}
 // The 30 fps ceiling the profile keeps (fps_ceiling), DM_FPS_CEILING over it (porter --fps60 writes 0). 30 or 0. With DM_FPS_CHOICE=1 the pause menu's
 // Frame rate row lifts it at 60 (DM_FPS_TARGET) and puts it back at 30 while the game runs, so callers ask each time
 int dm_pacing_ceiling(void);

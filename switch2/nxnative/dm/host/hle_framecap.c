@@ -10,6 +10,8 @@
 // 30 fps ones under the cap).
 // A game whose main has frame step stubs (patch_nso.py FRAME_STEP) steps by the vsyncs the host holds each frame: the cap sets the shortest hold (hle_nvn.c fps_step_cap),
 // 30 = two vsyncs, and game time stays real time (DM_FRAME_CAP_STEP).
+// A game whose own frame limit the host writes (hle_fpslock.c: Fire Emblem Fortune's Weave's target frame rate) steps by that limit: the pause menu's 30 or 60 is written there and
+// is the present cap too (dm_pacing_choice; DM_FRAME_CAP_TARGET).
 // None of them: the cap is not offered (the menu says so) - nothing is changed.
 #include "dm.h"
 #include "hle.h"
@@ -20,11 +22,13 @@
 static _Atomic int g_cap;   // 0 off, else fps (60, 30)
 static int g_pace = -1;
 __attribute__((weak)) int dm_fps_lock_imported(void) { return 0; }   // hle_fpslock.c
+__attribute__((weak)) int dm_fps_lock_engine(void) { return 0; }
 int dm_frame_cap_how(void) {
     if (gate_obs_present(OBS_FRAME_CAP)) return DM_FRAME_CAP_GAME;
     if (dm_fps_state) { float t; memcpy(&t, dm_fps_state, sizeof t); if (t > 0) return DM_FRAME_CAP_STEP; }   // (target 0: the stubs run the game's own code)
     if (g_pace < 0) { const char *e = getenv("DM_FRAME_CAP_MODE"); g_pace = e && !strcmp(e, "pace"); }
-    return g_pace || dm_fps_lock_imported() ? DM_FRAME_CAP_PACE : DM_FRAME_CAP_NONE;
+    if (g_pace || dm_fps_lock_imported()) return DM_FRAME_CAP_PACE;
+    return dm_fps_lock_engine() ? DM_FRAME_CAP_TARGET : DM_FRAME_CAP_NONE;
 }
 int dm_frame_cap(void) { return atomic_load(&g_cap); }
 static _Atomic uint64_t g_seen, g_raised;   // the controller's readings, and those the cap lengthened (since the cap was last set)
