@@ -79,6 +79,19 @@ run: $(B)/t_net_eventfd $(B)/t_language $(B)/t_motion $(B)/t_heap_size $(B)/t_to
 	$(B)/t_nro
 	$(B)/t_symbols
 run: $(B)/t_nro
+# The thread tests again with threads that sleep on a word of their own, as on Android (hle_thread.c HAVE_PARK)
+PARK_T = t_sync_wait_park t_preempt_park t_pause_park t_condvar_park t_park
+PARK_SRC = t_park_stub.c t_condvar_stub.c
+run: $(PARK_T:%=$(B)/%)
+$(B)/t_%_park: t_%.c $(PARK_SRC) ../hle_thread.c ../dm.h $(GAME_H) | $(B)
+	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -DDM_TEST_PARK $(if $(filter pause,$*),-DDM_TEST_MODULE_OF) -I.. $(GINC) -o $@ $< $(PARK_SRC)
+$(B)/t_condvar_park: t_condvar.c $(PARK_SRC) ../hle_thread.c ../dm.h $(GAME_H) | $(B)
+	$(CLANG) -O1 -Wno-unused-function -DDM_TEST_PARK -DDM_TEST_HOOKS $(UCTX) -I.. $(GINC) -o $@ t_condvar.c $(PARK_SRC) ../hle_thread.c
+$(B)/t_park: t_park.c $(PARK_SRC) ../hle_thread.c ../dm.h $(GAME_H) | $(B)
+	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -DDM_TEST_PARK -I.. $(GINC) -o $@ t_park.c $(PARK_SRC)
+.PHONY: park
+park: $(PARK_T:%=$(B)/%)
+	for t in $(PARK_T); do $(B)/$$t || exit 1; done; T_SPIN=1 $(B)/t_park
 run: $(B)/t_sync_wait
 $(B)/t_sync_wait: t_sync_wait.c t_condvar_stub.c ../hle_thread.c ../dm.h $(GAME_H) | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -I.. $(GINC) -o $@ t_sync_wait.c t_condvar_stub.c
