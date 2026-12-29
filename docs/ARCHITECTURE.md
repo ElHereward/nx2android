@@ -432,6 +432,9 @@ A Switch 2 game (title ID `04…`) needs another graphics interface (NVN2), othe
   a texture read does not ask for the texture's render scale, which is always 1 here. Bindings and reflection stay. A module that cannot be
   rewritten stays as it was, with a `[RED]` line. Measured outdoors in Pokémon Pokopia on an Adreno 740: 12.9 → 12.0 ms of GPU time a frame. `android_spv_rewrite 0` in `game.tsv` turns it off;
   `spv_rewrite.py <bundle> <out> --tool <dmsh_spv.dll>` does it to a finished bundle. The Switch engine does not have it.
+- **Votes on a wide warp** (`third_party/ryujinx/.../Optimizations/WarpVotes.cs`): NVIDIA's warp has 32 lanes, Adreno's subgroup up to 128, so one vote costs four ballots and a
+  choice. Votes on the bits of one word, as a light culling shader asks for one light after another, become one clustered OR of that word. A vote stays where every lane reaches it
+  (`AstOptimizer`): moved into a branch it asked only the lanes in there and lost lights.
 - **DLSS** (`dm/android/dlss_vk.c`, `shaders/dlss_temporal.comp`): a game that asks NVN2 for DLSS gets a temporal upscaler of the host's own, which gathers the shifted frames
   into the larger picture by the game's motion vectors. On by default where a game asks (`DM_VK_DLSS=0`: a plain enlargement). With such a game the 3D resolution acts on
   the evaluation's input only: the scene is drawn smaller still, the upscaler gathers the full picture from it, and what the game draws after it (effects, text, menus) keeps its size.

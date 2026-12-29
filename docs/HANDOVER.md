@@ -36,6 +36,7 @@ Read in this order:
 | Switch 2 games: x18 stays in the register on Android | `perf/x18-direct` | Odin 2 Mini: Pokopia outdoors 286 to 289 % CPU instead of 296 to 299 %, picture and recorded sound right |
 | Switch 2 games: cheaper thread wakes | `perf/thread-wake` | Thor: 4.7 % less CPU time in Pokopia outdoors, picture and recorded sound right; the power not measured |
 | Fire Emblem Fortune's Weave (Switch 2), with a temporal upscaler, fewer barriers, prepared shader variants, films and the frame rate choice in the engine | `feat/fortunes-weave-android` and the nine branches merged before it | Thor: a new game through the training battle at 30 fps, 60 reached on the first map |
+| Switch 2 games: Fire Emblem's missing lights, light culling 15.5 -> 0.86 ms, 3D resolution changed without a long hold, AMD FSR 1 | `fix/switch2-warp-propagation`, `perf/switch2-warp-votes`, `fix/fortunes-weave-lighting`, `perf/switch2-res-switch-ahead`, `feat/switch2-dlss-res-scale`, `feat/switch2-fsr`, `fix/switch2-pool-whole` | Thor: the first dungeon at 30 fps, Pokopia outdoors at 60, recorded sound right |
 | 42 pull requests to the original project (928-969), 8 closed that had no failing case to show | | see below |
 
 ## To do
