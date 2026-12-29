@@ -161,7 +161,7 @@ static spv_ids spv_op_ids(const uint32_t *x, uint32_t n) {
 }
 static int spv_known_op(uint32_t op) {   // the function's instructions: every operand an id, or listed above
     return op == 12 || (op >= 54 && op <= 57) || op == 59 || op == 61 || op == 62 || op == 65 || (op >= 79 && op <= 81) || op == 88 || op == 96 || op == 100 || op == 103 ||
-           (op >= 109 && op <= 112) || op == 124 || (op >= 126 && op <= 148) || (op >= 154 && op <= 191) || op == 245 || (op >= 246 && op <= 250) || op == 253 || op == 254;
+           (op >= 109 && op <= 112) || op == 124 || op == 207 || op == 208 || (op >= 126 && op <= 148) || (op >= 154 && op <= 191) || op == 245 || (op >= 246 && op <= 250) || op == 253 || op == 254;
 }
 uint32_t *spv_upscale(const uint32_t *w, uint32_t nw, const uint32_t *lib, uint32_t nl, float sharp, float lin, uint32_t *onw);
 uint32_t *spv_upscale(const uint32_t *w, uint32_t nw, const uint32_t *lib, uint32_t nl, float sharp, float lin, uint32_t *onw) {
