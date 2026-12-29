@@ -1,0 +1,67 @@
+#version 450
+// Android port: the stand-in for an NVN2 DLSS evaluation (dlss_vk.c). The game renders small, moves its camera by a part of a pixel every frame and hands over colour, depth and motion
+// vectors; this gathers the frames into a picture of the output's size, as a temporal upscaler does. Written for this port:
+//   - the current frame at an output pixel: the six input texels around it, weighted by their distance to the pixel (the texel's place without the camera's shift)
+//   - the history: the last picture at the place the pixel came from (the motion of the nearest of four depths, so an edge moves with what is in front), by five bilinear reads of a
+//     Catmull-Rom filter, held inside the spread of those colours (YCoCg), so what was uncovered or changed does not leave a trail
+//   - the mix: each counts by the weight gathered so far (the history's alpha) against how near a texel of this frame lies; a history from outside the picture counts nothing
+// mediump: 16-bit arithmetic for colours and weights, which Adreno does two at a time; places in the picture stay 32-bit
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 0) uniform sampler2D t_color;
+layout(set = 0, binding = 1) uniform sampler2D t_depth;
+layout(set = 0, binding = 2) uniform sampler2D t_motion;
+layout(set = 0, binding = 3) uniform sampler2D t_hist;
+layout(set = 0, binding = 4, rgba16f) writeonly uniform image2D o_new;
+layout(push_constant) uniform PC {
+    vec2 in_size, out_size, jitter, mv;      // sizes in texels; the camera's shift and the motion's scale in input texels
+    ivec2 base_c, base_d, base_m;            // the rectangles' corners in their textures
+    float keep;                              // 0: no history (a cut, a new network)
+    float depth_sign;                        // 1: a larger depth is nearer (inverted), -1: a smaller one is
+} pc;
+
+mediump vec3 enc(mediump vec3 c) { return vec3(dot(c, vec3(0.25, 0.5, 0.25)), 0.5 * (c.r - c.b), dot(c, vec3(-0.25, 0.5, -0.25))); }
+mediump vec3 dec(mediump vec3 c) { mediump float t = c.x - c.z; return vec3(t + c.y, c.x + c.z, t - c.y); }
+
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(p, ivec2(pc.out_size)))) return;
+    vec2 uv = (vec2(p) + 0.5) / pc.out_size, at = uv * pc.in_size + pc.jitter;
+    ivec2 c = ivec2(floor(at)), hi = ivec2(pc.in_size) - 1;
+    vec2 f = at - vec2(c) - 0.5;             // the pixel's place from the centre texel
+    // the current frame
+    mediump vec3 sum = vec3(0.0), m1 = vec3(0.0), m2 = vec3(0.0), lo = vec3(1e4), top = vec3(-1e4); mediump float ws = 0.0, near = 0.0;
+    ivec2 k6[6] = ivec2[6](ivec2(0), ivec2(-1, 0), ivec2(1, 0), ivec2(0, -1), ivec2(0, 1), ivec2(f.x < 0.0 ? -1 : 1, f.y < 0.0 ? -1 : 1));   // the three far corners weigh next to nothing
+    for (int i = 0; i < 6; i++) {
+        mediump vec3 s = enc(texelFetch(t_color, pc.base_c + clamp(c + k6[i], ivec2(0), hi), 0).rgb);
+        vec2 d = vec2(k6[i]) - f; mediump float w = exp(-2.3 * dot(d, d));
+        sum += s * w; ws += w; m1 += s; m2 += s * s; lo = min(lo, s); top = max(top, s); near = max(near, w);
+    }
+    mediump vec3 cur = sum / ws; m1 /= 6.0; m2 = sqrt(max(m2 / 6.0 - m1 * m1, vec3(0.0)));
+    // the motion of what is in front
+    vec2 dt = 1.0 / vec2(textureSize(t_depth, 0)); vec4 dd = textureGather(t_depth, (vec2(pc.base_d + clamp(ivec2(floor(at - 0.5)), ivec2(0), hi - 1)) + 1.0) * dt, 0) * pc.depth_sign;
+    ivec2 g0 = clamp(ivec2(floor(at - 0.5)), ivec2(0), hi - 1), best = g0 + ivec2(0, 1); float bd = dd.x;   // (gather's order: below left, below right, right, the corner itself)
+    if (dd.y > bd) { bd = dd.y; best = g0 + 1; } if (dd.z > bd) { bd = dd.z; best = g0 + ivec2(1, 0); } if (dd.w > bd) best = g0;
+    vec2 mv = texelFetch(t_motion, pc.base_m + best, 0).rg * pc.mv, was = uv + mv / pc.in_size;
+    // the history, Catmull-Rom in five bilinear reads (the corners left out)
+    mediump vec4 h = vec4(0.0); mediump float hw = 0.0;
+    if (pc.keep > 0.0 && all(greaterThan(was, vec2(0.0))) && all(lessThan(was, vec2(1.0)))) {
+        vec2 hp = was * pc.out_size, tc = floor(hp - 0.5) + 0.5, r = hp - tc, px = 1.0 / pc.out_size;
+        vec2 w0 = r * (-0.5 + r * (1.0 - 0.5 * r)), w1 = 1.0 + r * r * (-2.5 + 1.5 * r), w2 = r * (0.5 + r * (2.0 - 1.5 * r)), w3 = r * r * (-0.5 + 0.5 * r), w12 = w1 + w2;
+        vec2 t0 = (tc - 1.0) * px, t3 = (tc + 2.0) * px, t12 = (tc + w2 / w12) * px;
+        mediump float a = w12.x * w0.y, b = w0.x * w12.y, m = w12.x * w12.y, d = w3.x * w12.y, e = w12.x * w3.y;
+        mediump vec4 mid = textureLod(t_hist, t12, 0.0);
+        h.rgb = (textureLod(t_hist, vec2(t12.x, t0.y), 0.0).rgb * a + textureLod(t_hist, vec2(t0.x, t12.y), 0.0).rgb * b + mid.rgb * m
+              + textureLod(t_hist, vec2(t3.x, t12.y), 0.0).rgb * d + textureLod(t_hist, vec2(t12.x, t3.y), 0.0).rgb * e) / (a + b + m + d + e);
+        hw = mid.a * 16.0;
+        // inside the spread of this frame's colours: wide where the picture stands still, narrow where it moves
+        mediump float still = 1.0 - clamp(length(mv) * 0.5, 0.0, 1.0);
+        mediump vec3 y = enc(h.rgb), g = m2 * mix(1.0, 1.6, still), l = max(m1 - g, lo), u = min(m1 + g, top);
+        l = min(l, cur); u = max(u, cur);
+        mediump vec3 k = clamp(y, l, u); mediump float off = clamp(length(y - k) / (length(u - l) + 0.02), 0.0, 1.0);
+        hw *= 1.0 - 0.75 * off; h.rgb = k;
+        hw = min(hw, mix(7.0, 14.0, still));
+    }
+    mediump float w = max(near, 0.06);
+    mediump vec3 res = max(dec((h.rgb * hw + cur * w) / (hw + w)), vec3(0.0));
+    imageStore(o_new, p, vec4(res, min(hw + w, 16.0) / 16.0));
+}
