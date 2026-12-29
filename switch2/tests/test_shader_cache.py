@@ -38,6 +38,7 @@ class ShaderCache(unittest.TestCase):
         p.env = dict(os.environ); p.derived = p.provisional = False; p.oodle_why = ''; p.aoc = []
         p.o = pipeline.Options(self.root, jobs=1); p.tools = {'dotnet': sys.executable}
         self.dll = self.root / 'translator/dmsh_xlate.dll'; self.dll.parent.mkdir(); self.dll.write_bytes(b'translator')
+        self.rewriter = self.root / 'rewriter/dmsh_spv.dll'; self.rewriter.parent.mkdir(); self.rewriter.write_bytes(b'rewriter')
         self.exports = self.builds = 0; self.partial = self.empty = False; self.during_export = None
         self.addCleanup(mock.patch.stopall)
         mock.patch.object(nsp, 'split_shaders').start()
@@ -70,7 +71,7 @@ class ShaderCache(unittest.TestCase):
         if self.during_export: self.during_export()
 
     def export(self):
-        with mock.patch.object(pipeline.Port, 'translator', return_value=(self.dll, 'source-key')):
+        with mock.patch.object(pipeline.Port, 'translator', return_value=(self.dll, 'source-key')), mock.patch.object(pipeline.Port, 'rewriter', return_value=(self.rewriter, 'rewriter-key')):
             with contextlib.redirect_stdout(io.StringIO()): self.p.shaders()
 
     def test_unchanged_bundle_reused(self):
@@ -145,13 +146,13 @@ class ShaderCache(unittest.TestCase):
 
     def test_only_shader_export_helpers_invalidate_shader_key(self):
         dm = self.root / 'dm'; tools = dm / 'android/tools'; tools.mkdir(parents=True)
-        names = ('shader_vk.py', 'dmsv.py', 'shader_products.py', 'android_profile.py', 'darwin2elf.py')
+        names = ('shader_vk.py', 'dmsv.py', 'shader_products.py', 'spv_rewrite.py', 'android_profile.py', 'darwin2elf.py')
         for name in names: (tools / name).write_text('initial')
         with mock.patch.object(pipeline, 'DM', dm):
             self.export()
-            for name in names[3:]: (tools / name).write_text('unrelated change')
+            for name in names[4:]: (tools / name).write_text('unrelated change')
             self.export(); self.assertEqual(self.exports, 1)
-            for i, name in enumerate(names[:3], 2):
+            for i, name in enumerate(names[:4], 2):
                 (tools / name).write_text('export change')
                 self.export(); self.assertEqual(self.exports, i)
 
@@ -198,6 +199,9 @@ class ShaderCache(unittest.TestCase):
     def test_shader_producer_binary_change_invalidates_bundle(self):
         self.export(); self.dll.write_bytes(b'translator changed'); self.export()
         self.assertEqual(self.exports, 2)
+
+    def test_rewriter_change_rebuilds_the_bundle(self):
+        self.export(); self.rewriter.write_bytes(b'rewriter changed'); self.export(); self.assertEqual(self.exports, 2)
 
     def test_translator_dependency_mutation_rebuilds(self):
         dll, _ = self.p.translator(); dependency = dll.parent / 'dependency.dll'

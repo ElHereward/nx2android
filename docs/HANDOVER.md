@@ -1,6 +1,6 @@
 # Handover
 
-For the agent that takes over this fork. State of 2026-12-28, `dev` with `feat/switch2-games` merged. It says what the last stretch of work did, what is left, and where to look; it is not a second rule book.
+For the agent that takes over this fork. State of 2026-12-29, `dev` with `perf/recompia-shaders` merged. It says what the last stretch of work did, what is left, and where to look; it is not a second rule book.
 
 Read in this order:
 
@@ -18,7 +18,7 @@ Read in this order:
 - **Switch 2:** `wip/switch2-base` keeps the history of the engine in `switch2/`. Work on the engine goes on in `switch2/` on `dev`, not there. `feat/switch2-core` is the try to merge both engines, given up; `wip/switch2-*` stay.
 - The worktrees of `feat/mac-app`, of `docs/render-scale-design` and of the Turnip driver are left alone unless the owner says otherwise.
 
-## Done from 2026-12-26 to 2026-12-28
+## Done from 2026-12-26 to 2026-12-29
 
 | Work | Commit | Seen on a device |
 |---|---|---|
@@ -31,6 +31,7 @@ Read in this order:
 | Doodle Games Bundle holds 30 fps when 30 is chosen | 10ad1110 | 33.3 ms a frame at 30 and 16.7 ms at 60, in both games' menus; in pull requests 967 and 968 since 2026-12-28 |
 | Switch 2 games: engine in `switch2/`, porter and both apps; Pokémon Pokopia | merge of `feat/switch2-games` | Odin 2 Mini: the beginning at 60 fps; what is open stands in FORK_STATUS.md, Open |
 | Switch 2 games: fewer barriers around compute work, cheaper waits and sleeps; Pokémon Pokopia uses them | `perf/compute-barriers`, `perf/short-sleep-switch2`, `perf/pokopia-power` | Odin 2 Mini: 5.3 W at 60 fps in the first cave, picture and recorded sound right; a session of an hour not played (FORK_STATUS.md, Open) |
+| Switch 2 games: shader rewrites from Recompia, the pause menu upright with direct output; the fork under GPL-3.0 | `perf/recompia-shaders`, `fix/overlay-turn-switch2`, `chore/license-gpl3` | Odin 2 Mini: about 7 % less GPU time outdoors in Pokopia, the menu upright; 60 fps is not held outdoors, the CPU limits (FORK_STATUS.md, Open) |
 | 42 pull requests to the original project (928-969), 8 closed that had no failing case to show | | see below |
 
 ## To do
