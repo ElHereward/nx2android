@@ -1063,6 +1063,17 @@ namespace Ryujinx.Graphics.Shader.Translation
             return context.Add(Instruction.VoteAllEqual, Local(), a);
         }
 
+        // nxnative: subgroupSize is the host's, more than the warp's 32 lanes
+        public static Operand BallotWarp(this EmitterContext context, Operand a, int subgroupSize)
+        {
+            Operand laneId = context.Load(StorageKind.Input, IoVariable.SubgroupLaneId);
+            Operand dest = Local();
+
+            context.Add(new Operation(Instruction.BallotWarp, subgroupSize, dest, a, laneId));
+
+            return dest;
+        }
+
         public static Operand VoteAny(this EmitterContext context, Operand a)
         {
             return context.Add(Instruction.VoteAny, Local(), a);

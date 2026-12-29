@@ -98,6 +98,10 @@ sealed class EmitterContext {
         for(int j=0;j<32;j++) if(word*32+j<N && Active[word*32+j] && p.V[word*32+j]!=0) bits|=1u<<j;
         return Map(i=>bits);
     }
+    public Operand BallotWarp(Operand p,int size) {   // Translation/Optimizations/WarpVotes.cs makes it (test_shader_warp_votes.py)
+        if(size!=N) throw new Exception("ballot of another subgroup size");
+        return Map(i=>Ballot(p,i/32).V[0]);
+    }
     public void Copy(Operand dst,Operand src) { dst.V=(uint[])src.V.Clone(); }
 }
 static class Program {

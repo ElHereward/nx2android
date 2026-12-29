@@ -107,7 +107,7 @@ namespace Ryujinx.Graphics.Shader.StructuredIr
                 return false;
             }
 
-            if ((operation.Inst & Instruction.Mask) is Instruction.Ballot or Instruction.VoteAll or Instruction.VoteAllEqual or Instruction.VoteAny or
+            if ((operation.Inst & Instruction.Mask) is Instruction.Ballot or Instruction.VoteAll or Instruction.VoteAllEqual or Instruction.VoteAny or Instruction.ReduceOrWarp or
                 Instruction.Shuffle or Instruction.ShuffleDown or Instruction.ShuffleUp or Instruction.ShuffleXor)
             {
                 return true;

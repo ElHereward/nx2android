@@ -16,6 +16,8 @@ namespace Ryujinx.Graphics.Shader.Translation.Optimizations
 
             RunOptimizationPasses(context.Blocks, context.ResourceManager);
 
+            WarpVotes.RunPass(context.Blocks);   // nxnative
+
             // TODO: Some of those are not optimizations and shouldn't be here.
 
             GlobalToStorage.RunPass(context.Hfm, context.Blocks, context.ResourceManager, context.GpuAccessor, context.TargetLanguage);
