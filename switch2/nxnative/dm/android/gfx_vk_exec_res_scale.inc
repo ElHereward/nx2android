@@ -108,6 +108,9 @@ static int rs_texel(vkshader_t *s, int i) {   // binding i of the shader reads t
     if (g_up_fs_n && !g_rsp.on && up_fs_named(s->key) && vk_rs_scene_size((uint32_t)S.pass_w, (uint32_t)S.pass_h)) return 0;   // a filter that enlarges the small picture steps by the picture's real texels
     return i >= 64 || (s->rs_texel >> i & 1) ? s->rs_fix && i < 64 ? 2 : 1 : 0;
 }
+static void rs_note_scene(vkshader_t *s, int i, const vkimg_t *im) {   // stage_set: binding i holds an image the 3D resolution draws small, or would
+    if (i < 64 && !(s->rs_scene >> i & 1) && im && (im->rs_of || (!im->rs_no && !im->packaged && im->samples <= 1 && im->d <= 1 && im->layers == 1 && vk_rs_scene_size(im->w, im->h)))) s->rs_scene |= 1ull << i;
+}
 // Super resolution (the pause menu's row, DM_VK_SR): the draw that puts the finished scene into a larger full-size target, usually the window, reads the small picture once
 // and nothing else. Its fragment shader takes a variant with that read replaced by shaders/rs_up.frag: edges smoothed, enlarged and sharpened in the game's own draw, without
 // a pass or an image more; what the game draws over it (text, menus) is not touched. Whether the shader is such a one is told by its code (spv_upscale)
