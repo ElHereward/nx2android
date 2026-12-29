@@ -36,7 +36,7 @@ namespace Ryujinx.Graphics.Shader.StructuredIr
                         // (upstream nx2android 2ca10690d, the same bug: Final Fantasy Resonance's radix sort scatter 98dee7b8a8eb9f9f and scan 5854663e6002c250 read the
                         // last count back from the word just stored; moved to its use, the load read it after the store, and the fog boxes blinked on both Adreno drivers)
                         if (propVar.Defs.Count == 1 && isWorthPropagating && !UsedByCall(propVar) &&
-                            !HasSideEffects(assignment.Source) && !ReadsMutableMemory(assignment.Source))
+                            !HasSideEffects(assignment.Source) && !ReadsMutableMemory(assignment.Source) && !DependsOnActiveLanes(assignment.Source))
                         {
                             PropagateExpression(propVar, assignment.Source);
                         }
@@ -89,6 +89,33 @@ namespace Ryujinx.Graphics.Shader.StructuredIr
             for (int index = 0; index < operation.SourcesCount; index++)
             {
                 if (ReadsMutableMemory(operation.GetSource(index)))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // nxnative: a ballot, vote or shuffle asks the lanes that run it. Evaluated at its use, inside a branch fewer lanes take, it answers for those lanes only.
+        // Fire Emblem Fortune's Weave's light culling (35d12d6f98fa05e2) takes 32 votes, one per bit, and one elected lane ORs the word into shared memory: moved into the
+        // elected lane's branch, each vote saw that lane alone, a cell kept one light of every 32, and 54 % of the cells' lights were lost (black boxes in torchlight)
+        private static bool DependsOnActiveLanes(IAstNode source)
+        {
+            if (source is not AstOperation operation)
+            {
+                return false;
+            }
+
+            if ((operation.Inst & Instruction.Mask) is Instruction.Ballot or Instruction.VoteAll or Instruction.VoteAllEqual or Instruction.VoteAny or
+                Instruction.Shuffle or Instruction.ShuffleDown or Instruction.ShuffleUp or Instruction.ShuffleXor)
+            {
+                return true;
+            }
+
+            for (int index = 0; index < operation.SourcesCount; index++)
+            {
+                if (DependsOnActiveLanes(operation.GetSource(index)))
                 {
                     return true;
                 }
