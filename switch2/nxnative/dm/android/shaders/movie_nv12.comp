@@ -1,0 +1,18 @@
+#version 450
+// Movie pictures the driver cannot import (movie_zc_vk.c, one copy): the decoder's NV12 bytes in a buffer (Y rows, then UV rows, both w bytes long), converted to RGBA and written into
+// the game's texture over the decoder pool's picture slot. The same sums as the host's own conversion (hle_movie.c md_rgba: narrow range, the nearest chroma sample)
+layout(local_size_x = 16, local_size_y = 16) in;
+layout(std430, set = 0, binding = 0) readonly buffer Src { uint b[]; } src;
+layout(set = 0, binding = 1, rgba8) writeonly uniform image2D dst;
+layout(push_constant) uniform PC { uvec2 size, pic; int swap_rb, bt709; } pc;   // size: the texture; pic: the picture (both even)
+uint byte_at(uint i) { return (src.b[i >> 2] >> ((i & 3u) * 8u)) & 255u; }
+void main() {
+    uvec2 p = gl_GlobalInvocationID.xy;
+    if (p.x >= pc.size.x || p.y >= pc.size.y) return;
+    uvec2 s = pc.size == pc.pic ? p : min(p * pc.pic / pc.size, pc.pic - 1u);
+    uint uv = pc.pic.x * pc.pic.y + (s.y >> 1) * pc.pic.x + (s.x & ~1u);
+    float y = (float(byte_at(s.y * pc.pic.x + s.x)) - 16.0) / 219.0, u = (float(byte_at(uv)) - 128.0) / 224.0, v = (float(byte_at(uv + 1u)) - 128.0) / 224.0;
+    vec3 c = pc.bt709 != 0 ? vec3(y + 1.5748 * v, y - 0.1873 * u - 0.4681 * v, y + 1.8556 * u) : vec3(y + 1.402 * v, y - 0.3441 * u - 0.7141 * v, y + 1.772 * u);
+    c = clamp(c, 0.0, 1.0);
+    imageStore(dst, ivec2(p), vec4(pc.swap_rb != 0 ? c.bgr : c, 1.0));
+}
