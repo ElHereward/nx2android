@@ -1047,7 +1047,10 @@ static void pool_copy_back(vkpool_t *p) {
 // (vendor.qti.hardware.display.allocator-service, snapalloc) aborts on a BLOB of 812 MB ("ubsan: mul-overflow" in SnapConstraintManager::AlignmentToAlignedConstraints),
 // and the whole Android UI restarts with it; 400 MB ones work (13 Sentinels: Aegis Rim's 0x32c00000-byte pool). A range across two chunks has no buffer (vk_pool_of): Ocarina of
 // Time's 288 MB pool (0x12000000) was two chunks of 256 MB and thousands of its ranges a scene crossed the seam, so chunks are 400 MB (the size known to work)
+// A pool of up to ZC_WHOLE stays one chunk: Fire Emblem Fortune's Weave's 496 MB pool had buffers its shaders write across the 400 MB seam, cut off
+// there ("[RED] storage range"). (The overflow is of a 32-bit size times 8, or signed times 4: from 512 MB on. Seen working at 496 MB on an Adreno 740; not yet tried on the 830)
 #define ZC_CHUNK 0x19000000ull
+#define ZC_WHOLE 0x1f400000ull
 static void pool_add_one(const void *mem, uint64_t size, uint64_t base, uint64_t end);
 // DM_VK_ZEROCOPY_MAX_MB=<n>: pools bigger than n MB are copied, not zero-copy, and kept whole (a copied pool takes no hardware buffer, so no chunks). The Legion Y700
 // 2023's gralloc aborts the process (no error returned) allocating a hardware buffer for Unicorn Overlord's 860 MB pool, while its pools up to 250 MB are fine
@@ -1056,7 +1059,7 @@ void mtl_pool_add(const void *mem, uint64_t size) {
     vk_init();
     if (!size) return;
     { void vk_cap_pool_note(const void *, uint64_t, int); vk_cap_pool_note(mem, size, 1); }   // DM_NVN_CAPTURE (gfx_vk_capture.inc): the pools as given
-    uint64_t a = (uint64_t)(uintptr_t)mem, c = ((a | size) & 0xfff) || zc_over(size) ? size : ZC_CHUNK;
+    uint64_t a = (uint64_t)(uintptr_t)mem, c = ((a | size) & 0xfff) || zc_over(size) || size <= ZC_WHOLE ? size : ZC_CHUNK;
     for (uint64_t o = 0; o < size; o += c) pool_add_one((const uint8_t *)mem + o, size - o < c ? size - o : c, a, a + size);
     if (size > c) VKLOG("memory pool %p +%#llx: %llu chunks of at most %#llx", mem, (unsigned long long)size, (unsigned long long)((size + c - 1) / c), c);
 }
