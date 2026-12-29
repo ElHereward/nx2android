@@ -120,10 +120,10 @@ class Options(unittest.TestCase):
         d = options.defaults(self.CFG); self.assertEqual((d['language'], d['driver'], d['menuButton'], d['labels'], d['rumble'], 'fps' in d), ('de', '/d', False, True, False, False))
 
     def test_one_pause_setting_keeps_the_configured_others(self):
-        self.assertEqual(options.port_args({'rumble': True}, self.CFG), ['--settings', 'overlay=0 rumble=1 labels=1'])
+        self.assertEqual(options.port_args({'rumble': True}, self.CFG), ['--settings', 'rumble=1 labels=1'])
 
     def test_overlay_level(self):
-        self.assertEqual(options.port_args({'fps': True, 'fps_level': 4}, self.CFG), ['--settings', 'overlay=0 rumble=0 labels=1 fps=1 fps_level=4'])
+        self.assertEqual(options.port_args({'fps': True, 'fps_level': 4}, self.CFG), ['--settings', 'rumble=0 labels=1 fps=1 fps_level=4'])
         self.assertEqual(options.defaults({'settings': 'fps_level=5'})['fps_level'], 5); self.assertNotIn('fps_level', options.defaults(self.CFG))
 
     def test_power_switches_and_shaders(self):
@@ -140,7 +140,7 @@ class Options(unittest.TestCase):
 
     def test_a_switch_2_game_gets_only_what_its_porter_has(self):   # porter/switch2.py MISSING
         chosen = {'rumble': True, 'mods': ['/a'], 'program': 2, 'aspect': '21:9', 'stackHeadroom': 1, 'prepareShaders': False, 'debug': True}
-        self.assertEqual(options.port_args(chosen, self.CFG, switch2=True), ['--debug', '--settings', 'overlay=0 rumble=1 labels=1'])
+        self.assertEqual(options.port_args(chosen, self.CFG, switch2=True), ['--debug', '--settings', 'rumble=1 labels=1'])
         self.assertEqual((options.install_args({'romfsAt': 'sd'}, True), options.install_args({'romfsAt': 'app'}, True)), ([], ['--romfs-at', 'app']))
         self.assertTrue(is_switch2('0400A3A01EE4C000')); self.assertFalse(is_switch2('0100A3A01EE4C000')); self.assertFalse(is_switch2(None))
         view = (Path(__file__).resolve().parents[1] / 'mac-app/OptionsView.swift').read_text(encoding='utf-8')

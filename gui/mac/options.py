@@ -2,10 +2,10 @@
 # porter, whose defaults come from config.json and porter.local.json (porter/config.py), so a changed default reaches every game without a choice of its own.
 from porter import config
 
-PAUSE = ('labels', 'rumble', 'overlay', 'fps', 'docked', 'power_output', 'power_buffers', 'power_waits')   # the pause menu's first-launch settings the window offers (porter port --settings)
+PAUSE = ('labels', 'rumble', 'fps', 'docked', 'power_output', 'power_buffers', 'power_waits')   # the pause menu's first-launch settings the window offers (porter port --settings)
 TEXTS = {'language': '--language', 'driver': '--vulkan-driver', 'icon': '--icon', 'appName': '--app-name', 'package': '--package', 'version': '--version', 'aspect': '--aspect',
          'sharedFont': '--shared-font'}
-SWITCHES = {'fps60': '--fps60', 'touch': '--touch', 'mtReplay': '--mt-replay', 'debug': '--debug'}
+SWITCHES = {'fps60': '--fps60', 'mtReplay': '--mt-replay', 'debug': '--debug'}
 NUMBERS = {'program': '--program', 'vercode': '--vercode-offset', 'aliasHeadroom': '--alias-headroom', 'stackHeadroom': '--stack-headroom'}
 LEVEL = 'fps_level'   # how much the performance overlay shows, 1 to 5 (overlay_layout.h FPSO_*): a pause menu setting with a number
 NOT_SWITCH2 = ('program', 'mods', 'aspect', 'stackHeadroom', 'prepareShaders')   # what porter refuses for a Switch 2 game (porter/switch2.py): not shown, and not passed

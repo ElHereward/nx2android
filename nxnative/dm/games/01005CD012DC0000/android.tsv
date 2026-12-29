@@ -19,6 +19,5 @@ vulkan_driver	turnip
 # Handheld only (game.tsv op_mode handheld): DM_OPMODE_LOCK keeps it there and takes the pause menu's Mode row away, so docked cannot be picked
 env	DM_OPMODE_LOCK=1
 setting	docked=0
-setting	overlay=0
 readme_image	docs/images/perky-little-things.jpg
 readme_tag	v0.5.1

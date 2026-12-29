@@ -8,7 +8,6 @@ package	org.nx2a.t0400486024dec000
 orientation	landscape
 # Handheld mode: on the Odin's 1080p screen the game targets its handheld resolution instead of the docked one (as Bananza and Welcome Tour)
 setting	docked=0
-setting	overlay=1
 setting	fps=1
 # The replay on its own thread (as Bananza)
 env	DM_NVN_ASYNC=1

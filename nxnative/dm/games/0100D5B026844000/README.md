@@ -17,7 +17,6 @@ The profile sets these for you (`android.tsv`); a player changes the pause menu 
 | Row | What it does |
 |---|---|
 | `docked=1` | pause menu default on first launch: docked mode (1) or handheld mode (0) |
-| `overlay=1` | pause menu default on first launch: on-screen gamepad shown (1) or hidden (0) |
 | `rumble=1` | pause menu default on first launch: rumble on (1) or off (0) |
 | `pacing game` | frame pacing preset: DM_FPS_TARGET=0, DM_ADAPTIVE_FPS=0 |
 
@@ -54,7 +53,7 @@ Results: [first run](https://github.com/shirai91/nx2android/pull/519#issuecommen
 ## Options
 
 - An arm64 Android device with BC texture support. The only device run used Turnip on Adreno 640; the system driver is untested for this game.
-- Start docked with the on-screen gamepad visible and rumble enabled. These are initial pause-menu defaults.
+- Start docked with rumble enabled. These are initial pause-menu defaults.
 - The profile carries the layout the derived profile ran 1.0.2 with (see Memory layout below), so a port of 1.0.2 no longer takes the derived-profile path.
 
 ## Quirks and known issues

@@ -43,7 +43,7 @@ Read the profile's porting log in the comment header of [`android.tsv`](android.
 ## Quirks and known issues
 
 - The controls are the Switch version's, by button position: **B** (the bottom face button) grabs and drags cards and opens packs, **A** pauses and resumes time, **X** changes the speed, **Y** sells the card under the cursor, the **D-pad** moves the cursor from card to card, the **left stick** moves it freely, **ZL** / **ZR** zoom, **Minus** moves the focus to the Quests / Ideas panel and back, **Plus** opens the pause menu. Pressing A on a card pauses the game instead of picking it up.
-- Touch does nothing: the game runs in docked mode, where the Switch has no touch screen. Play with the on-screen gamepad or a controller.
+- Touch does nothing: the game runs in docked mode, where the Switch has no touch screen. Play with a controller.
 - The black `???` boxes in the shop row are packs not unlocked yet; they fill as you finish quests.
 
 ## Porting notes

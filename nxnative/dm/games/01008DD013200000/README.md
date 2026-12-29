@@ -17,7 +17,6 @@ The profile sets these for you (`android.tsv`); a player changes the pause menu 
 | Row | What it does |
 |---|---|
 | `docked=1` | pause menu default on first launch: docked mode (1) or handheld mode (0) |
-| `overlay=1` | pause menu default on first launch: on-screen gamepad shown (1) or hidden (0) |
 | `rumble=1` | pause menu default on first launch: rumble on (1) or off (0) |
 | `pacing game` | frame pacing preset: DM_FPS_TARGET=0, DM_ADAPTIVE_FPS=0 |
 
@@ -53,7 +52,7 @@ Results: [the run](https://github.com/shirai91/nx2android/pull/518#issuecomment-
 ## Options
 
 - An arm64 device with BC texture support. The only device run used Turnip on Adreno 640; the system driver is untested for this game.
-- Starts docked, with the on-screen gamepad visible and rumble on (pause-menu defaults).
+- Starts docked, with rumble on (pause-menu defaults).
 - The game needed these core fixes, each found with it. All four are on main (#581 and #562 merged on their own, #585 and #590 came with this game's profile), so a port needs nothing extra:
   - #581: the shader split unpacks Unity bundles one node at a time (the 822 MB `data_1.unity3d` ran a 6 GB phone out of memory, even with `--jobs 1`);
   - #585: the shader translator no longer copies one expression into both operands of `x * x` (12 pixel shaders grew the translator without end);

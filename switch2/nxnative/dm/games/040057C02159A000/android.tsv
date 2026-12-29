@@ -9,7 +9,6 @@ orientation	landscape
 # Handheld mode: the game then targets 1080p (Bananza: a 1920x1080 window with a 1048x590 render target) instead of its docked 2880x1620 / 2304x1296 on this 1080p screen.
 # Odin 3, Bananza tunnel: frame time p50 33 → 17 ms, p95 36 → 35 ms (with the GPU floor below)
 setting	docked=0
-setting	overlay=1
 setting	rumble=1
 setting	fps=1
 # The Adreno governor parks at 660 MHz under a steady load; the 967 MHz floor (through the firmware PServerBinder service, else su) cut p95 frame time 47 → 36 ms in the docked tunnel

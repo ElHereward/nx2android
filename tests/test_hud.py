@@ -5,7 +5,6 @@ import subprocess
 import tempfile
 import unittest
 
-from porter.upstream import android_profile
 
 DM = Path(__file__).resolve().parents[1] / 'nxnative/dm'
 FONT = DM / 'android/hud_font.bin'
@@ -85,7 +84,7 @@ int main(int argc, char **argv) {
 }
 '''
         with tempfile.TemporaryDirectory(prefix='nx2a_hud_') as tmp:
-            tmp = Path(tmp); (tmp / 'android_profile.h').write_text(android_profile.header(None), encoding='utf-8')
+            tmp = Path(tmp)
             c, exe = tmp / 'check.c', tmp / 'check'; c.write_text(harness, encoding='utf-8')
             r = subprocess.run([cc, '-std=gnu11', '-O1', '-Wall', '-Wextra', '-Werror', f'-I{tmp}', f'-I{DM / "android"}', f'-I{DM / "host"}', str(c), '-lm', '-o', str(exe)], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)

@@ -49,18 +49,14 @@ static void *g_win = (void *)1, *g_external_win;
 static pthread_mutex_t g_win_mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_mutex_t g_keyboard_mu = PTHREAD_MUTEX_INITIALIZER;
 static _Atomic int g_ime_on;
-#include "keyboard_touch_state.inc"
-_Static_assert(_Generic(&g_touch_btn, _Atomic uint64_t *: 1, default: 0),
-               "the touch-button mask is shared by the input thread and keyboard worker");
 _Thread_local int g_swkbd_min_chars = -1;
 static pthread_t guest_thread;
 static _Thread_local int jni_attached;
 static int lookups, pending, clears, refs, attached, detached, call_error, logs, fallback;
-static int resets, touch_resets, holds, frame_error;
+static int touch_resets, holds, frame_error;
 static char log_text[256];
 #define LOG(...) do { ++logs; snprintf(log_text, sizeof log_text, __VA_ARGS__); } while (0)
 static void hold_sync(void) { ++holds; }
-static void dm_input_set(int a, int b, int c, int d, int e) { assert(!(a|b|c|d|e)); ++resets; }
 void dm_touch_set(const dm_touch *p, int n) { assert(!p && !n); ++touch_resets; }
 static jobject ref(JNIEnv *e, jobject o) { (void)e; return o; }
 static jint frame(JNIEnv *e, jint n) { (void)e; assert(n >= 12); return frame_error ? (pending=1, -1) : 0; }
@@ -78,8 +74,8 @@ static void set(JNIEnv *e, jbyteArray a, jsize off, jsize n, const jbyte *p) { (
 static jbyteArray call(JNIEnv *e, jobject a, jmethodID m, jbyteArray t, jbyteArray s, jbyteArray g, jbyteArray i, int min, int max) {
     (void)e; (void)a; (void)m; (void)t; (void)s; (void)g; (void)i;
     assert(jni_attached && !pthread_equal(pthread_self(), guest_thread));
-    assert(atomic_load(&g_ime_on) && !g_touch_btn && min==2 && max==6);
-    g_touch_btn=99; if (call_error) { pending=1; return NULL; }
+    assert(atomic_load(&g_ime_on) && min==2 && max==6);
+    if (call_error) { pending=1; return NULL; }
     return (void *)"A\xf0\x9f\x9a\x80" "B";
 }
 static jsize length(JNIEnv *e,jbyteArray a) { (void)e; return (jsize)strlen(a); }
@@ -128,16 +124,16 @@ int main(void) {
     for(int i=0;i<3;i++) assert(front_text_input("T","S","G","I",6,out,sizeof out)==0);
     assert(lookups==1 && clears==1 && !pending && fallback==3 && refs==1);
     assert(attached==3 && detached==3);
-    activity.clazz=(void *)2; g_swkbd_min_chars=2; g_touch_btn=42;
+    activity.clazz=(void *)2; g_swkbd_min_chars=2;
     for(int i=0;i<3;i++) {
         memset(out,0x7b,sizeof out);
         assert(front_text_input("T","S","G","I",6,out,5)==1);
-        assert(!strcmp(out,"A") && out[5]==0x7b && !g_touch_btn && !atomic_load(&g_ime_on));
+        assert(!strcmp(out,"A") && out[5]==0x7b && !atomic_load(&g_ime_on));
     }
-    assert(lookups==2 && refs==1 && attached==6 && detached==6 && resets==6 && touch_resets==6 && holds==6);
+    assert(lookups==2 && refs==1 && attached==6 && detached==6 && touch_resets==6 && holds==6);
     call_error=1; strcpy(out,"before");
     assert(front_text_input("T","S","G","I",6,out,sizeof out)==-1);
-    assert(!pending && !atomic_load(&g_ime_on) && !g_touch_btn && !strcmp(out,"before") && fallback==3);
+    assert(!pending && !atomic_load(&g_ime_on) && !strcmp(out,"before") && fallback==3);
     frame_error=1;
     assert(front_text_input("T","S","G","I",6,out,sizeof out)==-1);
     assert(!pending && attached==detached && lookups==2);

@@ -16,7 +16,6 @@ The profile sets these for you (`android.tsv`); a player changes the pause menu 
 | Row | What it does |
 |---|---|
 | `docked=0` | pause menu default on first launch: docked mode (1) or handheld mode (0) |
-| `overlay=0` | pause menu default on first launch: on-screen gamepad shown (1) or hidden (0) |
 | `rumble=1` | pause menu default on first launch: rumble on (1) or off (0) |
 
 Read the profile's porting log in the comment header of [`android.tsv`](android.tsv). Back to the [games list](../../../../README.md#games).

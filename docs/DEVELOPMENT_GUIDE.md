@@ -69,7 +69,7 @@ A developer who wants defaults of their own for one checkout, without changing t
   "language": "de",
   "vulkan_driver": ".drivers/turnip-gen8-v39-patched",
   "menu_button": "off",
-  "settings": "labels=1 rumble=0 overlay=0"
+  "settings": "labels=1 rumble=0"
 }
 ```
 

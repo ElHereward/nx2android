@@ -7,7 +7,6 @@ orientation	landscape
 requires	bcn
 # handheld (1280x720), as it was played on the Y700; docked (1920x1080) is a pause-menu switch away
 setting	docked=0
-setting	overlay=1
 setting	rumble=1
 readme_image	docs/images/neo-the-world-ends-with-you.jpg
 readme_tag	v0.1.2

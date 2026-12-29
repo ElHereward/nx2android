@@ -11,7 +11,7 @@ nx2android turns a player's own Switch game files into an Android app: `porter` 
 
 | The problem | Where the change goes |
 |---|---|
-| A game-specific constant, setting default, package name, device need, gamepad position, env switch | The profile: `nxnative/dm/games/<title ID>/android.tsv` (or upstream's `game.tsv`) |
+| A game-specific constant, setting default, package name, device need, env switch | The profile: `nxnative/dm/games/<title ID>/android.tsv` (or upstream's `game.tsv`) |
 | A fix in the game's own binary for one build (a cut, a gate) | The profile's `patches.py`, keyed by build ID (upstream's mechanism) |
 | Anything that is true of Horizon, NVN, Vulkan, an engine version or the device | The core, as a **general rule** that holds for every game |
 

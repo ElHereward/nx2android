@@ -15,7 +15,6 @@ The profile sets these for you (`android.tsv`); a player changes the pause menu 
 
 | Row | What it does |
 |---|---|
-| `overlay=0` | pause menu default on first launch: on-screen gamepad shown (1) or hidden (0) |
 | `DM_TOUCH_DOCKED=screen` | touch in docked mode: "screen" = the screen's points, "pixels" = the game's pixels; unset = no touch when docked |
 
 Read the profile's porting log in the comment header of [`android.tsv`](android.tsv). Back to the [games list](../../../../README.md#games).

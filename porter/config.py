@@ -20,7 +20,7 @@ KEYS = {
     'turnip': "Mesa's Turnip Vulkan driver (libvulkan_freedreno.so) for profiles with vulkan_driver turnip (empty = tools/turnip)",
     'vulkan_driver': "the driver every port packs when --vulkan-driver is not given: a .so library, a driver's folder (meta.json), or system (empty = the profile's choice)",
     'menu_button': 'on / off: the on-screen menu button (off = --no-menu-button for every port; empty = on)',
-    'settings': "the pause menu's first-launch defaults for every port, name=value separated by spaces, over the profile's setting rows (overlay=0 rumble=0 labels=1)",
+    'settings': "the pause menu's first-launch defaults for every port, name=value separated by spaces, over the profile's setting rows (rumble=0 labels=1)",
 }
 PATHS = ('keys', 'firmware', 'ndk', 'dotnet', 'adb', 'out', 'turnip', 'vulkan_driver')   # resolved from the repository's root when relative in porter.local.json
 
@@ -65,13 +65,14 @@ def load():
     return {**load_own(), **load_local()}
 
 
+GONE_SETTINGS = ('overlay', 'opacity', 'stick_zone', 'touch')   # the on-screen gamepad's there once was: a configuration that still names one is not refused, the word is passed over
 def settings_rows(c):
     """The settings key as a dict (name=value separated by spaces); ValueError on a word without '='"""
     out = {}
     for w in (c.get('settings') or '').split():
         k, eq, v = w.partition('=')
         if not eq or not k: raise ValueError(f'settings: {w!r} is not name=value')
-        out[k] = v
+        if k not in GONE_SETTINGS: out[k] = v
     return out
 
 
