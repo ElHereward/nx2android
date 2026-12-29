@@ -136,7 +136,8 @@ _dm_gate:
     ldp q28, q29, [sp, #704]
     ldp q30, q31, [sp, #736]
     // A gate may modify any general-purpose register: svc out-parameters are in x0..x8, and the target of mrs cntpct can be any xN (14 of the 33 sites in sdk are x19..x23)
-    // ⇒ read back all of x0..x28 (x18 is the Apple platform register; the guest's x18 has been rewritten to the thread slot, so skip it and leave it alone).
+    // ⇒ read back all of x0..x28 (x18 is the Apple platform register; the guest's x18 has been rewritten to the thread slot, so skip it and leave it alone.
+    // Android's modules keep it in the register: patch_nso.py X18_DIRECT; Horizon preserves it across an SVC, and an observation gate can stand anywhere).
     // x29 / x30 are the gate block's to restore (from the words it pushed): here they carry the block's sp and the return point
     ldp x0, x1, [sp, #0]
     ldp x2, x3, [sp, #16]
@@ -147,7 +148,11 @@ _dm_gate:
     ldp x12, x13, [sp, #96]
     ldp x14, x15, [sp, #112]
     ldp x16, x17, [sp, #128]
+#if defined(__APPLE__)
     ldr x19, [sp, #152]
+#else
+    ldp x18, x19, [sp, #144]
+#endif
     ldp x20, x21, [sp, #160]
     ldp x22, x23, [sp, #176]
     ldp x24, x25, [sp, #192]

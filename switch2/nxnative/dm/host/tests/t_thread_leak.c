@@ -18,6 +18,7 @@ static void t_free(void *p) { if (!p) return; atomic_fetch_sub(&g_live_blocks, 1
 #undef calloc
 #undef free
 
+int g_x18_direct;   // (loader.c)
 pthread_key_t g_key18, g_keytls, g_keytlr, g_keygate;
 uint64_t dm_gate_top[1024]; const uint8_t dm_gate_stubs[16 * 1024];   // entry.S's gate tables (guest_gate_stack, which this test does not call)
 

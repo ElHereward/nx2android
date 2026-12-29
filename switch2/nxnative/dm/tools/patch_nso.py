@@ -1,7 +1,7 @@
 # Generic NSO rewriter: Switch aarch64 module → an image that can execute natively on Apple systems.
 # Usage: patch_nso.py <NSO file> <output dir> <module name>
 # Rewrites (the Apple kernel modifies x18 and tpidr_el0; Horizon's thread area, svc and timers have no counterpart on Apple):
-#   x18 read/write      → thread slot K18 (TSD, via tpidrro_el0)
+#   x18 read/write      → thread slot K18 (TSD, via tpidrro_el0); left as it is for DM_TARGET=android (X18_DIRECT)
 #   mrs tpidr_el0       → read thread slot KTLS; msr tpidr_el0 → write KTLS
 #   mrs tpidrro_el0     → read thread slot KTLR (Horizon ThreadLocalRegion pointer)
 #   svc #n, mrs cntpct_el0 → host gate (gate address taken from thread slot KGATE; once in C, gates.tsv is looked up by return point)
@@ -278,6 +278,12 @@ def emit(w, kind=None):
 # bionic owns tpidr_el0, so each guest thread's slot block hangs off bionic's TLS_SLOT_APP (tpidr_el0[2], reserved for app use) and the key page holds offsets
 # into that block (the Android host's dm_tsd_*): one more load per slot access
 TARGET = os.environ.get('DM_TARGET', 'apple'); assert TARGET in ('apple', 'android'), f'DM_TARGET {TARGET}: apple or android'
+# x18. Darwin keeps it for itself, so there every instruction that names it goes through a block that holds the value in slot K18: eleven more instructions for one. Android's kernel saves and
+# restores it like any other register, and its code only leaves it alone (reserved for a shadow call stack, which no library an app loads is built with: of 52 system libraries of an Android 13
+# device none pushes through it, and bionic only sets it at a thread's start and in longjmp). So there the game keeps it, as a scratch register no call preserves. Outdoors in Pokemon Pokopia the
+# blocks were 3.8% of the game's CPU time, two thirds of it in the sound thread. DM_X18=slot brings the blocks back, for a device whose libraries do use a shadow call stack
+X18_MODE = os.environ.get('DM_X18') or 'direct'; assert X18_MODE in ('direct', 'slot'), f'DM_X18 {X18_MODE}: direct or slot'
+X18_DIRECT = TARGET == 'android' and X18_MODE == 'direct'
 def emit_tp(t):
     if TARGET == 'android': emit(MRS_TPIDR(t)); emit(LDRX(t, t, 2))
     else: emit(MRS_TPIDRRO(t))
@@ -828,7 +834,7 @@ def find_x18_words():
         words |= found
     return words
 
-x18 = find_x18_words()
+x18 = set() if X18_DIRECT else find_x18_words()
 kinds = {}
 # Spin wait candidates (see "Spin waits" below): backward direct branches (b, b.cond, cbz / cbnz, tbz / tbnz) at most SPIN_WIN bytes back, by target
 SPIN_WIN, SPIN_TOPS = 512, {0x16, 0x17, 0x54, 0x34, 0x35, 0xB4, 0xB5, 0x36, 0x37, 0xB6, 0xB7}
@@ -851,7 +857,7 @@ for o in (o for s, e in CODE_RANGES for o in range(s, e, 4)):
     # mrs xN, ctr_el0 (cache type): the Apple kernel does not expose it to user mode (SIGILL); SDK 16's nn::os::FlushDataCache reads it for the cache line size
     if w & 0xFFFFFFE0 == 0xD53B0020: kinds[o] = ('ctr', w & 31); continue
     # sub sp, sp, xN (extended register, LSL #0): sp may end up misaligned, which Horizon allows and Apple's kernel does not (site_sp_align); with x18 it is an x18 site (site_sp)
-    if w & 0xFFE0FFFF == 0xCB2063FF and (w >> 16) & 31 != 18: kinds[o] = ('sp_align', (w >> 16) & 31); continue
+    if w & 0xFFE0FFFF == 0xCB2063FF and (X18_DIRECT or (w >> 16) & 31 != 18): kinds[o] = ('sp_align', (w >> 16) & 31); continue
     if o in x18: kinds[o] = ('x18', None)
 
 # Take the instruction table per function, find the windows and jump tables
@@ -1549,7 +1555,7 @@ for a in sorted(kinds):
     elif k in ('cntpct', 'cntvct'): st = site_gate(ins, k, arg); stat(k)
     elif k == 'sp_align': st = site_sp_align(ins, arg); stat(k)
     elif k == 'ctr':   # replaced in place by a constant: DminLine = 4 (64-byte lines); movz xN, #4, lsl #16
-        assert arg != 18, f'{a:x} mrs x18, ctr_el0'
+        assert X18_DIRECT or arg != 18, f'{a:x} mrs x18, ctr_el0'
         struct.pack_into('<I', IMG, a, 0xD2A00080 | arg); stat(k); continue
     put_branch(a, st)
 
@@ -2017,6 +2023,7 @@ with open(P('fixups.tsv'), 'w') as f:
     if RENDER_SCALE:   # a render-scale stub reads state +0x10, up to this scale (the loader holds DM_RENDER_SCALE to it; dm/games/settings.py offers the setting up to it)
         assert isinstance(RENDER_SCALE, int) and 1 <= RENDER_SCALE <= 9, f'render scale stub: ctx.render_scale is a whole largest scale, 1 to 9: {RENDER_SCALE!r}'
         f.write(f'# RENDER_SCALE\t{RENDER_SCALE}\n')
+    if X18_DIRECT: f.write('# X18_DIRECT\t0x1\n')   # the guest's x18 is the register itself, not slot K18 (the host's thread contexts)
     f.write(f'# TARGET\t{TARGET}\n')   # the slot access differs per OS: the host refuses an image rewritten for the other one
     if NAME == 'main':
         for capability in sorted(set(PATCHES['CAPABILITIES'].get(BUILD_ID, ())) | FS_CAPABILITIES):
