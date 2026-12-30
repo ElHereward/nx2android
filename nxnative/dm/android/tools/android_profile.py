@@ -34,7 +34,8 @@ SETTINGS = {'rumble': ('0', '1'), 'docked': ('0', '1'), 'fps': ('0', '1'), 'sr':
             'power_output': ('0', '1'), 'power_buffers': ('0', '1'), 'power_waits': ('0', '1'),    # the Power tab's switches (front_android.c POWER)
             'sharpness': tuple(str(v) for v in range(0, 101, 25)),                                 # super resolution's, percent by 25
             'fps_level': tuple('12345'), 'fps_pos': tuple('0123'), 'fps_colour': tuple('01234'),   # the performance overlay's level (1 the frame rate alone, 2 compact, 3 one line, 4 medium, 5 full),
-            'fps_outline': tuple('01234'), 'fps_size': tuple('0123')}                              # corner, colour, outline and size (overlay_layout.h fpso_*)
+            'fps_outline': tuple('01234'), 'fps_size': tuple('0123'),
+            'fps_update': ('1', '100', '250', '500', '1000', '2000', '5000', '10000')}                              # corner, colour, outline, size and how often it changes, ms (overlay_layout.h fpso_*)
 REQUIRES = ('bcn',)
 # pacing <preset>: the profile's frame-pacing policy in one row (docs/ARCHITECTURE.md, Frame pacing; nxnative/dm/host/dm_pacing.c reads the switches).
 # Each preset is env rows the data pack's env.txt gets before the profile's own env rows; a profile may not also set one of them.

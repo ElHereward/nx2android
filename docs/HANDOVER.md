@@ -41,6 +41,7 @@ Read in this order:
 | No on-screen gamepad any more, in both engines: no buttons, sticks, layout editor or themes; the menu button, the pause menu and the game's own touch stay | `feat/no-screen-gamepad` | Odin 2 Mini: Pokopia walked outdoors at 60 fps with a controller; dragging the menu button, touch in a game and the external display not tried |
 | Switch 2 games: a lighter replay thread, 6 GB of textures and a 2 GB shader cache as limits, soft textures and two more power switches; half precision tried and dropped | `perf/switch2-replay-lookups`, `fix/switch2-texture-budget-room`, `fix/switch2-cache-renew`, `feat/switch2-soft-textures`, `feat/switch2-power-switches`, `fix/switch2-soft-textures-image-flag` | Odin 2 Mini: Fire Emblem's city, standing, replay 27.3 -> about 24 ms a frame; no fight, no long session |
 | Switch 2 games: buffer textures read as 2D ones hold the game's data; Pokopia's particle effects end | `fix/switch2-buffer-images` | Odin 2 Mini: 5 to 6 dispatches a frame outdoors instead of a growing number; no long session, one crash while loading not explained (FORK_STATUS.md, Open) |
+| The overlay's watts no longer lag, and the pause menu sets how often its figures change; both engines | `fix/overlay-power-lag`, `feat/overlay-update-interval` | Odin 2 Mini: the row in Pokopia's pause menu; the watts on battery and a Switch game not seen |
 | 42 pull requests to the original project (928-969), 8 closed that had no failing case to show | | see below |
 
 ## To do

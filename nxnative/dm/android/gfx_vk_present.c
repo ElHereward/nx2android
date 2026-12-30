@@ -422,6 +422,7 @@ static const char *ovm_label(int it) {
     case OVM_COLOUR: return TR("Colour", "颜色");
     case OVM_OUTLINE: return TR("Outline", "描边");
     case OVM_SIZE: return TR("Size", "大小");
+    case OVM_UPDATE: return TR("Update every", "刷新间隔");
     case OVM_RESUME: return TR("Resume", "继续游戏");
     default: return "";
     }
@@ -445,12 +446,12 @@ static const char *ovm_seg(int it, int i) { return it == OVM_DISPLAY ? ovm_displ
 static int ovm_segs(int it) { return it == OVM_DISPLAY ? OV_DISPLAY_N : it == OVM_MODE || it == OVM_PAD || it == OVM_MENU_BTN || it == OVM_RATE ? 2 : 0; }   // its segments (0: not a segmented row)
 static float ovm_seg_w(int it, int is) { float w = 0; for (int k = 0; k < ovm_segs(it); k++) w = fmaxf(w, cv_text_w(ovm_seg(it, k), is)); return w; }   // the widest one's text
 static const char *const OVM_RES_NAMES[OV_RES_N] = {"100%", "85%", "75%", "60%"};
-static int ov_val_n(int it) { return it == OVM_RES ? OV_RES_N : it == OVM_POS ? FPSO_POS_N : it == OVM_COLOUR ? FPSO_COLOUR_N : it == OVM_OUTLINE ? FPSO_OUTLINE_N : it == OVM_SIZE ? FPSO_SIZE_N : it == OVM_FPS ? FPSO_LEVEL_N : 0; }   // the choice rows' values
+static int ov_val_n(int it) { return it == OVM_RES ? OV_RES_N : it == OVM_POS ? FPSO_POS_N : it == OVM_COLOUR ? FPSO_COLOUR_N : it == OVM_OUTLINE ? FPSO_OUTLINE_N : it == OVM_SIZE ? FPSO_SIZE_N : it == OVM_UPDATE ? FPSO_UPD_N : it == OVM_FPS ? FPSO_LEVEL_N : 0; }   // the choice rows' values
 static const char *ov_val_name(int it, int v) {
     if (it == OVM_RES) return OVM_RES_NAMES[v];
-    return it == OVM_POS ? FPSO_POS_NAMES[v] : it == OVM_COLOUR ? FPSO_COLOUR_NAMES[v] : it == OVM_OUTLINE ? FPSO_OUTLINE_NAMES[v] : it == OVM_FPS ? FPSO_LEVEL_NAMES[v] : FPSO_SIZE_NAMES[v];
+    return it == OVM_POS ? FPSO_POS_NAMES[v] : it == OVM_COLOUR ? FPSO_COLOUR_NAMES[v] : it == OVM_OUTLINE ? FPSO_OUTLINE_NAMES[v] : it == OVM_FPS ? FPSO_LEVEL_NAMES[v] : it == OVM_UPDATE ? FPSO_UPD_NAMES[v] : FPSO_SIZE_NAMES[v];
 }
-static int ov_val_cur(int it, int o) { return it == OVM_RES ? dm_overlay_res() : it == OVM_POS ? fpso_pos(o) : it == OVM_COLOUR ? fpso_colour(o) : it == OVM_OUTLINE ? fpso_outline(o) : it == OVM_FPS ? fpso_level(o) : fpso_size(o); }
+static int ov_val_cur(int it, int o) { return it == OVM_RES ? dm_overlay_res() : it == OVM_POS ? fpso_pos(o) : it == OVM_COLOUR ? fpso_colour(o) : it == OVM_OUTLINE ? fpso_outline(o) : it == OVM_FPS ? fpso_level(o) : it == OVM_UPDATE ? fpso_upd(o) : fpso_size(o); }
 static float ov_val_w(int it, int is) {   // the widest value's width
     float w = 0; for (int v = 0; v < ov_val_n(it); v++) w = fmaxf(w, cv_text_w(ov_val_name(it, v), is)); return w;
 }
