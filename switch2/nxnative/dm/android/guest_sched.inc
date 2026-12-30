@@ -3,7 +3,8 @@
 // (all have -10 without it). A console runs each of them on a core of its own; here they queue for a few fast cores, and the ones on core 0 are the ones the others build on (the main
 // thread, the first worker of a job system). A thread that used more than half a core in the last second keeps its own value: one that waits by spinning would hold up those it waits for.
 // Idea and rule: Asterwake's DM_VK_LEAD_NICE (Link-248/asterwake 330f312d, 0873e816; GPL-3.0).
-// DM_GUEST_CPUS / DM_LEAD_CPUS / DM_REPLAY_CPUS=<mask or fast> (live, 0 = all): the CPUs for all of the game's threads, for the lead threads, for this thread.
+// DM_GUEST_CPUS / DM_LEAD_CPUS / DM_REPLAY_CPUS=<mask or fast> (live, 0 = all): the CPUs for all of the game's threads, for the lead threads, for this
+// thread (unset: as the game's; it records every draw, so a little core would hold up the frame).
 #include <sys/resource.h>
 int dm_guest_threads(int *tid, int *core, int *prio, int cap);   // hle_thread.c
 #define GS_MAX 256
@@ -31,7 +32,7 @@ static int gs_place(int tid, int mask) {   // mask 0: every CPU
 static void guest_sched(int force) {
     static int64_t last; static int self_cpus, said = 0x7fffffff; int64_t now = perf_now(); double ns = last ? (double)(now - last) : 0;
     if (!force && ns && ns < 1e9) return;
-    int nice = gs_env("DM_LEAD_NICE"), all = gs_mask("DM_GUEST_CPUS"), lcpus = gs_mask("DM_LEAD_CPUS"), rcpus = gs_mask("DM_REPLAY_CPUS"), log = gs_env("DM_SCHED_LOG");
+    int nice = gs_env("DM_LEAD_NICE"), all = gs_mask("DM_GUEST_CPUS"), lcpus = gs_mask("DM_LEAD_CPUS"), rcpus = getenv("DM_REPLAY_CPUS") ? gs_mask("DM_REPLAY_CPUS") : all, log = gs_env("DM_SCHED_LOG");
     if (nice < -20 || nice > 0) nice = 0;
     if (rcpus != self_cpus) { gs_place(0, rcpus); self_cpus = rcpus; }
     if (!nice && !all && !lcpus && !g_ngs && !log) return;

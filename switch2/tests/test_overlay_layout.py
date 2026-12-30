@@ -62,9 +62,9 @@ int main(void) {
     rate_available = 1;   // a profile that offers 30 and 60 fps (DM_FPS_CHOICE)
     assert(ov_menu_item(OVM_T_GAME, 1) == OVM_RATE && ov_menu_body_count(OVM_T_GAME) == 5);
     // a game that draws through NVN: the 3D resolution, and the Power tab's Skip unused buffers; the other two switches are for every game
-    assert(ov_menu_item(OVM_T_GAME, 3) == -1 && ov_menu_item(OVM_T_POWER, 1) == OVM_PW_OUTPUT && ov_menu_item(OVM_T_POWER, 2) == -1 && ov_menu_item(OVM_T_POWER, 3) == OVM_PW_WAITS && ov_menu_body_count(OVM_T_POWER) == 2);
+    assert(ov_menu_item(OVM_T_GAME, 3) == -1 && ov_menu_item(OVM_T_POWER, 1) == OVM_PW_OUTPUT && ov_menu_item(OVM_T_POWER, 2) == -1 && ov_menu_item(OVM_T_POWER, 3) == OVM_PW_WAITS && ov_menu_item(OVM_T_POWER, 6) == OVM_PW_TEX && ov_menu_body_count(OVM_T_POWER) == 5);
     res_available = 1;
-    assert(ov_menu_item(OVM_T_GAME, 3) == OVM_RES && ov_menu_body_count(OVM_T_GAME) == 6 && ov_menu_item(OVM_T_POWER, 2) == -1 && ov_menu_body_count(OVM_T_POWER) == 2);   // (DM_VK_DISCARD is not in this core)
+    assert(ov_menu_item(OVM_T_GAME, 3) == OVM_RES && ov_menu_body_count(OVM_T_GAME) == 6 && ov_menu_item(OVM_T_POWER, 2) == -1 && ov_menu_body_count(OVM_T_POWER) == 5);   // (DM_VK_DISCARD is not in this core)
     zfg_available = 1;   // a device that can draw Zero FG's pictures
     assert(ov_menu_item(OVM_T_GAME, 6) == OVM_ZFG && ov_menu_body_count(OVM_T_GAME) == 7);
     zfg_available = 0;

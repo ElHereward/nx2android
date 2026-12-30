@@ -99,7 +99,7 @@ static inline int fpso_pack(int level, int pos, int colour, int outline, int siz
 // ---- the pause menu: a panel in the middle of the window: a row of tabs, the open tab's rows, and Resume. Everything is placed in a panel rectangle p
 // (x, y, width, height: the window's for touches, the raster's for drawing), so the touches and the drawing agree ----
 enum { OVM_RUMBLE, OVM_FPS, OVM_SR, OVM_SHARP, OVM_MODE, OVM_EXPORT, OVM_IMPORT, OVM_PAD, OVM_MENU_BTN, OVM_AUDIO,
-       OVM_POS, OVM_COLOUR, OVM_OUTLINE, OVM_SIZE, OVM_EXTERNAL_SIZE, OVM_DISPLAY, OVM_RATE, OVM_RES, OVM_PW_OUTPUT, OVM_PW_BUFFERS, OVM_PW_WAITS, OVM_DELETE, OVM_SYNC, OVM_ZFG, OVM_RESUME, OVM_TAB, OVM_N };   // OVM_TAB: the tabs' row;
+       OVM_POS, OVM_COLOUR, OVM_OUTLINE, OVM_SIZE, OVM_EXTERNAL_SIZE, OVM_DISPLAY, OVM_RATE, OVM_RES, OVM_PW_OUTPUT, OVM_PW_BUFFERS, OVM_PW_WAITS, OVM_PW_CORES, OVM_PW_PIPES, OVM_PW_TEX, OVM_DELETE, OVM_SYNC, OVM_ZFG, OVM_RESUME, OVM_TAB, OVM_N };   // OVM_TAB: the tabs' row;
             // OVM_DISPLAY: Fit, Fill or Stretch (ov_fit above);
             // OVM_FPS: how much the performance overlay shows, off included; OVM_POS .. OVM_SIZE: its corner, colour, outline and size, one value on with each press (fpso_step below);
             // OVM_MODE: handheld (performance) or docked (resolution); OVM_EXPORT, OVM_IMPORT, OVM_DELETE: the save manager (saves_android.c); OVM_SYNC: its sync folder (save_sync_android.c);
@@ -107,7 +107,8 @@ enum { OVM_RUMBLE, OVM_FPS, OVM_SR, OVM_SHARP, OVM_MODE, OVM_EXPORT, OVM_IMPORT,
             // OVM_ZFG: Zero FG, a generated picture between two of the game's (gfx_vk_zfg.inc);
             // OVM_RATE: 30 or 60 fps, where the profile offers both (DM_FPS_CHOICE; hle_fpslock.c takes it at the next present);
             // OVM_RES: the 3D resolution, the share of the game's own size its scene is drawn at (DM_VK_RES_SCALE; gfx_vk_exec_res_scale.inc takes it at the next submission);
-            // OVM_PW_*: the Power tab's switches (front_android.c POWER: DM_VK_PRESENT_DRAW, DM_VK_DISCARD, DM_SVC_SPIN), each on when it saves;
+            // OVM_PW_*: the Power tab's switches (front_android.c POWER: DM_VK_PRESENT_DRAW, DM_VK_DISCARD, DM_SVC_SPIN, DM_GUEST_CPUS, DM_VK_ASYNC_PIPE, DM_VK_TEX_SOFT), each on when it saves;
+            // OVM_PW_TEX counts from the next start of the game;
             // OVM_PAD: a controller's face buttons by their position or by their label (front_android.c pad_labels);
             // OVM_MENU_BTN: the on-screen menu button shown or auto-hidden in play (front_android.c dm_menu_btn_autohide)
 enum { OVM_T_PAD, OVM_T_GAME, OVM_T_POWER, OVM_T_SAVES, OVM_T_FPS, OVM_TABS };   // the tabs, by what a player looks for (at most 8: three bits of dm_menu_state)
@@ -115,7 +116,7 @@ enum { OVM_T_PAD, OVM_T_GAME, OVM_T_POWER, OVM_T_SAVES, OVM_T_FPS, OVM_TABS };  
 static const int OVM_TAB_ITEMS[OVM_TABS][OVM_PER_TAB] = {
     [OVM_T_PAD]   = {OVM_MENU_BTN, OVM_RUMBLE, OVM_PAD, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
     [OVM_T_GAME]  = {OVM_RATE, OVM_MODE, OVM_RES, OVM_SR, OVM_SHARP, OVM_ZFG, OVM_DISPLAY, OVM_EXTERNAL_SIZE, OVM_AUDIO, -1, -1, -1, -1},
-    [OVM_T_POWER] = {OVM_PW_OUTPUT, OVM_PW_BUFFERS, OVM_PW_WAITS, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+    [OVM_T_POWER] = {OVM_PW_OUTPUT, OVM_PW_BUFFERS, OVM_PW_WAITS, OVM_PW_CORES, OVM_PW_PIPES, OVM_PW_TEX, -1, -1, -1, -1, -1, -1, -1},
     [OVM_T_SAVES] = {OVM_EXPORT, OVM_IMPORT, OVM_DELETE, OVM_SYNC, -1, -1, -1, -1, -1, -1, -1, -1, -1},
     [OVM_T_FPS]   = {OVM_FPS, OVM_POS, OVM_SIZE, OVM_COLOUR, OVM_OUTLINE, -1, -1, -1, -1, -1, -1, -1, -1}};
 static const char *const OVM_TAB_NAMES_EN[OVM_TABS] = {"Pad", "Game", "Power", "Saves", "FPS"};   // (short: five share the panel's width)

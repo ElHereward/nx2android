@@ -430,6 +430,9 @@ static const char *ovm_label(int it) {
     case OVM_PW_OUTPUT: return TR("One-step output", "单步输出");
     case OVM_PW_BUFFERS: return TR("Skip unused buffers", "跳过无用缓冲");
     case OVM_PW_WAITS: return TR("Sleep while waiting", "等待时休眠");
+    case OVM_PW_CORES: return TR("Fast cores only", "仅用快速核心");
+    case OVM_PW_PIPES: return TR("Background pipelines", "后台编译管线");
+    case OVM_PW_TEX: return TR("Soft textures (restart)", "柔和纹理（重启生效）");
     case OVM_POS: return TR("Position", "位置");
     case OVM_COLOUR: return TR("Colour", "颜色");
     case OVM_OUTLINE: return TR("Outline", "描边");
@@ -539,7 +542,7 @@ static void ov_menu_panel(const ov_canvas *cv, int st, int position) {
             cv_rrect(target, x0 + cur * segw, cy - hh / 2, x0 + (cur + 1) * segw, cy + hh / 2, hh / 2, C_ACCENT);
             for (int k = 0; k < n; k++) cv_text(target, x0 + k * segw + (segw - cv_text_w(ovm_seg(it, k), is)) / 2, cy, ovm_seg(it, k), is, k == cur ? C_WHITE : C_DIM);
         } else {   // a switch
-            int on = it == OVM_ZFG ? dm_overlay_zero_fg() : it >= OVM_PW_OUTPUT && it <= OVM_PW_WAITS ? dm_overlay_power(it) : st >> ovm_bit(it) & 1; float sx0 = x1 - sw;
+            int on = it == OVM_ZFG ? dm_overlay_zero_fg() : it >= OVM_PW_OUTPUT && it <= OVM_PW_TEX ? dm_overlay_power(it) : st >> ovm_bit(it) & 1; float sx0 = x1 - sw;
             cv_rrect(target, sx0, cy - sh / 2, x1, cy + sh / 2, sh / 2, on ? C_ACCENT : C_OFF);
             cv_disc(target, on ? x1 - sh / 2 : sx0 + sh / 2, cy, sh / 2 - fmaxf(2, sh * 0.1f), on ? C_WHITE : C_KNOB_OFF);
             const char *word = on ? TR("ON", "开") : TR("OFF", "关"); cv_text(target, sx0 - gap - cv_text_w(word, is), cy, word, is, on ? C_WHITE : C_DIM);
