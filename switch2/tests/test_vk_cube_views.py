@@ -71,7 +71,8 @@ static int diag_drops;
 static void vk_tex_diag_native(unsigned cause, const tex_t *t, const vkimg_t *im) { assert(cause == TEX_DIAG_VIEW_DROP && !t && im); diag_drops++; }
 uint64_t g_tex_gen_why[4];
 static vkimg_t *g_desc_im;
-static int g_up_native_trace;
+static int g_up_native_trace, g_half_collect; static uint64_t g_half_id;
+static uint64_t half_mix(uint64_t h, uint64_t v) { return h * 31 + v; }
 static void up_native_texture_trace(const dmsv_bind *b, uint64_t h, const VkDescriptorImageInfo *ii, vkimg_t *im, int storage, int cached) { (void)b; (void)h; (void)ii; (void)im; (void)storage; (void)cached; abort(); }
 // gfx_vk.h declares this; vk_tex_view calls it before its definition
 VkImageView vk_tex_view_as(const tex_t *t, const view_t *vw, int dim, int arrayed, int as_attachment, vkimg_t **img_out, VkFormat vfmt);

@@ -6,6 +6,7 @@
 #include "gfx_vk.h"
 #include "upscale_square_vk.h"
 #include "dlss_vk.h"
+#include "gfx_vk_half.h"
 #include "gfx_vk_bar.h"
 #include "movie_fill_vk.h"   // the decoded movie picture in place of a skipped post-processing stage (passthru_replace)
 #include "gfx_vk_slot.h"
@@ -2634,8 +2635,9 @@ static void fs_trace_texture_note(int st, const dmsv_bind *b, uint64_t h,
     g_fs_image_collect = 1; cs_trace_image_note(b, ii, im, t, v, 0); g_fs_image_collect = 0;
 }
 static vkimg_t *g_desc_im;   // the image tex_desc_for's last view is of (NULL: the dummy), for the ring of pool tables
+static int g_half_collect; static uint64_t g_half_id;   // the images of the dispatch being bound (gfx_vk_half.h)
 static int tex_desc_for(int st, const dmsv_bind *b, uint64_t h, VkDescriptorImageInfo *ii, int storage) {   // the view's view_num
-    g_desc_im = NULL;
+    g_desc_im = NULL; if (g_half_collect) g_half_id = half_mix(g_half_id, (h & 0xfffff) << 1 | (uint64_t)(storage != 0));
     int tid = (int)(h & 0xfffff); const view_t *v = NULL; const tex_t *t = NULL;
     ii->imageLayout = VK_IMAGE_LAYOUT_GENERAL; ii->sampler = storage ? VK_NULL_HANDLE : samp_for(st, b, h, 0); ii->imageView = VK_NULL_HANDLE;
     int sc = storage ? img_fmt_cls(b->fmt) : 0;   // FINAL FANTASY TACTICS' UI composite declares its window image r32ui over an RGBA8 texture: the view is in the shader's class
@@ -4969,10 +4971,11 @@ static int dispatch_indirect_spans(uint64_t addr, VkBuffer src[3], VkBufferCopy 
 }
 // ---- dispatches run in every second present only (DM_VK_HALF_CS=<key>,<key>…, a profile's, live): work whose result the game keeps and only follows slowly, as an automatic
 // exposure's: Pokemon Pokopia counts the brightness of every texel of its 1920x1080 scene in each frame (clear, histogram, average; 1.2 ms on an Adreno 740 at 401 MHz). All
-// of one chain have to be named, so that none reads a half-made result. Off (empty) by default
+// of one chain have to be named, so that none reads a half-made result. Work asked for only once is never left out (gfx_vk_half.h). Off (empty) by default
 static uint64_t g_half_cs[16]; static int g_half_n; static int g_half_every = 2;   // DM_VK_HALF_CS_EVERY: in every third to eighth instead
 static void half_cs_read(const char *e) { g_half_n = 0; while (e && *e && g_half_n < 16) { char *q; uint64_t k = strtoull(e, &q, 16); if (q == e) break; if (k) g_half_cs[g_half_n++] = k; e = *q == ',' ? q + 1 : q; if (e == q) break; } }
-static int half_cs_skip(uint64_t key) { if (!g_half_n || !(g_tex_frame % (uint64_t)g_half_every)) return 0; for (int i = 0; i < g_half_n; i++) if (g_half_cs[i] == key) return 1; return 0; }
+static int half_cs_named(uint64_t key) { for (int i = 0; i < g_half_n; i++) if (g_half_cs[i] == key) return 1; return 0; }
+static half_slot g_half_slots[HALF_SLOTS];   // (the replay's thread only)
 // The memory a direct dispatch touches, for the barriers between dispatches (gfx_vk_bar.h): its shader's storage buffers and constants. Sampled images are only read, and no dispatch
 // whose memory is known writes an image (an image over memory a buffer wrote is filled by a copy, which gets its full barrier). Any other binding: not known
 static void dispatch_use(const vkshader_t *cs, bar_use *u) {
@@ -5007,7 +5010,7 @@ static void dispatch(const p_dispatch *d) {
     }
     if (g_pt_n && passthru_kernel(cs->key) && passthru_replace(cs, d)) {
         if (selected_trace) VKLOG("compute trace key %016llx returned: passthrough/movie replacement", (unsigned long long)cs->key); return; }
-    if (half_cs_skip(cs->key)) return;
+    int half = g_half_n && half_cs_named(cs->key);
     if (skip_kernel(cs->key, d)) { if (selected_trace) VKLOG("compute trace key %016llx returned: DM_VK_SKIP_CS", (unsigned long long)cs->key); return; }
     native_trace |= selected_trace;
     VkBuffer src[3]; VkBufferCopy spans[3]; int nspans = 0;   // the indirect counts' source ranges (upstream #206); none: ours' direct indirect dispatch below
@@ -5043,8 +5046,10 @@ static void dispatch(const p_dispatch *d) {
     g_up_native_trace = native_trace; g_cs_images_n = g_cs_images_copies = 0; g_cs_trace_collect = selected_trace && g_cs_trace_dump;
     g_cs_buffers_n = g_cs_buffers_reserved = 0; g_cs_buffer_collect = selected_trace && g_cs_trace_buffers;
     VkDescriptorBufferInfo indirect_c0 = {0};
+    g_half_collect = half; g_half_id = cs->key;
     uint32_t dofs[96]; VkDescriptorSet set = stage_set(5, cs, dofs, nspans ? &indirect_c0 : NULL);
-    g_up_native_trace = 0; g_cs_trace_collect = 0; g_cs_buffer_collect = 0;
+    g_half_collect = 0; g_up_native_trace = 0; g_cs_trace_collect = 0; g_cs_buffer_collect = 0;
+    if (half && half_skip(g_half_slots, g_half_id, g_tex_frame, (unsigned)g_half_every)) return;   // its images are known only now
     uint64_t ck[5] = {cs->key, g_num_um, g_num_im, g_num_sm, g_num_sm ? (uint64_t)g_rs_pct : 0};
     pthread_mutex_lock(&g_cpipe_mu); VkPipeline p = nvn_hm_get(&g_cpipes, ck); pthread_mutex_unlock(&g_cpipe_mu);
     if (!p) {
