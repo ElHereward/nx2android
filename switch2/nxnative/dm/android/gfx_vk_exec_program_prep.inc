@@ -9,7 +9,8 @@
 // the player can go on at once (the rest then runs below the game's threads). No draw is left out or drawn differently, whatever the outcome here.
 #define PROGRAMS_MAGIC 0x32475250u   // "PRG2", the number of rows, then the rows (vertex key, fragment key, their integer-view bindings, the fragment shader's bindings read by texel from a small image of the 3D resolution; porter/pipeline.py programs_file: a profile's shader_drawn.tsv, else the pairs of the game's files)
 enum { PREP_COLS = 5 }; static uint64_t (*g_prep)[PREP_COLS]; static size_t g_prep_n; static size_t g_prep_next, g_prep_left; static uint64_t g_prep_t0; static uint8_t g_prep_hash[32];
-#define PREP_CACHE_MAX (192u << 20)   // a long list ends here: a cache over PCACHE_MAX_BYTES (256 MB) is not saved at all, and play adds to it (about 28 KB a pair with Turnip)
+#define PREP_CACHE_MAX (320u << 20)   // a long list ends here: a cache over PCACHE_MAX_BYTES (384 MB) is not saved at all, and play adds to it (about 28 KB a pair with Turnip,
+// 80 with the variants). Entries of an older list or another 3D resolution stay in it: Fire Emblem Fortune's Weave's held 217 MB after one evening, so at 192 a changed list was not prepared
 static _Atomic size_t g_prep_built; static _Atomic int g_prep_full;
 __attribute__((weak)) void dm_prep_progress(int permille) { (void)permille; }   // front_android.c: 0..1000 the panel's bar, -1 done
 __attribute__((weak)) int dm_prep_background(void) { return 1; }                 // front_android.c: 1 once the player went on
