@@ -1235,16 +1235,16 @@ vkpool_t *vk_pool_holding(uint64_t addr, uint64_t len) {
 static vkpool_t *vk_pool_of_(uint64_t addr, uint64_t len, int back) {
     if (len > UINT64_MAX - addr) return NULL;   // (as pool_find_locked: addr + len below would wrap)
     // the last pools this thread found, while none was added or removed: the replay looks up every buffer binding of every draw, and the read lock alone was ~6% of it
-    static __thread struct { uint32_t gen; vkpool_t *p[4]; } c;   // gen: g_pool_gen + 1 (0: empty)
+    static __thread struct { uint32_t gen; vkpool_t *p[8]; } c;   // gen: g_pool_gen + 1 (0: empty)
     uint32_t g = __atomic_load_n(&g_pool_gen, __ATOMIC_ACQUIRE) + 1;
-    if (c.gen == g) for (int i = 0; i < 4; i++) { vkpool_t *p = c.p[i]; if (p && addr >= p->lo && addr + len <= p->hi) return p; }   // (cached pools are backed: backing bumps the generation)
+    if (c.gen == g) for (int i = 0; i < 8; i++) { vkpool_t *p = c.p[i]; if (p && addr >= p->lo && addr + len <= p->hi) return p; }   // (cached pools are backed: backing bumps the generation)
     vkpool_t *r = NULL; int across = 0;
     pthread_rwlock_rdlock(&g_pool_mu);
     r = pool_find_locked(addr, len, &across);
     int unbacked = r && !r->backed;
     pthread_rwlock_unlock(&g_pool_mu);
     if (unbacked && back) { r = pool_back_at(addr, len); g = __atomic_load_n(&g_pool_gen, __ATOMIC_ACQUIRE) + 1; }
-    if (r && (r->backed || !back)) { if (c.gen != g) { memset(&c, 0, sizeof c); c.gen = g; } if (r->backed) { memmove(&c.p[1], &c.p[0], 3 * sizeof *c.p); c.p[0] = r; } }
+    if (r && (r->backed || !back)) { if (c.gen != g) { memset(&c, 0, sizeof c); c.gen = g; } if (r->backed) { memmove(&c.p[1], &c.p[0], 7 * sizeof *c.p); c.p[0] = r; } }
     if (!r && across) { static uint64_t n; uint64_t k = ++n; if (!(k & (k - 1))) LOG("[RED] [vk] %llu ranges across two chunks of a memory pool (ZC_CHUNK; this one %#llx +%#llx, for %s): no buffer for them", (unsigned long long)k, (unsigned long long)addr, (unsigned long long)len, vk_pool_tag ? vk_pool_tag : "other"); }
     return r;
 }
@@ -2300,17 +2300,44 @@ static void sub_gpu_wrote(uint64_t a, uint64_t n) {   // into the open submissio
     if (best >= 0 && (bd <= 65536 || s->ngw == GW_SUB)) { if (lo < s->gw[best].lo) s->gw[best].lo = lo; if (hi > s->gw[best].hi) s->gw[best].hi = hi; }
     else { s->gw[s->ngw].lo = lo; s->gw[s->ngw].hi = hi; s->ngw++; }
 }
+// A quick no for vk_gpu_pending: per 4 KB block (hashed) the last submission that writes it. The replay asks for every constant buffer it copies, and going through the list of up to
+// GW_MAX writes was 13.5 % of its thread (Fire Emblem Fortune's Weave's city: 3.7 ms a frame). A block's entry never goes back, so it can only say "maybe" too often, never "no" wrongly.
+// A write over GW_WIDE blocks is kept apart by its range; with no place left for one, everything is "maybe" until it is done
+enum { GW_BLOCKS = 8192, GW_WIDE = 256, GW_NWIDE = 16 };
+static uint64_t g_gw_block[GW_BLOCKS], g_gw_all; static gpuw_t g_gw_wide[GW_NWIDE];
+static inline unsigned gw_slot(uint64_t block) { return (unsigned)((block ^ block >> 13) & (GW_BLOCKS - 1)); }
+static void gw_note(uint64_t a, uint64_t n, uint64_t fence) {
+    if (!n) return;
+    uint64_t b = a >> 12, e = (a + n - 1) >> 12;
+    if (e >= b && e - b < GW_WIDE) { for (; b <= e; b++) g_gw_block[gw_slot(b)] = fence; return; }
+    uint64_t hi = a + n < a ? ~0ull : a + n, done = vk_fence_done(); int free = -1;
+    for (int i = 0; i < GW_NWIDE; i++) {
+        if (g_gw_wide[i].lo == a && g_gw_wide[i].hi == hi) { g_gw_wide[i].fence = fence; return; }
+        if (g_gw_wide[i].fence <= done) free = i;
+    }
+    if (free >= 0) g_gw_wide[free] = (gpuw_t){a, hi, fence}; else g_gw_all = fence;
+}
+static int gw_maybe(uint64_t a, uint64_t n, uint64_t done) {   // 0: no write of a submission after `done` touches [a, a + n)
+    if (g_gw_all > done) return 1;
+    for (int i = 0; i < GW_NWIDE; i++) if (g_gw_wide[i].fence > done && g_gw_wide[i].lo < a + n && a < g_gw_wide[i].hi) return 1;
+    if (!n) return 1;
+    uint64_t b = a >> 12, e = (a + n - 1) >> 12;
+    if (e < b || e - b >= GW_WIDE) return 1;
+    for (; b <= e; b++) if (g_gw_block[gw_slot(b)] > done) return 1;
+    return 0;
+}
 void vk_gpu_wrote(uint64_t a, uint64_t n) {
     uint64_t f = g_fence + 1;
     for (int i = g_ngw - 1; i >= 0 && g_gw[i].fence == f; i--) if (g_gw[i].lo <= a && a + n <= g_gw[i].hi) return;
     if (g_ngw == GW_MAX) { uint64_t done = vk_fence_done(); int o = 0; for (int i = 0; i < g_ngw; i++) if (g_gw[i].fence > done) g_gw[o++] = g_gw[i]; g_ngw = o; }
     if (g_ngw == GW_MAX) { memmove(g_gw, g_gw + 1, sizeof *g_gw * (GW_MAX - 1)); g_ngw--; }
-    g_gw[g_ngw++] = (gpuw_t){a, a + n, f};
+    g_gw[g_ngw++] = (gpuw_t){a, a + n, f}; gw_note(a, n, f);
     sub_gpu_wrote(a, n);
 }
 int vk_gpu_pending(uint64_t a, uint64_t n) {
     if (!g_ngw) return 0;
     uint64_t done = vk_fence_done();
+    if (!gw_maybe(a, n, done)) return 0;
     for (int i = g_ngw - 1; i >= 0; i--) if (g_gw[i].fence > done && g_gw[i].lo < a + n && a < g_gw[i].hi) return 1;
     return 0;
 }
