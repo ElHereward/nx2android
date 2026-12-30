@@ -667,6 +667,16 @@ void vk_init(void) {
     static VkPhysicalDeviceFaultFeaturesEXT dfault = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FAULT_FEATURES_EXT};
     if (has_ext(ex, ne, "VK_EXT_device_fault")) { VkPhysicalDeviceFeatures2 q = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, &dfault}; vkGetPhysicalDeviceFeatures2(V.pd, &q); }
     if (dfault.deviceFault) { on[non++] = "VK_EXT_device_fault"; dfault.deviceFaultVendorBinary = VK_FALSE; dfault.pNext = dnext; dnext = &dfault; }
+    // where a buffer texture may start: VK_EXT_texel_buffer_alignment gives the real rule, which can be one texel where the plain limit is 64 bytes (Turnip): a view then reads the
+    // pool in place where the CPU copied it before at every bind (vk_tbuf_view). Pokemon Pokopia's hold up to 4 MB and start 32 bytes past a multiple of 64
+    V.tbuf_align = (uint32_t)V.props.limits.minTexelBufferOffsetAlignment; V.tbuf_texel = 0;
+    static VkPhysicalDeviceTexelBufferAlignmentFeaturesEXT dtba = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TEXEL_BUFFER_ALIGNMENT_FEATURES_EXT};
+    if (non < sizeof on / sizeof *on && has_ext(ex, ne, "VK_EXT_texel_buffer_alignment")) {
+        VkPhysicalDeviceTexelBufferAlignmentProperties tp = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TEXEL_BUFFER_ALIGNMENT_PROPERTIES}; VkPhysicalDeviceProperties2 q = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &tp};
+        VkPhysicalDeviceFeatures2 qf = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, &dtba}; vkGetPhysicalDeviceFeatures2(V.pd, &qf); vkGetPhysicalDeviceProperties2(V.pd, &q);
+        if (dtba.texelBufferAlignment) { on[non++] = "VK_EXT_texel_buffer_alignment"; dtba.pNext = dnext; dnext = &dtba;
+            V.tbuf_align = (uint32_t)tp.uniformTexelBufferOffsetAlignmentBytes; V.tbuf_texel = tp.uniformTexelBufferOffsetSingleTexelAlignment; } }
+    VKLOG("buffer textures start at a multiple of %u bytes%s", V.tbuf_align, V.tbuf_texel ? " or of a texel" : "");
     VkDeviceCreateInfo dci = {VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, dnext, 0, 1, &qci, 0, NULL, non, on, NULL};
     VKCHK(vkCreateDevice(V.pd, &dci, NULL, &V.dev));
     vkGetDeviceProcAddr = (PFN_vkGetDeviceProcAddr)p_vkGetInstanceProcAddr(V.inst, "vkGetDeviceProcAddr");

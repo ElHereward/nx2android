@@ -573,6 +573,18 @@ static vkshader_t *vk_shader_q(uint64_t key, int stage, int quiet) {
       if (w2) { free(w); w = w2; nw = n2; VKLOG("shader %016llx (stage %d): subgroups of one invocation (the device's subgroup operations in this stage: %#x)", (unsigned long long)key, stage, ops); }
       else if (why[0]) VKLOG("[RED] shader %016llx (stage %d) uses subgroup operations the device lacks in this stage (it has %#x), and %s is not covered by the one-invocation rewrite: left as it is", (unsigned long long)key, stage, ops, why); }
     if (stage == 0) { uint32_t n2 = 0, *w2 = spv_vs_init(w, nw, &n2); if (w2) { free(w); w = w2; nw = n2; } }
+    // buffer textures the shader reads as 2D ones (gfx_vk_bufimage.c): texel buffer bindings from here on, as the texture's header has it on the Switch. DM_VK_BUF_IMAGE=0 (start-up, A/B): zeros
+    { static int on = -1; if (on < 0) { const char *e = getenv("DM_VK_BUF_IMAGE"); on = !(e && !atoi(e)); }
+      uint16_t tb[96]; uint8_t hit[96]; int ti[96], nt = 0, nh = 0; uint32_t n2 = 0, *w2 = NULL;
+      for (int i = 0; on && i < s->nbind && i < 96; i++) { const dmsv_bind *b = &s->b[i];
+          if ((b->kind == RK_TEX || b->kind == RK_TEX_UBO) && b->desc == RD_SAMPLED && b->dim == 1 && !(b->flags & 1) && b->count == 1 && !s->tbl[i]) { ti[nt] = i; tb[nt++] = b->binding; } }
+      if (nt) w2 = spv_buffer_images(w, nw, (uint32_t)s->set, tb, hit, nt, &n2);
+      if (w2) { dmsv_bind *b = malloc((size_t)s->nbind * sizeof *b);
+          if (!b) free(w2);
+          else { memcpy(b, s->b, (size_t)s->nbind * sizeof *b);
+              for (int k = 0; k < nt; k++) if (hit[k]) { b[ti[k]].kind = b[ti[k]].kind == RK_TEX ? RK_TBUF : RK_TBUF_UBO; b[ti[k]].desc = RD_TBUF; nh++; }
+              s->b = b; free(w); w = w2; nw = n2;   // (the table lives as long as the shader)
+              static int nl; if (nl++ < 16) VKLOG("shader %016llx (stage %d): %d of its 2D textures read as buffers: texel buffers", (unsigned long long)key, stage, nh); } } }
     // Maxwell's FMNMX returns the operand that is a number when the other is NaN, and its saturate turns NaN into 0 (IEEE minNum / maxNum, as Metal's fmin / fmax).
     // The translator emits GLSL.std.450 FMin / FMax / FClamp, whose result is undefined for a NaN operand, and Adreno passes the NaN on: their NaN-aware forms NMin /
     // NMax / NClamp give Maxwell's results. Xenoblade Chronicles 3's fur pixel shaders (4fd6e9e891e821cf, f8cc7339c930dc07) take max(0, sqrt(1 - x² - y²)) of
