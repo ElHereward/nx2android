@@ -66,7 +66,7 @@ static void menu_tab(int tab) { (void)tab; }
 static void menu_display(int v) { atomic_store(&g_set_display, v); }
 static void res_set(int i);
 static void menu_res(int i) { res_set(i); }
-static int power_state[3];   // the Power tab's switches (tests/test_power_menu.py has the real ones)
+static int power_state[8];   // the Power tab's switches (tests/test_power_menu.py has the real ones)
 static void power_set(int k, int on) { power_state[k] = on; }
 int dm_overlay_power(int item) { return power_state[item - OVM_PW_OUTPUT]; }
 static int fps_opt_press(int item, int by) { (void)item; (void)by; return 0; }

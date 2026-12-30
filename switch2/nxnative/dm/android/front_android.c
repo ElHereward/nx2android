@@ -156,11 +156,13 @@ static int fps_opt_press(int item, int by) {   // a menu item of the FPS tab, on
 // ---- the pause menu's Power tab: switches that save power in every game, off unless the profile sets them (docs/ARCHITECTURE.md, Power tab). Each is a live DM_ switch; on means it
 // saves, whatever value the profile gave it (DM_SVC_SPIN: 0 and 2 save, 1 does not). settings.txt keeps the player's own choice only: without one the profile's value holds
 // POWER_BEGIN
-enum { POWER_N = OVM_PW_WAITS - OVM_PW_OUTPUT + 1 };
-static const struct { const char *key, *env, *off, *on; } POWER[POWER_N] = {{"power_output", "DM_VK_PRESENT_DRAW", "0", "1"}, {"power_buffers", "DM_VK_DISCARD", "0", "1"}, {"power_waits", "DM_SVC_SPIN", "1", "2"}};
+enum { POWER_N = OVM_PW_TEX - OVM_PW_OUTPUT + 1 };
+static const struct { const char *key, *env, *off, *on; } POWER[POWER_N] = {{"power_output", "DM_VK_PRESENT_DRAW", "0", "1"}, {"power_buffers", "DM_VK_DISCARD", "0", "1"}, {"power_waits", "DM_SVC_SPIN", "1", "2"},
+    {"power_cores", "DM_GUEST_CPUS", "0", "fast"}, {"power_pipelines", "DM_VK_ASYNC_PIPE", "0", "1"}, {"power_textures", "DM_VK_TEX_SOFT", "0", "1"}};
 static int g_power_chosen[POWER_N]; static char g_power_own[POWER_N][8];   // the player chose it; the profile's own value, where that one saves already
-static int power_on(int k) { const char *e = getenv(POWER[k].env); return e && *e && strcmp(e, POWER[k].off) != 0; }
-static void power_init(void) { for (int k = 0; k < POWER_N; k++) snprintf(g_power_own[k], sizeof g_power_own[k], "%s", power_on(k) ? getenv(POWER[k].env) : POWER[k].on); }   // before settings.txt
+static int power_on(int k) { const char *e = getenv(POWER[k].env); if (k == OVM_PW_PIPES - OVM_PW_OUTPUT && !(e && *e)) return 1;   // (pipelines are built in the background unless something says 0)
+    return e && *e && strcmp(e, POWER[k].off) != 0; }
+static void power_init(void) { for (int k = 0; k < POWER_N; k++) snprintf(g_power_own[k], sizeof g_power_own[k], "%s", power_on(k) && getenv(POWER[k].env) ? getenv(POWER[k].env) : POWER[k].on); }   // before settings.txt
 static void power_set(int k, int on) { g_power_chosen[k] = 1; setenv(POWER[k].env, on ? g_power_own[k] : POWER[k].off, 1); }
 static int power_parse(const char *line) {   // one settings.txt line: 1 when it was one of these
     for (int k = 0; k < POWER_N; k++) { size_t n = strlen(POWER[k].key); if (!strncmp(line, POWER[k].key, n) && line[n] == '=') { power_set(k, atoi(line + n + 1) != 0); return 1; } }
@@ -168,7 +170,7 @@ static int power_parse(const char *line) {   // one settings.txt line: 1 when it
 }
 static void power_write(FILE *f) { for (int k = 0; k < POWER_N; k++) if (g_power_chosen[k]) fprintf(f, "%s=%d\n", POWER[k].key, power_on(k)); }
 // POWER_END
-int dm_overlay_power(int item) { return item >= OVM_PW_OUTPUT && item <= OVM_PW_WAITS && power_on(item - OVM_PW_OUTPUT); }   // gfx_vk_present.c: the row's switch
+int dm_overlay_power(int item) { return item >= OVM_PW_OUTPUT && item <= OVM_PW_TEX && power_on(item - OVM_PW_OUTPUT); }   // gfx_vk_present.c: the row's switch
 static int dm_fps_on(void) { return fpso_level(atomic_load(&g_fps_opts)) != FPSO_OFF; }
 int dm_fps_opts(void) { return atomic_load(&g_fps_opts); }   // gfx_vk_present.c: the counter's options, packed (fpso_*)
 static void settings_load(void) {
@@ -790,7 +792,7 @@ static void menu_do(int item) {
     else if (item == OVM_MODE && !opmode_locked()) { dm_set_opmode(dm_opmode() ? 0 : 1); dm_res_set(dm_opmode() ? DM_RES_MAX : DM_RES_BALANCED); settings_save(); }   // the game takes it when it goes on
     else if (item == OVM_RATE && fps_choice()) { setenv("DM_FPS_TARGET", dm_overlay_rate60() ? "30" : "60", 1); rate_apply(); atomic_fetch_add(&g_fps_ver, 1); settings_save(); }   // hle_fpslock.c takes it at the next present
     else if (item == OVM_RES) { menu_res(dm_overlay_res() + 1); return; }   // a press steps 100, 85, 75, 60 percent and round
-    else if (item >= OVM_PW_OUTPUT && item <= OVM_PW_WAITS) { power_set(item - OVM_PW_OUTPUT, !dm_overlay_power(item)); atomic_fetch_add(&g_fps_ver, 1); settings_save(); }   // live: from the next frames on
+    else if (item >= OVM_PW_OUTPUT && item <= OVM_PW_TEX) { power_set(item - OVM_PW_OUTPUT, !dm_overlay_power(item)); atomic_fetch_add(&g_fps_ver, 1); settings_save(); }   // live: from the next frames on (Soft textures: from the next start)
     else if (item == OVM_PAD) { atomic_store(&g_set_labels, !pad_labels()); settings_save(); }   // at once (pad_labels)
     else if (item == OVM_DISPLAY) { menu_display((atomic_load(&g_set_display) + 1) % OV_DISPLAY_N); return; }   // a press steps Fit, Fill, Stretch and round
     else if (item == OVM_MENU_BTN) { atomic_store(&g_set_menu_autohide, !atomic_load(&g_set_menu_autohide)); atomic_store(&g_menu_reveal_until, 0); atomic_fetch_add(&g_fps_ver, 1); settings_save(); }
