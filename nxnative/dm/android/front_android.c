@@ -598,12 +598,19 @@ static _Atomic int64_t g_sys_want, g_sys_full;   // when the overlay last asked 
 void dm_android_sysinfo(int full, dm_sysinfo *out) { int64_t t = mono_ns(); atomic_store(&g_sys_want, t); if (full) atomic_store(&g_sys_full, t); dm_sysinfo_get(out); }
 int dm_android_battery(void) { atomic_store(&g_temp_want, mono_ns()); return atomic_load(&g_bat_pct); }
 // The power and time rows, read in the same loop: BatteryManager's CURRENT_NOW (µA) and CHARGE_COUNTER (µAh) and the battery intent's voltage (mV) and plug, which any app
-// may read. The draw is the whole device's from its battery (Android gives no app's own), the game's while it runs. The current is smoothed (about 30 s), so the time left
-// (the charge left over that current) does not jump with each scene. Some phones give CURRENT_NOW in mA: a draw under 20 mA while unplugged is taken as mA (a phone running
+// may read. The draw is the whole device's from its battery (Android gives no app's own), the game's while it runs. The watts are the mean of the last
+// 10 s (pwr_mean); a slow average (about 30 s) stood there before, which after a start or unplugging crept up for a minute and a half and looked like a game that needs
+// more and more. The time left (the charge left over the current) keeps the slow one, so it does not jump with each scene. Some phones give CURRENT_NOW in mA: a draw under 20 mA while unplugged is taken as mA (a phone running
 // a game draws hundreds). Odin 3: µA, 8106 mAh counter. g_pwr_mw: -1 not known, -2 charging (the battery's current is then the charger's, not the draw)
 static _Atomic int g_pwr_mw = -1, g_pwr_min = -1;
 __attribute__((weak)) uint64_t dm_frames_shown(void) { return 0; }   // gfx_vk_present.c: the game's frames shown so far (the counter's FPS)
 void dm_android_power(int *mw, int *min) { atomic_store(&g_temp_want, mono_ns()); *mw = atomic_load(&g_pwr_mw); *min = atomic_load(&g_pwr_min); }
+#define PWR_N 5   // samples in the shown mean, one every 2 s
+typedef struct { double w[PWR_N]; int n, at; } pwr_win;
+static double pwr_mean(pwr_win *p, double w) {   // takes a sample (W) → the mean of the last PWR_N
+    p->w[p->at] = w; p->at = (p->at + 1) % PWR_N; if (p->n < PWR_N) p->n++;
+    double s = 0; for (int i = 0; i < p->n; i++) s += p->w[i]; return s / p->n;
+}
 static void *temp_watch(void *a) {
     JavaVM *vm = a; JNIEnv *E = NULL; pthread_setname_np(pthread_self(), "tempwatch");
     char zones[64][64]; int nz = 0; uint8_t zgpu[64];
@@ -640,6 +647,7 @@ static void *temp_watch(void *a) {
     // or settings at different frame rates), the chip's and the battery's temperature and the time left. Sampled whether the counter is shown or not (two binder calls
     // every 2 s); DM_POWER_LOG=0 in env.txt turns the log and this sampling off
     const char *pl = getenv("DM_POWER_LOG"); int plog = !(pl && pl[0] == '0') && bm;
+    pwr_win win = {0}; char e_t[96]; int e_to = 0;   // the minute's course, a mean of 10 s each
     double e_sum = 0; int e_n = 0; int64_t e_t0 = 0; uint64_t e_f0 = 0;
     for (;;) {
         struct timespec d = {2, 0}; nanosleep(&d, NULL);
@@ -666,22 +674,25 @@ static void *temp_watch(void *a) {
                 jlong ua = (*E)->CallLongMethod(E, bm, mProp, 2), uah = (*E)->CallLongMethod(E, bm, mProp, 1); if (jx(E)) ua = uah = LLONG_MIN;   // BATTERY_PROPERTY_CURRENT_NOW, _CHARGE_COUNTER
                 if (kv) (*E)->DeleteLocalRef(E, kv); if (kp) (*E)->DeleteLocalRef(E, kp);
                 double a = ua == LLONG_MIN || ua == 0 ? -1 : fabs((double)ua); int64_t now = mono_ns();
-                if (plug) { atomic_store(&g_pwr_mw, -2); atomic_store(&g_pwr_min, -2); cur_avg = -1; }
+                if (plug) { atomic_store(&g_pwr_mw, -2); atomic_store(&g_pwr_min, -2); cur_avg = -1; win.n = win.at = 0; }
                 else if (a > 0 && mv > 2000 && mv < 6000) {
                     if (a < 20000) a *= 1000;   // mA
+                    if (now - cur_t > 10000000000ll) win.n = win.at = 0;   // (nothing sampled for a while: old values go)
                     cur_avg = cur_avg < 0 || now - cur_t > 10000000000ll ? a : cur_avg + (a - cur_avg) * 0.07;   // (2 s samples: about 30 s to settle)
                     cur_t = now;
-                    atomic_store(&g_pwr_mw, (int)(cur_avg * mv / 1e6 + 0.5));
+                    double shown = pwr_mean(&win, a * mv / 1e9);
+                    atomic_store(&g_pwr_mw, (int)(shown * 1000 + 0.5));
                     atomic_store(&g_pwr_min, uah > 0 && uah != LLONG_MAX ? (int)((double)uah / cur_avg * 60 + 0.5) : -1);
                     if (!logged) { logged = 1; LOG("[perf] power for the counter: %.0f uA at %d mV (%.2f W), charge counter %lld uAh", a, mv, a * mv / 1e9, (long long)uah); }
                     if (plog) {
                         uint64_t fr = dm_frames_shown();
-                        if (!e_t0) { e_t0 = now; e_f0 = fr; e_sum = 0; e_n = 0; }
+                        if (!e_t0) { e_t0 = now; e_f0 = fr; e_sum = 0; e_n = 0; e_to = 0; e_t[0] = 0; }
                         e_sum += a * mv / 1e9; e_n++;
+                        if (e_n % PWR_N == 0 && e_to < (int)sizeof e_t - 8) e_to += snprintf(e_t + e_to, sizeof e_t - (size_t)e_to, " %.1f", shown);
                         if (now - e_t0 >= 60000000000ll) {
                             double w = e_sum / e_n, fps = (double)(fr - e_f0) * 1e9 / (double)(now - e_t0); int mn = atomic_load(&g_pwr_min);
-                            LOG("[perf] power %.2f W over %.0f s (%d samples), %.1f fps, %.0f mJ per frame; SOC %dC, BAT %dC; time left %d:%02d", w, (now - e_t0) / 1e9, e_n, fps,
-                                fps > 0.5 ? w / fps * 1000 : 0, atomic_load(&g_temp_soc), atomic_load(&g_temp_bat), mn > 0 ? mn / 60 : 0, mn > 0 ? mn % 60 : 0);
+                            LOG("[perf] power %.2f W over %.0f s (%d samples), %.1f fps, %.0f mJ per frame; SOC %dC, BAT %dC; time left %d:%02d; every 10 s:%s", w, (now - e_t0) / 1e9, e_n, fps,
+                                fps > 0.5 ? w / fps * 1000 : 0, atomic_load(&g_temp_soc), atomic_load(&g_temp_bat), mn > 0 ? mn / 60 : 0, mn > 0 ? mn % 60 : 0, e_t);
                             e_t0 = 0;
                         }
                     }
