@@ -190,7 +190,7 @@ class HostReader(unittest.TestCase):   # native bundle reader and vk_shader_q th
         lookup = src[lookup_start:src.index("    // texture tables (gfx_vk.h)", lookup_start)]   # ours: the texture / pool table moves follow the reflection (they need Vulkan state)
         header = (REPO / 'nxnative/dm/android/gfx_vk.h').read_text(encoding='utf-8')
         types = header[header.index('enum { RK_SUPPORT'):header.index('} vkshader_t;') + len('} vkshader_t;')]   # ours: from the kind enums (the bundle open scans set 0's pool kinds)
-        pools = '\n'.join(l for l in header.splitlines() if l.startswith(('enum { VK_NSETS', 'enum { POOL_TEX_SLOTS')))
+        pools = '\n'.join(l for l in header.splitlines() if l.startswith(('enum { TBL_SLOTS', 'enum { VK_NSETS', 'enum { POOL_TEX_SLOTS')))
         set_start = src.index('static int set_of(')
         set_of = src[set_start:src.index('\n', set_start)]
         harness = r'''

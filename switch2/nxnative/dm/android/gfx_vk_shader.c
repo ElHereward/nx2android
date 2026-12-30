@@ -483,21 +483,26 @@ static vkshader_t *vk_shader_q(uint64_t key, int stage, int quiet) {
     if (stage == 1 && s->local[0] >> 31) {   // a fragment shader's output map in its header words (shader_vk.py ps_omap_words); the output-location masks keep their low bits
         s->omap = (s->local[1] >> 16) | (s->local[2] >> 16) << 16; s->omap_known = 1; s->local[0] &= 0xffff; s->local[1] &= 0xffff; s->local[2] &= 0xffff; }
     s->b = (const dmsv_bind *)(r + 20); s->c1 = r + 20 + (size_t)20 * s->nbind;
-    // texture tables (gfx_vk.h): the arrays of TBL_MIN+ combined image samplers read through one uniform buffer's handles, by slot; one source buffer per shader
+    // texture tables (gfx_vk.h): the arrays of TBL_MIN+ combined image samplers read through one uniform buffer's handles, by slot; each slot has its own source buffer
     uint32_t tbind[TBL_SLOTS] = {0}, tvar[TBL_SLOTS] = {0}; int thave[TBL_SLOTS] = {0}, tbig = 0; s->tbl_reg = -1;
     if (vk_tbl_n() && stage <= 4) for (int i = 0; i < s->nbind && i < 96; i++) { const dmsv_bind *b = &s->b[i];
         if (b->kind != RK_TEX_UBO || b->count < TBL_MIN || b->samp != RS_TEX || (b->flags & 2) || (b->dim != 1 && b->dim != 3) || b->reg < 0 || b->reg >= 16) continue;
         int slot = b->dim == 3 ? 2 : (b->flags & 1) ? 1 : 0;
-        if (thave[slot] || (s->ntbl && (s->tbl_reg != b->reg || s->tbl_off != b->off))) { static int nl; if (nl++ < 8) VKLOG("shader %016llx: texture array binding %u (%u entries, uniform buffer %d +%d) left in its stage's set: the table has %s", (unsigned long long)key, b->binding, b->count, b->reg, b->off, thave[slot] ? "that slot already" : "another source buffer"); continue; }
-        thave[slot] = 1; tbind[slot] = b->binding; s->tbl[i] = (uint8_t)(1 + slot); s->ntbl++; s->tbl_reg = b->reg; s->tbl_off = b->off; if (b->count > (uint32_t)vk_tbl_n()) tbig = 1; }
+        // (left in its stage's set only its first entry is written: every other one reads undefined descriptors)
+        if (thave[slot]) { static int nl; if (nl++ < 8) VKLOG("[RED] shader %016llx: texture array binding %u (%u entries, uniform buffer %d +%d) left in its stage's set: the table has that slot already; only its first entry is right", (unsigned long long)key, b->binding, b->count, b->reg, b->off); continue; }
+        int src = 0;
+        if (!s->ntbl) { s->tbl_reg = b->reg; s->tbl_off = b->off; }
+        else if (s->tbl_reg != b->reg || s->tbl_off != b->off) { while (src < s->tbl_nx && (s->tbl_xreg[src] != b->reg || s->tbl_xoff[src] != b->off)) src++;
+            if (src == s->tbl_nx) { s->tbl_xreg[src] = b->reg; s->tbl_xoff[src] = b->off; s->tbl_nx++; } src++; }
+        s->tbl_src[slot] = (uint8_t)src; thave[slot] = 1; tbind[slot] = b->binding; s->tbl[i] = (uint8_t)(1 + slot); s->ntbl++; if (b->count > (uint32_t)vk_tbl_n()) tbig = 1; }
     if (s->ntbl) {   // their variables (OpDecorate Binding), then the arrays cut to the table's length when they are longer
         for (uint32_t i = 5; i < nw;) { uint32_t n = w[i] >> 16, op = w[i] & 0xffff; if (!n) break;
             if (op == 71 && n >= 4 && w[i + 2] == 33) for (int t = 0; t < TBL_SLOTS; t++) if (thave[t] && w[i + 3] == tbind[t]) tvar[t] = w[i + 1];
             i += n; }
         uint32_t tv[TBL_SLOTS]; int ntv = 0; for (int t = 0; t < TBL_SLOTS; t++) if (thave[t]) { if (tvar[t]) tv[ntv++] = tvar[t]; else s->ntbl = 0; }
         if (s->ntbl && tbig && !spv_tbl_shrink(w, nw, tv, ntv, (uint32_t)vk_tbl_n())) s->ntbl = 0;
-        if (!s->ntbl) { memset(s->tbl, 0, sizeof s->tbl); memset(thave, 0, sizeof thave); s->tbl_reg = -1; static int nl; if (nl++ < 8) VKLOG("[RED] shader %016llx: its texture arrays could not be moved to the table (their SPIR-V could not be cut to %d); left in its stage's set", (unsigned long long)key, vk_tbl_n()); }
-        else { static int nl; if (nl++ < 4) VKLOG("shader %016llx: %d texture arrays moved to the table set (uniform buffer %d +%d, %d entries each)", (unsigned long long)key, s->ntbl, s->tbl_reg, s->tbl_off, vk_tbl_n()); }
+        if (!s->ntbl) { memset(s->tbl, 0, sizeof s->tbl); memset(thave, 0, sizeof thave); s->tbl_reg = -1; s->tbl_nx = 0; static int nl; if (nl++ < 8) VKLOG("[RED] shader %016llx: its texture arrays could not be moved to the table (their SPIR-V could not be cut to %d); left in its stage's set", (unsigned long long)key, vk_tbl_n()); }
+        else { static int nl; if (nl++ < 4) VKLOG("shader %016llx: %d texture arrays moved to the table set (uniform buffer %d +%d, %d other source buffers, %d entries each)", (unsigned long long)key, s->ntbl, s->tbl_reg, s->tbl_off, s->tbl_nx, vk_tbl_n()); }
     }
     // texture and sampler pools (gfx_vk.h RK_TEXP / RK_SAMPP; shader_vk.py classify pools): arrays indexed by the handle's texture or sampler ID, declared as long as the whole ID
     // ranges, into set 0's pool bindings by image kind (2D, 2D array, cube, 3D; the samplers under POOL_SAMP_B), cut to the tables' lengths with their index clamps. One a shader
