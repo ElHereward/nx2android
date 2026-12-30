@@ -70,7 +70,7 @@ static int rs_plan(void) {
     for (int i = 0; i <= 8 && ok; i++) {
         if (i < 8 ? i >= S.rt_n || !S.rt_has_col[i] : !S.rt_has_dep) continue;
         const tex_t *t = i < 8 ? &S.rt_col[i] : &S.rt_dep; const view_t *v = i < 8 ? (S.rt_has_cview[i] ? &S.rt_cview[i] : NULL) : S.rt_has_dview ? &S.rt_dview : NULL;
-        vkimg_t *im = vk_tex(t); if (!im) continue;
+        vkimg_t *im = vk_tex_whole(t); if (!im) continue;
         uint32_t lv = v && v->set_levels ? v->base_level : 0, iw = im->w >> lv ? im->w >> lv : 1, ih = im->h >> lv ? im->h >> lv : 1;
         if (lv >= im->levels || !rs_fits(t, im) || (n && (iw != w || ih != h))) ok = 0;
         w = iw; h = ih; a[n++] = im;

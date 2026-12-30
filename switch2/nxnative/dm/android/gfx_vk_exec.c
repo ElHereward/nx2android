@@ -5317,7 +5317,7 @@ static VkImageSubresourceLayers sub_of(vkimg_t *im, const view_t *v, int has_v, 
 }
 static void copy_b2t(const p_copy_b2t *c, int to_texture) {
     vk_end_pass_land();
-    vkimg_t *im = vk_tex(c->tex); const vkfmt_t *f = vk_fmt(c->tex->d.format);
+    vkimg_t *im = vk_tex_whole(c->tex); const vkfmt_t *f = vk_fmt(c->tex->d.format);
     if (!im || !f) return;
     vk_rs_use(im, to_texture);
     int zc_tex_wants(const void *, uint64_t); if (to_texture && zc_tex_wants((const void *)(uintptr_t)c->src, 1)) { void dm_codec_pool_gpu_read(uint64_t, uint64_t); dm_codec_pool_gpu_read(c->src, 1); }   // a picture slot read by the GPU: the codec's CPU path fills it
@@ -5416,7 +5416,7 @@ static int depth_scale(VkCommandBuffer cb, vkimg_t *s, vkimg_t *d, VkImageSubres
 }
 static void copy_t2t(const p_copy_t2t *c) {
     vk_end_pass();
-    vkimg_t *s = vk_tex(c->src), *d = vk_tex(c->dst);
+    vkimg_t *s = vk_tex_whole(c->src), *d = vk_tex_whole(c->dst);
     if (!s || !d) return;
     if (g_rs_live) { if (rs_copy(c, s, d)) return; vk_rs_use(s, 0); vk_rs_use(d, 1); }
     vk_watch(s, "copy source"); vk_watch(d, "copy destination");
@@ -5462,7 +5462,7 @@ static void copy_t2t(const p_copy_t2t *c) {
 }
 static void clear_tex(const p_clear_tex *c) {
     vk_end_pass();
-    vkimg_t *im = vk_tex(c->tex); if (!im) return;
+    vkimg_t *im = vk_tex_whole(c->tex); if (!im) return;
     vk_rs_use(im, 1);
     VkCommandBuffer cb = vk_cmd(); vk_tex_prepare(cb, im); vk_img_barrier_all(cb); im->gpu_w = 1;
     VkImageSubresourceLayers l = sub_of(im, &c->view, c->has_view, c->r.zoffset);

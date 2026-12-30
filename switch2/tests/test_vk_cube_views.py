@@ -30,6 +30,7 @@ class CubeViews(unittest.TestCase):
 #include <stdarg.h>
 #include "nxnative/dm/gfx/nvn/nvn_obj.h"
 #include "nxnative/dm/gfx/nvn/nvn_hmap.h"
+#include "nxnative/dm/android/gfx_vk_softtex.h"
 // a function, not ((void)0): view_log_selected (DM_VK_VIEW_LOG_SIZE) only uses its parameters in its log line
 static void vklog_ignore(const char *fmt, ...) { (void)fmt; }
 #define VKLOG(...) vklog_ignore(__VA_ARGS__)
@@ -62,6 +63,7 @@ static int dummy_dim, dummy_arr, dummy_ms, dummy_storage, dummy_int;
 static const vkfmt_t format = {.vk=VK_FORMAT_R8G8B8A8_UNORM, .kind=1, .bpb=4};
 static const vkfmt_t *vk_fmt(int f) { (void)f; return &format; }
 static vkimg_t *vk_tex(const tex_t *t) { (void)t; return &image; }
+static vkimg_t *vk_tex_whole(const tex_t *t) { return vk_tex(t); }
 static void alias_check(vkimg_t *im) { (void)im; }
 // symbols of this fork the cut code calls: movie zero-copy textures (movie_zc.h), the native-texture diagnostics (gfx_vk_texture_diag.h),
 // tex_desc_for's descriptor-image note and DM_VK_UP_NATIVE_TRACE; none of them is enabled here

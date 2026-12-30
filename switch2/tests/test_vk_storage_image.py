@@ -56,6 +56,7 @@ static void log_ignore(const char *fmt,...){(void)fmt;}
 #define VKLOG(...) log_ignore(__VA_ARGS__)
 #define VKRED_ONCE(id,...) log_ignore(__VA_ARGS__)
 static vkimg_t *vk_tex(const tex_t *t){assert(t->d.format==63);return &image;}
+static vkimg_t *vk_tex_whole(const tex_t *t) { return vk_tex(t); }
 static const vkfmt_t *vk_fmt(int f){return f==63?&format:f==10?&raw:f==11?&wrong:NULL;}
 static void vkGetPhysicalDeviceFormatProperties(VkPhysicalDevice pd,VkFormat f,VkFormatProperties *p){
  (void)pd;memset(p,0,sizeof *p);int ok=f==VK_FORMAT_R16G16B16A16_SFLOAT?promotion_supported:f==raw.vk?raw_supported:supported;
@@ -203,6 +204,8 @@ static void log_ignore(const char *fmt,...){(void)fmt;}
 #define VKLOG(...) log_ignore(__VA_ARGS__)
 #define VKRED_ONCE(id,...) log_ignore(__VA_ARGS__)
 static vkimg_t *vk_tex(const tex_t *t){(void)t;return &image;}
+static void soft_view(uint32_t left,uint32_t *lv0,uint32_t *nlv){(void)left;(void)lv0;(void)nlv;}
+static vkimg_t *vk_tex_whole(const tex_t *t) { return vk_tex(t); }
 static unsigned logged_views;   // view_log_selected: the passive DM_VK_VIEW_LOG_SIZE diagnostic, told of every view handed out
 static void view_log_selected(const tex_t *t,const view_t *v,const vkimg_t *im,int dim,int arrayed,int kind,const vview *native,int cached){
  (void)t;(void)v;(void)dim;(void)arrayed;(void)kind;(void)cached;assert(im==&image&&native&&native->v);logged_views++;

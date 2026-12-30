@@ -180,6 +180,7 @@ struct vkimg {
     uint64_t wseq, rseen;             // when it was last rendered to (gfx_vk_tex.c g_wseq); the newest overlapping write already reported
     uint64_t vkbytes;                 // the image's device memory (vkGetImageMemoryRequirements size): what the texture budget counts (gfx_vk_budget.c)
     int rb;                           // the game reads it back (gfx_vk_tex.c, read-ahead): 1 watched, 2 also looked up since its last copy
+    uint32_t soft;                    // the texture's finest levels this image is made without (gfx_vk_softtex.h; w, h and levels are the image's own)
     uint64_t zc_gen;                  // a texture over a movie picture slot (movie_zc_vk.c zc_tex_refresh): the slot's change count last converted into it
 };
 vkimg_t *vk_img_twin_size(const vkimg_t *im, uint32_t w, uint32_t h);   // a new image made as im was (format list, usage), at another size, not filled; NULL on failure
@@ -187,6 +188,7 @@ void vk_rs_drop(vkimg_t *im);                                    // its small im
 void vk_rs_use(vkimg_t *im, int write);                          // the full image holds the newest texels from here (write: it is about to be written)
 extern int g_rs_live, g_rs_att;                                  // small images alive; while begin_pass looks up a scaled pass's attachments
 vkimg_t *vk_tex(const tex_t *t);                                 // the image of a texture object (created, uploaded or refreshed as needed)
+vkimg_t *vk_tex_whole(const tex_t *t);                           // the same with every level of the texture, for all but sampling: a soft texture is made whole again (gfx_vk_softtex.h)
 int vk_tex_storage_prepare(const tex_t *t, const view_t *view);                    // before descriptor collection/render pass: preserve contents when adding storage usage
 void vk_lrz_forget(vkimg_t *im);                                 // an image is being dropped: the pass code forgets it (gfx_vk_exec.c)
 int vk_window_bottom_up(void);                                   // the game draws in lower-left origin mode: its window image is stored bottom-up (gfx_vk_exec.c)
