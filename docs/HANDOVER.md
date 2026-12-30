@@ -18,7 +18,7 @@ Read in this order:
 - **Switch 2:** `wip/switch2-base` keeps the history of the engine in `switch2/`. Work on the engine goes on in `switch2/` on `dev`, not there. `feat/switch2-core` is the try to merge both engines, given up; `wip/switch2-*` stay.
 - The worktrees of `feat/mac-app`, of `docs/render-scale-design` and of the Turnip driver are left alone unless the owner says otherwise.
 
-## Done from 2026-12-26 to 2026-12-29
+## Done from 2026-12-26 to 2026-12-30
 
 | Work | Commit | Seen on a device |
 |---|---|---|
@@ -39,6 +39,7 @@ Read in this order:
 | Switch 2 games: Fire Emblem's missing lights, light culling 15.5 -> 0.86 ms, 3D resolution changed without a long hold, AMD FSR 1 | `fix/switch2-warp-propagation`, `perf/switch2-warp-votes`, `fix/fortunes-weave-lighting`, `perf/switch2-res-switch-ahead`, `feat/switch2-dlss-res-scale`, `feat/switch2-fsr`, `fix/switch2-pool-whole` | Thor: the first dungeon at 30 fps, Pokopia outdoors at 60, recorded sound right |
 | Switch 2 games: characters no longer glow (texture tables with several source buffers), 2 GB of textures on 12 GB devices, more shaders prepared | `fix/switch2-table-sources`, `fix/switch2-half-dispatches`, `fix/switch2-texture-budget`, `fix/switch2-program-prep-limit`, `perf/fortunesweave-more-programs` | Odin 2 Mini: a dungeon of Fire Emblem Fortune's Weave with fights, the picture right; the stutter of first effects after the new preparation is not checked |
 | No on-screen gamepad any more, in both engines: no buttons, sticks, layout editor or themes; the menu button, the pause menu and the game's own touch stay | `feat/no-screen-gamepad` | Odin 2 Mini: Pokopia walked outdoors at 60 fps with a controller; dragging the menu button, touch in a game and the external display not tried |
+| Switch 2 games: a lighter replay thread, 6 GB of textures and a 2 GB shader cache as limits, soft textures and two more power switches; half precision tried and dropped | `perf/switch2-replay-lookups`, `fix/switch2-texture-budget-room`, `fix/switch2-cache-renew`, `feat/switch2-soft-textures`, `feat/switch2-power-switches`, `fix/switch2-soft-textures-image-flag` | Odin 2 Mini: Fire Emblem's city, standing, replay 27.3 -> about 24 ms a frame; no fight, no long session |
 | 42 pull requests to the original project (928-969), 8 closed that had no failing case to show | | see below |
 
 ## To do
