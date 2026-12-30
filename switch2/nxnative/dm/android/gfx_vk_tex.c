@@ -5,6 +5,7 @@
 //   dirty-page tracker saw a write to its pages; any other texture is the GPU's (render targets, images), filled only by GPU work.
 //   Version 1 keeps every image in VK_IMAGE_LAYOUT_GENERAL after its first use, ordered by whole-pipeline barriers.
 #include "gfx_vk.h"
+#include "gfx_vk_softtex.h"
 #include "movie_zc.h"   // zero-copy movie pictures: textures over a decoder pool's picture slot (zc_tex_wants, zc_tex_refresh)
 #include "nvn_tex.h"
 #include "../gfx/tex/nvn_deswizzle.h"
@@ -266,6 +267,21 @@ static vkimg_t *img_new(const tex_t *t, const vkfmt_t *f, VkImageUsageFlags extr
     im->layout = VK_IMAGE_LAYOUT_UNDEFINED; im->vkbytes = req.size;
     return im;
 }
+// Soft textures (gfx_vk_softtex.h): DM_VK_TEX_SOFT, read once
+static int sparse_tex(const tex_t *t);
+static uint64_t g_soft_n, g_soft_saved, g_soft_whole;   // images made soft, the storage bytes of what they leave out, made whole again
+static uint32_t soft_left(const tex_t *t, const vkfmt_t *f) {
+    static int want = -1; if (want < 0) { const char *e = getenv("DM_VK_TEX_SOFT"); want = e && atoi(e) > 0 ? atoi(e) : 0; if (want) VKLOG("soft textures: large block-compressed textures without their finest %d level(s) (DM_VK_TEX_SOFT)", want > SOFT_MAX ? SOFT_MAX : want); }
+    if (!want) return 0;
+    const nvn_texdesc *d = &t->d;
+    soft_tex s = {.packaged = t->has_layout && t->mem, .compressed = f->compressed && !f->dec, .is_2d = d->target == NVN_TEXTURE_TARGET_2D || d->target == NVN_TEXTURE_TARGET_2D_ARRAY,
+        .gpu = (d->flags & (NVN_TEXTURE_FLAGS_IMAGE | NVN_TEXTURE_FLAGS_LINEAR | NVN_TEXTURE_FLAGS_LINEAR_RENDER_TARGET)) != 0, .sparse = sparse_tex(t), .samples = d->samples, .levels = d->levels, .w = d->width, .h = d->height};
+    return soft_levels(&s, want);
+}
+static vkimg_t *img_new_soft(const tex_t *t, const vkfmt_t *f, uint32_t left) {   // the image of the texture from its level `left` on
+    tex_t s = *t; s.d.width >>= left; s.d.height >>= left; s.d.levels -= left;
+    vkimg_t *im = img_new(left ? &s : t, f, 0, VK_FORMAT_UNDEFINED); if (im) im->soft = left; return im;
+}
 vkimg_t *vk_img_twin_size(const vkimg_t *im, uint32_t w, uint32_t h) {
     vkimg_t *t = calloc(1, sizeof *t); if (!t) return NULL;
     t->usage = im->usage; t->cflags = im->cflags; t->fmt = im->fmt; t->vtype = im->vtype; t->aspect = im->aspect;
@@ -360,7 +376,7 @@ static void pkg_upload_(vkimg_t *im, const tex_t *t, const vkfmt_t *f) {
             if (linear) {   // linear storage: rows of the texture's stride, one level, one layer
                 size_t stride = t->d.stride ? t->d.stride : pitch;
                 for (uint32_t y = 0; y < by * z; y++) memcpy(dst + y * pitch, mem + (size_t)y * stride, pitch);
-            } else if (nvn_deswizzle(&t->d, lv, ly, mem, dst, pitch)) { free(blocks); free(copy); VKRED_ONCE(13, "deswizzle refused texture format %#x target %d", t->d.format, t->d.target); return; }
+            } else if (nvn_deswizzle(&t->d, lv + im->soft, ly, mem, dst, pitch)) { free(blocks); free(copy); VKRED_ONCE(13, "deswizzle refused texture format %#x target %d", t->d.format, t->d.target); return; }
             if (blocks) { dst = staged ? vk_stage_alloc((size_t)w * h * z * f->dbpp, 16, &sb, &so) : vk_scratch((size_t)w * h * z * f->dbpp, 16, &sb, &so); bc_decode(f, blocks, pitch, w, h, z, dst); free(blocks); }   // (BC the device lacks)
             VkBufferImageCopy r = {so, 0, 0, {im->aspect & VK_IMAGE_ASPECT_COLOR_BIT ? VK_IMAGE_ASPECT_COLOR_BIT : VK_IMAGE_ASPECT_DEPTH_BIT, lv, ly, 1}, {0, 0, 0}, {w, h, z}};
             vkCmdCopyBufferToImage(cb, sb, im->img, VK_IMAGE_LAYOUT_GENERAL, 1, &r);
@@ -553,8 +569,11 @@ static vkimg_t *vk_tex_(const tex_t *t) {
         if (keyed) evict_overlaps(k.pool, t->off, (int64_t)t->L.size);
         if (keyed && !t_pool_fill && g_reclaimed.n && nvn_hm_get(&g_reclaimed, &k)) nvn_hm_del(&g_reclaimed, &k);
         if (vk_sub_open()) vk_img_budget_make_room(t->L.size);   // (the texture budget: the least recently drawn go once the GPU is past this submission)
-        im = img_new(t, f, 0, VK_FORMAT_UNDEFINED); if (!im) { pthread_mutex_unlock(&g_img_mu); return NULL; }
+        uint32_t left = keyed ? soft_left(t, f) : 0;
+        im = img_new_soft(t, f, left); if (!im) { pthread_mutex_unlock(&g_img_mu); return NULL; }
         im->pool = k.pool; im->off = t->off; im->size = (int64_t)t->L.size; im->flags = t->d.flags; g_img_n++; g_img_bytes += t->L.size; g_img_vkbytes += im->vkbytes;
+        if (left) { g_soft_n++; for (uint32_t l = 0; l < left; l++) g_soft_saved += (uint64_t)((t->d.width >> l) + f->bw - 1) / f->bw * (((t->d.height >> l) + f->bh - 1) / f->bh) * f->bpb * im->layers;
+            if (!(g_soft_n & (g_soft_n - 1))) VKLOG("soft textures: %llu made so far, %.0f MB left out, %llu made whole again", (unsigned long long)g_soft_n, g_soft_saved / 1048576.0, (unsigned long long)g_soft_whole); }
         if (keyed) { alias_link(im); nvn_hm_put(&g_by_key, &k, im); } else nvn_hm_put(&g_by_serial, &t->serial, im);
     }
     tex_image_pin_resolved(pinned, im);
@@ -605,6 +624,22 @@ static vkimg_t *vk_tex_(const tex_t *t) {
     } else if (first) vk_tex_prepare(vk_upload_cmd(), im);
     return im;
 }
+// The image with every level, for what names a level or writes one: a target, a copy, a clear, a read-back, image stores. The game loaded the texture's content, so its storage still has
+// the levels left out; the image is changed in place, as vk_tex_storage_prepare below does it: what was recorded with the soft one keeps it until the submission's fence
+vkimg_t *vk_tex_whole(const tex_t *t) {
+    vkimg_t *im = vk_tex(t); if (!im || !im->soft || im->orphan) return im;
+    const vkfmt_t *f = vk_fmt(t->d.format); if (!f || !vk_sub_open()) return im;
+    vkimg_t *next = img_new(t, f, 0, VK_FORMAT_UNDEFINED); if (!next) return im;
+    vk_tex_view_drop_all(im);
+    if (im->full) { vk_defer_free_view(im->full); im->full = VK_NULL_HANDLE; }
+    if (im->sub) vk_defer_free_image_sub(im->img, im->sub); else vk_defer_free_image(im->img, im->mem);
+    g_img_vkbytes -= im->vkbytes; g_img_vkbytes += next->vkbytes;
+    im->img = next->img; im->mem = next->mem; im->sub = next->sub; im->usage = next->usage; im->cflags = next->cflags; im->layout = next->layout; im->vkbytes = next->vkbytes;
+    im->w = next->w; im->h = next->h; im->levels = next->levels; im->soft = 0;
+    free(next); pkg_upload(im, t, f);
+    if (g_soft_whole++ < 8) VKLOG("soft textures: %ux%u nvn format %#x made whole again (used as more than a sampled texture)", im->w, im->h, t->d.format);
+    return im;
+}
 // Binding as an image establishes storage usage even when the NVN texture builder omitted IMAGE.
 // Keep the storage-key object and all CPU/GPU ownership metadata. Only its native allocation/views change;
 // prior descriptors retain the old handles until the submission fence, and subsequent lookups see the copy.
@@ -615,7 +650,7 @@ int vk_tex_storage_prepare(const tex_t *t, const view_t *view) {
     if (!f || !vf || (vf->vk != f->vk && !storage_view_compatible(f, vf))) {
         VKRED_ONCE(174, "storage view format %#x is incompatible with texture format %#x", view && view->set_format ? view->format : t->d.format, t->d.format); return 0;
     }
-    vkimg_t *im = vk_tex(t);
+    vkimg_t *im = vk_tex_whole(t);
     if (!im) return 0;
     VkFormatProperties vp; vkGetPhysicalDeviceFormatProperties(V.pd, vf->vk, &vp);
     // A supported compatible view uses the original bits. Only an unsupported numeric base-format view takes the float promotion.
@@ -1004,7 +1039,7 @@ VkImageView vk_tex_view(const tex_t *t, const view_t *vw, int dim, int arrayed, 
 }
 VkImageView vk_tex_view_as(const tex_t *t, const view_t *vw, int dim, int arrayed, int view_kind, vkimg_t **img_out, VkFormat vfmt) {
     int as_attachment = view_kind == 1, storage = view_kind == 2;
-    vkimg_t *im = vk_tex(t); if (img_out) *img_out = im;
+    vkimg_t *im = view_kind ? vk_tex_whole(t) : vk_tex(t); if (img_out) *img_out = im;
     if (!im) return VK_NULL_HANDLE;
     if (storage && !(im->usage & VK_IMAGE_USAGE_STORAGE_BIT)) { VKRED_ONCE(162, "storage image used without successful preflight"); return VK_NULL_HANDLE; }
     if (as_attachment) { im->wseq = ++g_wseq; im->gpu_w = 1; } else if (im->novl) alias_check(im);
@@ -1012,7 +1047,8 @@ VkImageView vk_tex_view_as(const tex_t *t, const view_t *vw, int dim, int arraye
     if (!as_attachment) { void vk_texdump_note(vkimg_t *im); vk_texdump_note(im); }
     if (im->rs && (as_attachment ? g_rs_att : im->rs_state == 1)) { im = im->rs; if (img_out) *img_out = im; }   // the 3D resolution: the small image (gfx_vk_exec_res_scale.inc)
     const vkfmt_t *f = vk_fmt(vw && vw->set_format ? vw->format : t->d.format); if (!f) f = vk_fmt(t->d.format);
-    uint32_t lv0 = vw && vw->set_levels ? vw->base_level : 0, nlv = vw && vw->set_levels ? vw->nlevels : im->levels - lv0;
+    uint32_t lv0 = vw && vw->set_levels ? vw->base_level : 0, nlv = vw && vw->set_levels ? vw->nlevels : im->levels + im->soft - lv0;
+    if (im->soft) { if (!nlv || lv0 + nlv > im->levels + im->soft) nlv = im->levels + im->soft - (lv0 < im->levels + im->soft ? lv0 : 0); soft_view(im->soft, &lv0, &nlv); }
     if (lv0 >= im->levels) lv0 = im->levels - 1; if (!nlv || lv0 + nlv > im->levels) nlv = im->levels - lv0;
     // a 3D image drawn into: the view's layers are depth slices of its level (the image is 2D-array compatible). Xenoblade Chronicles 3 renders its 16x16x16 colour grading
     // LUT one slice per pass through 2D views at layers 0-15; clamped to the image's one layer, every slice went to slice 0, and the graded title sky came out flat blue
@@ -1622,7 +1658,7 @@ int mtl_read_texels_ahead(const tex_t *t, unsigned level, unsigned layer, const 
 void mtl_read_texels(const tex_t *t, unsigned level, unsigned layer0, const NVNcopyRegion *r, uint8_t *dst, size_t row, size_t img) {
     void mtl_sub_begin(void); uint64_t mtl_sub_commit(void); int mtl_wait(uint64_t, uint64_t);
     mtl_sub_begin();
-    vkimg_t *im = vk_tex(t); const vkfmt_t *f = vk_fmt(t->d.format); vk_rs_use(im, 0);
+    vkimg_t *im = vk_tex_whole(t); const vkfmt_t *f = vk_fmt(t->d.format); vk_rs_use(im, 0);
     size_t depth = r->depth ? r->depth : 1;
     { static int n; if (n < 12) { n++; VKLOG("ReadTexels: texture %llu (%ux%ux%u, %u layers, %u levels, format %#x), level %u layer %u, region %d,%d,%d %dx%dx%d; %s, %s, last drawn to %llu", (unsigned long long)t->serial,
         im ? im->w : 0, im ? im->h : 0, im ? im->d : 0, im ? im->layers : 0, im ? im->levels : 0, t->d.format, level, layer0, r->xoffset, r->yoffset, r->zoffset, r->width, r->height, r->depth,

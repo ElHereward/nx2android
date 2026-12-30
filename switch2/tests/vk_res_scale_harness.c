@@ -25,6 +25,7 @@ static vkimg_t scene, depth, window; static tex_t tscene, tdepth, twindow;
 static const vkfmt_t cf = {.vk = VK_FORMAT_R8G8B8A8_UNORM}, df = {.vk = VK_FORMAT_D32_SFLOAT, .depth = 1};
 static const vkfmt_t *vk_fmt(int f) { return f == NVN_FORMAT_DEPTH32F ? &df : &cf; }
 static vkimg_t *vk_tex(const tex_t *t) { return t->serial == 1 ? &scene : t->serial == 2 ? &depth : &window; }
+static vkimg_t *vk_tex_whole(const tex_t *t) { return vk_tex(t); }
 static int ups, downs, copies, ends, drops;
 static VkCommandBuffer vk_cmd(void) { return NULL; }
 static void vk_tex_prepare(VkCommandBuffer cb, vkimg_t *im) { (void)cb; (void)im; }
