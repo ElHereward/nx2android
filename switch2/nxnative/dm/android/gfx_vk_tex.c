@@ -270,12 +270,13 @@ static vkimg_t *img_new(const tex_t *t, const vkfmt_t *f, VkImageUsageFlags extr
 // Soft textures (gfx_vk_softtex.h): DM_VK_TEX_SOFT, read once
 static int sparse_tex(const tex_t *t);
 static uint64_t g_soft_n, g_soft_saved, g_soft_whole;   // images made soft, the storage bytes of what they leave out, made whole again
+// NVN_TEXTURE_FLAGS_IMAGE says nothing here: Fire Emblem Fortune's Weave sets it on each of its 4,000 large packaged textures. One that is really stored to is made whole then (vk_tex_whole)
 static uint32_t soft_left(const tex_t *t, const vkfmt_t *f) {
     static int want = -1; if (want < 0) { const char *e = getenv("DM_VK_TEX_SOFT"); want = e && atoi(e) > 0 ? atoi(e) : 0; if (want) VKLOG("soft textures: large block-compressed textures without their finest %d level(s) (DM_VK_TEX_SOFT)", want > SOFT_MAX ? SOFT_MAX : want); }
     if (!want) return 0;
     const nvn_texdesc *d = &t->d;
     soft_tex s = {.packaged = t->has_layout && t->mem, .compressed = f->compressed && !f->dec, .is_2d = d->target == NVN_TEXTURE_TARGET_2D || d->target == NVN_TEXTURE_TARGET_2D_ARRAY,
-        .gpu = (d->flags & (NVN_TEXTURE_FLAGS_IMAGE | NVN_TEXTURE_FLAGS_LINEAR | NVN_TEXTURE_FLAGS_LINEAR_RENDER_TARGET)) != 0, .sparse = sparse_tex(t), .samples = d->samples, .levels = d->levels, .w = d->width, .h = d->height};
+        .linear = (d->flags & (NVN_TEXTURE_FLAGS_LINEAR | NVN_TEXTURE_FLAGS_LINEAR_RENDER_TARGET)) != 0, .sparse = sparse_tex(t), .samples = d->samples, .levels = d->levels, .w = d->width, .h = d->height};
     return soft_levels(&s, want);
 }
 static vkimg_t *img_new_soft(const tex_t *t, const vkfmt_t *f, uint32_t left) {   // the image of the texture from its level `left` on
