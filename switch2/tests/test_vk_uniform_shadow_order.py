@@ -57,6 +57,7 @@ int g_x_noshc;
 static struct {struct {struct {uint64_t minUniformBufferOffsetAlignment;} limits;} props;} V;
 static unsigned char scratch[256];
 static uint64_t vk_fence_done(void) {return done;}
+static int gw_maybe(uint64_t a,uint64_t n,uint64_t d) {(void)a;(void)n;(void)d;return 1;} /* the quick no: test_vk_gpu_pending.py */
 static void *vk_scratch(uint64_t n,uint64_t align,VkBuffer *buf,VkDeviceSize *off) {
  assert(n<=sizeof scratch);assert(align==16);*buf=2;*off=0;return scratch;
 }

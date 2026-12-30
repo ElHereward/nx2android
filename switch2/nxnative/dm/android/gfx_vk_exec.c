@@ -1885,15 +1885,25 @@ static void bind_program(const p_bind_program *bp) {
     for (int st = 0; st < 6; st++) if (mask >> st & 1) S.sh[st] = NULL;
     if (mask & 0x40) S.sh[3] = NULL; if (mask & 0x80) S.sh[4] = NULL;
     S.prog = bp->prog;
+    // The keys of a program and the stages they have in the bundle, by its serial: every SetShaders gives a new one, so once all of them are known they stay. Asking again at each
+    // bind (a lock and a dictionary per stage, then a search through the bundle) was 5 % of the replay thread in Fire Emblem Fortune's Weave's city
+    static struct { uint64_t serial; int n; uint64_t key[6]; int8_t st[6]; vkshader_t *sh[6]; } pc[2048];
+    const uint64_t serial = S.prog ? S.prog->serial : 0; const int nst = S.prog ? S.prog->nstage : 0; int hit = 0, all = 1, nk = 0;
+    __typeof__(&pc[0]) c = &pc[serial % 2048];
+    if (serial && nst > 0 && nst <= 6) { hit = c->serial == serial && c->n == nst; if (!hit) memset(c, 0, sizeof *c); } else all = 0;
     if (S.prog) for (unsigned i = 0; i < 6; i++) {
-        uint8_t k[8]; if (!prog_key(S.prog, i, k)) break;
-        uint64_t kk = key64(k); int st = kk ? vk_shader_stage(kk) : -1;
+        uint8_t k[8]; if (hit ? (int)i >= nst : !prog_key(S.prog, i, k)) break;
+        uint64_t kk = hit ? c->key[i] : key64(k); int st = hit ? c->st[i] : kk ? vk_shader_stage(kk) : -1;
+        if (!hit && all) { if (st < 0) all = 0; else { c->key[i] = kk; c->st[i] = (int8_t)st; nk++; } }
         if (kk && st < 0) {   // the draw or dispatch is skipped. Logged once per shader (the first 16 binds were 4 shaders of Xenoblade Chronicles 3 over and over, which hid others)
             static uint64_t seen[256]; static int nseen; int known = 0; for (int j = 0; j < nseen; j++) if (seen[j] == kk) { known = 1; break; }
             if (!known && nseen < 256) { seen[nseen++] = kk; void vk_shader_missing(uint64_t key); vk_shader_missing(kk); shader_dump(S.prog, i, kk); } }
         if (st < 0 || st > 7 || !(mask >> st & 1)) continue;
-        S.sh[st >= 6 ? st - 3 : st] = vk_shader(kk, st);
+        vkshader_t *sh = hit && c->sh[i] ? c->sh[i] : vk_shader(kk, st);
+        if (hit || all) c->sh[i] = sh;
+        S.sh[st >= 6 ? st - 3 : st] = sh;
     }
+    if (!hit && all && nk == nst) { c->serial = serial; c->n = nst; }   // (a missing or unkeyed stage: asked again at the next bind)
     // a fragment shader whose per-vertex inputs a generated geometry shader feeds (shader_vk.py per_vertex gs, shader_pvgs.py): it takes the geometry stage of a program that has none
     if (S.sh[2] && S.sh[2]->pv_gs && (mask & 2)) S.sh[2] = NULL;   // the fragment stage was rebound: the generated one belonged to the old fragment shader
     if (!S.sh[2] && S.sh[1]) S.sh[2] = vk_shader_pv_gs(S.sh[1]);   // NULL when the bundle has none (no per-vertex reads, or translated for barycentrics)
