@@ -42,7 +42,7 @@ def fixture(source):
 #include <assert.h>
 #include "nvn_hmap.h"
 DEFINITIONS
-enum { TBL_SLOTS=3, POOL_TEX_SLOTS=4, POOL_B0=3, POOL_SAMP_B=7, SET0_BINDINGS=8 };
+enum { TBL_SLOTS=3, TBL_LIST=8192, POOL_TEX_SLOTS=4, POOL_B0=3, POOL_SAMP_B=7, SET0_BINDINGS=8 };
 #define H(type,n) ((type)(uintptr_t)(n))
 #define VKLOG(...) mock_log(__VA_ARGS__)
 static unsigned trace_notes;
@@ -53,7 +53,7 @@ typedef struct { uint64_t end; } vkpool_t;
 typedef struct { int set_target,target; } view_t;
 typedef struct { struct { int target,width,height,depth,format; } d; struct {uint64_t size;} L; } tex_t;
 typedef struct {uint64_t last_use;} vkimg_t;
-typedef struct {uint64_t key;int ntbl,npool,tbl_reg,tbl_off,nbind,set;uint8_t tbl[96];const dmsv_bind*b;} vkshader_t;
+typedef struct {uint64_t key;int ntbl,npool,tbl_reg,tbl_off,nbind,set,tbl_nx,tbl_xreg[2],tbl_xoff[2];uint8_t tbl[96],tbl_src[3];const dmsv_bind*b;} vkshader_t;
 static struct { p_bind_buf ubo[6][16]; vkshader_t *sh[6]; } S;
 static struct {VkDevice dev;} V;
 static uint64_t g_set_epoch=1,g_tex_gen=1,g_samp_gen=1,clock_,allocs;
@@ -94,7 +94,8 @@ static uint64_t tick(void){return ++clock_;}
 static int vk_tbl_n(void){return 2;} static int vk_pool_n(void){return 8;} static int vk_pool_samp_n(void){return 4;}
 static uint32_t vk_pool_gen(void){return pool_generation;}
 static vkpool_t *vk_pool_peek(uint64_t a,uint64_t n){static vkpool_t p={999999};(void)a;(void)n;return &p;}
-static void vk_ubd_read(uint64_t a,uint64_t n,uint8_t *d){(void)a;memcpy(d,input_words,n);}
+static uint32_t other_words[4]={5,0,6,0};
+static void vk_ubd_read(uint64_t a,uint64_t n,uint8_t *d){memcpy(d,a>=5000?other_words:input_words,n);}
 static VkDescriptorSetLayout vk_tbl_dsl(void){return H(VkDescriptorSetLayout,1);}
 static VkDescriptorSet vk_alloc_set(VkDescriptorSetLayout l){(void)l;assert(allocs<255);++allocs;leases[allocs]=++lease_clock;owners[allocs]=current_slot;used[allocs]=1;return H(VkDescriptorSet,allocs);}
 static VkImageView vk_dummy_view(int a,int b,int c,int d,int e){(void)a;(void)b;(void)c;(void)d;(void)e;return H(VkImageView,999);}
@@ -152,6 +153,13 @@ int main(int argc,char **argv){
   VkDescriptorSet a=tbl_set(0,&s,0);assert(view(a,1,0)==H(VkImageView,110001));
   s.tbl[0]=2;s.b=&b[1];VkDescriptorSet c=tbl_set(0,&s,0);
   assert(c==a&&view(c,1,0)==H(VkImageView,110001));
+  // two arrays whose handles come from two uniform buffers: each slot reads its own (Fire Emblem Fortune's Weave: the cubes of the lights were left undefined)
+  dmsv_bind two[2]={b[0],{.kind=RK_TEX_UBO,.desc=RD_SAMPLED,.dim=1,.flags=1,.samp=RS_TEX,.reg=3,.off=8}};
+  S.ubo[0][3]=(p_bind_buf){5000,16};
+  vkshader_t m={.ntbl=2,.nbind=2,.tbl={1,2},.tbl_src={0,1,0},.tbl_nx=1,.tbl_xreg={3},.tbl_xoff={8},.b=two};
+  VkDescriptorSet e=tbl_set(0,&m,0);assert(e!=a&&view(e,0,0)==H(VkImageView,10001)&&view(e,0,1)==H(VkImageView,10002));
+  assert(view(e,1,0)==H(VkImageView,110005)&&view(e,1,1)==H(VkImageView,999)); // the second list is one handle long
+  assert(tbl_set(0,&m,0)==e);other_words[0]=7;assert(tbl_set(0,&m,0)!=e);
  }else if(mode==5){
   g_tracing=1;
   VkDescriptorSet a=tbl_set(0,NULL,19);uint64_t built=g_tbl_builds;
@@ -298,8 +306,8 @@ def ring_fixture(source):
 #include <stdlib.h>
 #include <string.h>
 DEFS
-enum {TBL_SLOTS=3,POOL_TEX_SLOTS=4,POOL_B0=3,POOL_SAMP_B=7};
-typedef struct {uint64_t key;int ntbl,npool,tbl_reg,tbl_off,nbind,set;uint8_t tbl[96];const dmsv_bind*b;} vkshader_t;
+enum {TBL_SLOTS=3,TBL_LIST=8192,POOL_TEX_SLOTS=4,POOL_B0=3,POOL_SAMP_B=7};
+typedef struct {uint64_t key;int ntbl,npool,tbl_reg,tbl_off,nbind,set,tbl_nx,tbl_xreg[2],tbl_xoff[2];uint8_t tbl[96],tbl_src[3];const dmsv_bind*b;} vkshader_t;
 static int vk_tbl_n(void){return 4;}
 #define H(t,n) ((t)(uintptr_t)(n))
 #define VKLOG(...) ((void)0)

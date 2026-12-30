@@ -212,6 +212,7 @@ void vk_img_budget_make_room(uint64_t incoming);      // before a new image of i
 void vk_img_budget_stats(uint64_t *budget, uint64_t *evicted, uint64_t *evicted_bytes, uint64_t *sweeps);
 
 // ---- shaders (gfx_vk_shader.c) ----
+enum { TBL_SLOTS = 3, TBL_LIST = 65536 / 8 };   // the kinds of texture table: 2D, 2D array, cube; the most handles a uniform buffer holds
 enum { RK_SUPPORT, RK_CBUF, RK_C1, RK_DRV, RK_SBUF, RK_UBO_PTR, RK_SBUF_UBO, RK_TEX, RK_TBUF, RK_IMG, RK_IMG_TBUF, RK_TEX_C2A, RK_TEX_UBO, RK_TBUF_UBO, RK_IMG_UBO, RK_TEXD, RK_SAMPD,
        RK_GMEM_MAP, RK_GMEM_LOG,   // raw global memory (dmsh_abi.h DMSH_KIND_GMEM_MAP / _LOG): the pool table (vk_gmem_map) and the write log of the stores through it (stage_set); ids in step with shader_vk.py KIND
        RK_MESH_CTL, RK_MESH_TASKOUT, RK_MESH_LAUNCH, RK_MESH_VTX, RK_MESH_IDX,   // the mesh emulation's buffers (shader_meshwrap.py dm_mesh_*; gfx_vk_exec.c mesh_draw sets them before stage_set)
@@ -228,6 +229,7 @@ typedef struct {
     VkDescriptorSetLayout dsl; int set;   // the set this stage's bindings were moved to (vertex 1, fragment 2, geometry 3; compute 0: set 0 of a graphics layout is the texture table, vk_tbl_dsl)
     int nbind; const dmsv_bind *b;
     uint8_t tbl[96]; int ntbl, tbl_reg, tbl_off;   // bindings moved to the texture table set (1 + slot: 2D, 2D array, cube; gfx_vk_exec.c tbl_set), their count, and the uniform buffer (register, byte offset) the handles come from
+    uint8_t tbl_src[TBL_SLOTS]; int tbl_nx, tbl_xreg[TBL_SLOTS - 1], tbl_xoff[TBL_SLOTS - 1];   // slots whose handles come from another uniform buffer than the first one's: tbl_src[slot] = 1 + its row here (Fire Emblem Fortune's Weave's characters: 2D textures from one, the cubes of the room's lights from another)
     int npool;                        // of those, the pool arrays (RK_TEXP / RK_SAMPP; tbl[i] = 1 + TBL_SLOTS + pool slot: 2D, 2D array, cube, 3D, samplers), bound by texture / sampler ID (tbl_set)
     const uint8_t *c1; uint32_t c1_len; VkBuffer c1_buf; VkDeviceSize c1_off;
     uint32_t local[3];
@@ -257,7 +259,7 @@ vkshader_t *vk_shader(uint64_t key, int stage);   // NULL when the bundle has no
 // to set 0, whose layout (vk_tbl_dsl: TBL_SLOTS bindings of vk_tbl_n() each) is the same in every graphics pipeline layout, so a table set stays bound across pipelines and is bound
 // again only when the handles change; the arrays' lengths in the SPIR-V are cut to vk_tbl_n() (the UMin clamps on their indices with them). Adreno copies every bound set into
 // command memory at each vkCmdBindDescriptorSets: with the tables in the per-draw fragment sets a Welcome Tour scene submission mapped 2.4-3.3 GB. DM_VK_TBL_N: the length (0: off)
-enum { VK_NSETS = 6, TBL_SLOTS = 3, TBL_MIN = 256 };
+enum { VK_NSETS = 6, TBL_MIN = 256 };
 // Texture and sampler pools (RK_TEXP / RK_SAMPP): the translator's arrays over the whole ID ranges (2^20 textures, 4096 samplers) for a handle it could trace to no constant-buffer
 // word (Ocarina of Time's gsys materials read theirs from records in storage buffers). Set 0 holds, after the texture tables, POOL_TEX_SLOTS sampled-image arrays of vk_pool_n()
 // (element k = the registered texture of ID k through a 2D, 2D-array, cube or 3D view; the arrays declare floating-point texels) and a sampler array of vk_pool_samp_n() (element

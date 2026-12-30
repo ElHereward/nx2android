@@ -3483,15 +3483,16 @@ static VkDescriptorSet tbl_ring(int st, unsigned poolmask, const vkshader_t *s, 
     g_ring_cur = pick; g_ring_ns += tick() - t0;
     return r->set;
 }
-// The table slots of a set 0 from a handle list: the first upto entries of every slot (those from n on: the dummy). s: the shader that reads it (NULL: n is 0). Returns the writes added to w
+// The table slots of a set 0 from a handle list: the first upto entries of every slot (those from n on: the dummy). words: TBL_LIST handles per source buffer. s: the shader that reads it (NULL: n is 0). Returns the writes added to w
 static int tbl_slots_fill(int st, const vkshader_t *s, const uint32_t *words, uint32_t n, uint32_t upto, VkDescriptorSet set, VkDescriptorImageInfo *ii, VkWriteDescriptorSet *w) {
     const uint32_t N = (uint32_t)vk_tbl_n(); int nw = 0; if (upto > N) upto = N; if (!upto) return 0;
     for (int slot = 0; slot < TBL_SLOTS; slot++) {
         const dmsv_bind *b = NULL; if (s) for (int i = 0; i < s->nbind && i < 96; i++) if (s->tbl[i] == 1 + slot) b = &s->b[i];
         dmsv_bind vb = b ? *b : (dmsv_bind){.kind = RK_TEX_UBO, .desc = RD_SAMPLED, .dim = (uint8_t)(slot == 2 ? 3 : 1), .flags = (uint8_t)(slot == 1 ? 1 : 0), .samp = RS_TEX, .reg = (int16_t)(s ? s->tbl_reg : -1), .off = s ? s->tbl_off : -1};
         VkDescriptorImageInfo dummy = {vk_dummy_sampler(), vk_dummy_view(vb.dim, vb.flags & 1, 0, 0, 0), VK_IMAGE_LAYOUT_GENERAL}, *d = ii + (size_t)slot * N;
+        const uint32_t *list = words + (s ? 2 * TBL_LIST * (size_t)s->tbl_src[slot] : 0);   // the slot's own source buffer (tbl_set)
         for (uint32_t k = 0; k < n && k < upto; k++) {
-            uint64_t hh = mem_handle(words[2 * k]); int tid = (int)(hh & 0xfffff); const view_t *v = NULL; const tex_t *t = NULL; int fits = 0;
+            uint64_t hh = mem_handle(list[2 * k]); int tid = (int)(hh & 0xfffff); const view_t *v = NULL; const tex_t *t = NULL; int fits = 0;
             if (tid && vk_tex_by_id(tid, &v, &t) && t) { int target = v && v->set_target ? v->target : t->d.target;
                 fits = vb.dim == 3 ? (t->d.width == t->d.height && (target == 8 || target == 9 || (target == 4 && t->d.depth >= 6))) : (target == 1 || target == 4 || target == 8 || target == 9);
                 if (fits && view_num(t, v)) fits = 0; }   // (the arrays declare floating-point texels)
@@ -3504,16 +3505,21 @@ static int tbl_slots_fill(int st, const vkshader_t *s, const uint32_t *words, ui
 }
 static VkDescriptorSet tbl_set(int st, vkshader_t *s, unsigned poolmask) {   // poolmask: kinds used by ALL active raster stages, bit 0..3 images and bit 4 samplers
     uint64_t t0 = tick(); const int N = vk_tbl_n(), NP = vk_pool_n(), NS = vk_pool_samp_n(); const int ntbl = s && s->ntbl;
-    static uint32_t words[2 * 65536 / 8]; static VkDescriptorImageInfo *ii;   // the handles read (8 bytes each), and TBL_SLOTS x N + POOL_TEX_SLOTS x NP + NS descriptors
-    const p_bind_buf *u = ntbl && s->tbl_reg >= 0 && s->tbl_reg < 16 ? &S.ubo[st][s->tbl_reg] : NULL; uint32_t n = 0;
-    if (u && u->addr && s->tbl_off >= 0) { uint64_t a = u->addr + (uint64_t)s->tbl_off, size = u->size ? u->size : 65536; if (size > 65536) size = 65536;
+    static uint32_t words[TBL_SLOTS * 2 * TBL_LIST]; static VkDescriptorImageInfo *ii;   // the handles read (8 bytes each; TBL_LIST per source buffer), and TBL_SLOTS x N + POOL_TEX_SLOTS x NP + NS descriptors
+    uint32_t n = 0, ln[TBL_SLOTS] = {0}; const int nsrc = ntbl ? 1 + s->tbl_nx : 0;
+    for (int q = 0; q < nsrc; q++) { const int reg = q ? s->tbl_xreg[q - 1] : s->tbl_reg, from = q ? s->tbl_xoff[q - 1] : s->tbl_off;
+        const p_bind_buf *u = reg >= 0 && reg < 16 ? &S.ubo[st][reg] : NULL; if (!u || !u->addr || from < 0) continue;
+        uint64_t a = u->addr + (uint64_t)from, size = u->size ? u->size : 65536; if (size > 65536) size = 65536;
         vkpool_t *p = vk_pool_peek(a, 8);
-        if (p && size > (uint64_t)s->tbl_off) { uint64_t bytes = size - (uint64_t)s->tbl_off; if (a + bytes > p->end) bytes = p->end > a ? p->end - a : 0;
-            n = (uint32_t)(bytes / 8); if (n > (uint32_t)N) n = (uint32_t)N; if (n) vk_ubd_read(a, (uint64_t)n * 8, (uint8_t *)words);
-            if (bytes > g_tbl_max_bytes || n > g_tbl_max_n) { g_tbl_max_bytes = bytes > g_tbl_max_bytes ? (uint32_t)bytes : g_tbl_max_bytes; g_tbl_max_n = n > g_tbl_max_n ? n : g_tbl_max_n;
-                static int nl; if (nl++ < 12) VKLOG("texture table: stage %d uniform buffer %d +%d bound with %llu bytes: %u handles read (table length %d)", st, s->tbl_reg, s->tbl_off, (unsigned long long)size, n, N); } } }
+        if (p && size > (uint64_t)from) { uint64_t bytes = size - (uint64_t)from; if (a + bytes > p->end) bytes = p->end > a ? p->end - a : 0;
+            uint32_t m = (uint32_t)(bytes / 8); if (m > (uint32_t)N) m = (uint32_t)N; if (m) vk_ubd_read(a, (uint64_t)m * 8, (uint8_t *)(words + 2 * TBL_LIST * (size_t)q));
+            ln[q] = m; if (m > n) n = m;
+            if (bytes > g_tbl_max_bytes || m > g_tbl_max_n) { g_tbl_max_bytes = bytes > g_tbl_max_bytes ? (uint32_t)bytes : g_tbl_max_bytes; g_tbl_max_n = m > g_tbl_max_n ? m : g_tbl_max_n;
+                static int nl; if (nl++ < 12) VKLOG("texture table: stage %d uniform buffer %d +%d bound with %llu bytes: %u handles read (table length %d)", st, reg, from, (unsigned long long)size, m, N); } } }
+    for (int q = 0; q < nsrc; q++) if (ln[q] < n) memset(words + 2 * (TBL_LIST * (size_t)q + ln[q]), 0, (size_t)(n - ln[q]) * 8);   // (all lists as long as the longest: no handle, the dummy)
     if ((poolmask || ntbl) && !g_x_nosetc && !(g_x_nosetc_bits & 8) && !g_var_now) {
-        uint64_t th = 0xcbf29ce484222325ull ^ (uint64_t)n; for (uint32_t k = 0; k < n; k++) th = (th ^ words[2 * k]) * 0x100000001b3ull;
+        uint64_t th = 0xcbf29ce484222325ull ^ (uint64_t)n; for (int q = 0; q < nsrc; q++) for (uint32_t k = 0; k < n; k++) th = (th ^ words[2 * (TBL_LIST * (size_t)q + k)]) * 0x100000001b3ull;
+        for (int t = 0; ntbl && s->tbl_nx && t < TBL_SLOTS; t++) th = (th ^ s->tbl_src[t]) * 0x100000001b3ull;
         VkDescriptorSet rs = tbl_ring(st, poolmask, ntbl ? s : NULL, words, n, ntbl ? th : 0); if (rs) { g_ns_tbl += tick() - t0; g_tbl_binds++; return rs; } }
     // Pool bindings do not change registry generations: the bases and the pool kinds are part of the identity. The handle-table slots are not: every slot of a set is filled
     // from its handles (the shader's binding where it has one, the slot's own kind otherwise), so any shader reading the same handles takes the same set. With the slots
@@ -3524,7 +3530,8 @@ static VkDescriptorSet tbl_set(int st, vkshader_t *s, unsigned poolmask) {   // 
     uint64_t h = 0xcbf29ce484222325ull ^ (uint64_t)n ^ (uint64_t)kinds << 32;
     h = (h ^ (uint32_t)g_pool_tex_base) * 0x100000001b3ull;
     h = (h ^ (uint32_t)g_pool_samp_base) * 0x100000001b3ull;
-    for (uint32_t k = 0; k < n; k++) h = (h ^ words[2 * k]) * 0x100000001b3ull;   // the high word of each handle is not read
+    for (int q = 0; q < nsrc; q++) for (uint32_t k = 0; k < n; k++) h = (h ^ words[2 * (TBL_LIST * (size_t)q + k)]) * 0x100000001b3ull;   // the high word of each handle is not read
+    for (int t = 0; ntbl && s->tbl_nx && t < TBL_SLOTS; t++) h = (h ^ s->tbl_src[t]) * 0x100000001b3ull;   // which slot takes which list
     // Pool-only tables have no handle words; their kind bits live high in h. Fold them into the bucket so alternating kinds coexist.
     uint64_t gtex = g_tex_gen, gsamp = __atomic_load_n(&g_samp_gen, __ATOMIC_ACQUIRE); uint32_t gpool = vk_pool_gen(); unsigned c = (unsigned)((h ^ (h >> 32)) % (sizeof g_tblc / sizeof *g_tblc));
     if (g_tblc[c].epoch == g_set_epoch && g_tblc[c].h == h && g_tblc[c].n == n && g_tblc[c].kinds == kinds && g_tblc[c].tex_base == g_pool_tex_base && g_tblc[c].samp_base == g_pool_samp_base && g_tblc[c].tex == gtex && g_tblc[c].samp == gsamp && g_tblc[c].pool == gpool && !g_x_nosetc) { tbl_trace(c, st, s, 1); g_tbl_hits++; g_ns_tbl += tick() - t0; return g_tblc[c].set; }
