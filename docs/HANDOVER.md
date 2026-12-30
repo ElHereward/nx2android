@@ -43,6 +43,7 @@ Read in this order:
 | Switch 2 games: buffer textures read as 2D ones hold the game's data; Pokopia's particle effects end | `fix/switch2-buffer-images` | Odin 2 Mini: 5 to 6 dispatches a frame outdoors instead of a growing number; no long session, one crash while loading not explained (FORK_STATUS.md, Open) |
 | The overlay's watts no longer lag, and the pause menu sets how often its figures change; both engines | `fix/overlay-power-lag`, `feat/overlay-update-interval` | Odin 2 Mini: the row in Pokopia's pause menu; five Switch games started with it; the watts on battery not seen |
 | 42 pull requests to the original project (928-969), 8 closed that had no failing case to show | | see below |
+| The shader preparation's panel before a game's first frame | 30c24aee | PowerWash Simulator, Monster Hunter Rise |
 
 ## To do
 
