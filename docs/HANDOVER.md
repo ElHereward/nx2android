@@ -1,6 +1,6 @@
 # Handover
 
-For the agent that takes over this fork. State of 2026-12-29, `dev` with Fire Emblem Fortune's Weave merged. It says what the last stretch of work did, what is left, and where to look; it is not a second rule book.
+For the agent that takes over this fork. State of 2026-12-30, `dev` with Fire Emblem Fortune's Weave merged. It says what the last stretch of work did, what is left, and where to look; it is not a second rule book.
 
 Read in this order:
 
@@ -37,6 +37,7 @@ Read in this order:
 | Switch 2 games: cheaper thread wakes | `perf/thread-wake` | Thor: 4.7 % less CPU time in Pokopia outdoors, picture and recorded sound right; the power not measured |
 | Fire Emblem Fortune's Weave (Switch 2), with a temporal upscaler, fewer barriers, prepared shader variants, films and the frame rate choice in the engine | `feat/fortunes-weave-android` and the nine branches merged before it | Thor: a new game through the training battle at 30 fps, 60 reached on the first map |
 | Switch 2 games: Fire Emblem's missing lights, light culling 15.5 -> 0.86 ms, 3D resolution changed without a long hold, AMD FSR 1 | `fix/switch2-warp-propagation`, `perf/switch2-warp-votes`, `fix/fortunes-weave-lighting`, `perf/switch2-res-switch-ahead`, `feat/switch2-dlss-res-scale`, `feat/switch2-fsr`, `fix/switch2-pool-whole` | Thor: the first dungeon at 30 fps, Pokopia outdoors at 60, recorded sound right |
+| Switch 2 games: characters no longer glow (texture tables with several source buffers), 2 GB of textures on 12 GB devices, more shaders prepared | `fix/switch2-table-sources`, `fix/switch2-half-dispatches`, `fix/switch2-texture-budget`, `fix/switch2-program-prep-limit`, `perf/fortunesweave-more-programs` | Odin 2 Mini: a dungeon of Fire Emblem Fortune's Weave with fights, the picture right; the stutter of first effects after the new preparation is not checked |
 | No on-screen gamepad any more, in both engines: no buttons, sticks, layout editor or themes; the menu button, the pause menu and the game's own touch stay | `feat/no-screen-gamepad` | Odin 2 Mini: Pokopia walked outdoors at 60 fps with a controller; dragging the menu button, touch in a game and the external display not tried |
 | 42 pull requests to the original project (928-969), 8 closed that had no failing case to show | | see below |
 
