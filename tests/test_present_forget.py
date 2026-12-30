@@ -30,14 +30,16 @@ class PresentForget(unittest.TestCase):
 typedef struct { uint32_t w; } vkimg_t;
 typedef int VkFence; enum { VK_TRUE = 1 }; static VkFence g_pfence[8] = {1};
 static struct { int dev; } V;
-static _Atomic int in_present, shown, waits, menu = -1;
+static _Atomic int in_present, shown, waits, menu = -1, prep = -1, blank;
 static int vkWaitForFences(int d, unsigned n, const VkFence *f, int all, uint64_t t) { (void)d; (void)f; (void)all; (void)t; assert(n == 8 && !in_present); waits++; return 0; }
 static int dm_menu_state(void) { return menu; }
+static int dm_prep_shown(void) { return prep; }
 static void *dm_front_window(void) { return &V; }
 static int swap_make(void) { return 1; }
 static pthread_mutex_t g_present_mu = PTHREAD_MUTEX_INITIALIZER;
 static void present_window(vkimg_t *im, const int *crop, double period, uint64_t n) {
-    (void)crop; (void)period; (void)n; in_present = 1;
+    (void)crop; (void)period; (void)n; if (!im) { blank++; return; }
+    in_present = 1;
     for (int i = 0; i < 4; i++) { assert(im->w == 1280); usleep(150); }
     shown++; in_present = 0;
 }
@@ -46,6 +48,9 @@ static vkimg_t *make(void) { vkimg_t *im = malloc(sizeof *im); im->w = 1280; ret
 static void drop(vkimg_t *im) { vk_present_forget(im); memset(im, 0, sizeof *im); free(im); }   // as img_drop
 int main(void) {
     uint64_t n = 0;
+    dm_overlay_redraw(); usleep(20000); assert(!blank);   // nothing to show and no panel: no thread, no present
+    prep = 0; menu = 1; dm_overlay_redraw(); usleep(200000); assert(blank >= 3 && !shown);   // the shader preparation before the first frame: its panel is drawn, again and again
+    prep = menu = -1; dm_overlay_redraw(); usleep(100000); int b0 = blank; dm_overlay_redraw(); usleep(20000); assert(blank == b0);   // it ended: taken away once, then nothing
     for (int r = 0; r < 300; r++) {   // a window's textures go with frames queued and a redraw asked for
         vkimg_t *im[3] = {make(), make(), make()};
         for (int i = 0; i < r % 5; i++) present_enqueue(im[i % 3], NULL, ++n, 0.016);
@@ -60,6 +65,7 @@ int main(void) {
     dm_overlay_redraw(); usleep(20000); assert(shown == before + 2);
     int w = waits; vkimg_t *other = make(); drop(other); assert(waits == w);   // an image that was never shown costs no wait
     drop(im); before = shown; dm_overlay_redraw(); usleep(20000); assert(shown == before);
+    menu = 1; dm_overlay_redraw(); usleep(80000); assert(shown == before && blank == b0);   // the menu over a frame that went: the screen keeps it, no black
     return 0;
 }
 '''

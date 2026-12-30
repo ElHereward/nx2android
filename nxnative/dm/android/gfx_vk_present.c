@@ -1042,7 +1042,9 @@ static void lp_take(uint32_t k) {   // the slot's fence has signalled: its copy 
     else VKLOG("[perf] input to screen, probe %llu: no frame stood out of the change before the event (%d pixels a frame)", (unsigned long long)g_lp.ev_n, before);
     g_lp.ev_on = 0; g_lp.ev_base = 0; atomic_store(&g_lp.ev_ns, 0);
 }
+// im NULL: the game has shown no frame yet (present_thread): black, with the overlay over it
 static void present_window(vkimg_t *im, const int crop[4], double period, uint64_t ticket) {   // period: the game's frame period (s); < 0 for a redraw (ticket 0)
+    static vkimg_t none = {.w = 1280, .h = 720, .d = 1, .layers = 1, .samples = 1, .layout = VK_IMAGE_LAYOUT_GENERAL}; int blank = !im; if (blank) im = &none;
     if (period >= 0 && pace_drop_take()) return;   // left out for latency (pace_cadence): the next frame takes its vsync
     uint32_t k = g_pi++ % 8;
     lat_mark(ticket, 1);
@@ -1052,7 +1054,7 @@ static void present_window(vkimg_t *im, const int crop[4], double period, uint64
     if (vkWaitForFences(V.dev, 1, &g_pfence[k], 1, wt) == VK_TIMEOUT) return;
     lp_take(k);
     VkFormat want = im->fmt == VK_FORMAT_R8G8B8A8_SRGB || im->fmt == VK_FORMAT_B8G8R8A8_SRGB || im->fmt == VK_FORMAT_A8B8G8R8_SRGB_PACK32 ? VK_FORMAT_R8G8B8A8_SRGB : VK_FORMAT_R8G8B8A8_UNORM;
-    if (want != g_want) { g_want = want; swap_destroy(); if (!swap_make()) return; }   // once, at the first present of the other kind
+    if (!blank && want != g_want) { g_want = want; swap_destroy(); if (!swap_make()) return; }   // once, at the first present of the other kind
     uint32_t idx; VkResult r = vkAcquireNextImageKHR(V.dev, g_swap, wt, g_acq[k], VK_NULL_HANDLE, &idx);
     if (r == VK_TIMEOUT) return;   // (a redraw that could not get an image in time: the next one presents this state)
     if (r == VK_ERROR_OUT_OF_DATE_KHR) { swap_destroy(); if (!swap_make()) return; r = vkAcquireNextImageKHR(V.dev, g_swap, UINT64_MAX, g_acq[k], VK_NULL_HANDLE, &idx); }
@@ -1080,7 +1082,7 @@ static void present_window(vkimg_t *im, const int crop[4], double period, uint64
     int ovon = !external && ov_shows(menu, onow) && overlay_ready(cb, k, menu), hud = fps && hud_ready(cb, k, onow);
     if (!V.has_dynrender && (ovon || hud) && !ov_fb(idx)) ovon = hud = 0;
     // a picture that grows by at least a sixteenth goes through SGSR 1.0; one that shrinks or fits stays with the blit (the same cost, no filter)
-    int drawable = V.has_dynrender && im->samples == 1 && im->layers == 1 && im->d == 1, one = present_draw_on();
+    int drawable = !blank && V.has_dynrender && im->samples == 1 && im->layers == 1 && im->d == 1, one = present_draw_on();
     int sr = sr_on() && dw * 16 >= cw * 17 && drawable && sr_ready(k, im, 1), draw = sr || (one && drawable && sr_ready(k, im, 0));
     int direct = turned && one && draw;   // drawn into the turned image itself, without g_rot.img
     if (direct) { tgt = g_simg[idx]; tview = g_sview[idx]; }
@@ -1126,7 +1128,7 @@ static void present_window(vkimg_t *im, const int crop[4], double period, uint64
           vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, NULL, 0, NULL, 1, &cb_waw); }
         VkImageBlit b = {{VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {{cx, cy, 0}, {cx + cw, cy + ch, 1}}, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {{dx, dy, 0}, {dx + dw, dy + dh, 1}}};
         if (image_bottom_up(im)) { b.srcOffsets[0].y = cy + ch; b.srcOffsets[1].y = cy; }   // lower-left origin: the window image is stored bottom-up (gfx_vk_exec.c)
-        vkCmdBlitImage(cb, im->img, VK_IMAGE_LAYOUT_GENERAL, tgt, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &b, VK_FILTER_LINEAR);
+        if (!blank) vkCmdBlitImage(cb, im->img, VK_IMAGE_LAYOUT_GENERAL, tgt, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &b, VK_FILTER_LINEAR);
         lay = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
         if (ovon || hud) {
             VkRect2D area = ovon ? (VkRect2D){{0, 0}, g_sext} : hud_area();
@@ -1162,7 +1164,7 @@ static void present_window(vkimg_t *im, const int crop[4], double period, uint64
         vkCmdEndRendering(cb);
         barrier(cb, g_simg[idx], VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
     } else barrier(cb, g_simg[idx], lay, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
-    lp_copy(cb, k, im, cx, cy, cw, ch, period >= 0 ? ticket : 0);
+    if (!blank) lp_copy(cb, k, im, cx, cy, cw, ch, period >= 0 ? ticket : 0);
     vkEndCommandBuffer(cb);
     // Wait at ALL_COMMANDS_BIT so the acquire semaphore gates the UNDEFINED -> dst layout transition
     // (barrier() uses ALL_COMMANDS_BIT) as well as transfer (blit path) and color-attachment output (SR / pre-rotation paths).
@@ -1232,10 +1234,16 @@ static uint64_t g_pq_head, g_pq_tail, g_pq_done;   // queued [tail, head), prese
 static pthread_mutex_t g_pq_mu = PTHREAD_MUTEX_INITIALIZER; static pthread_cond_t g_pq_cv = PTHREAD_COND_INITIALIZER;
 static typeof(g_pq[0]) g_pq_last;   // the frame shown last, for a redraw (under g_pq_mu)
 // While the game is held (the pause menu) no frame comes: dm_overlay_redraw presents the last one again with what the overlay now shows.
-static _Atomic int g_redraw;
-void dm_overlay_redraw(void) { atomic_store(&g_redraw, 1); pthread_mutex_lock(&g_pq_mu); pthread_cond_broadcast(&g_pq_cv); pthread_mutex_unlock(&g_pq_mu); }
+// A game that has shown no frame yet has no last one: Urban Jungle, PowerWash Simulator and Monster Hunter Rise bind their first programs before their first present, and
+// the shader preparation (gfx_vk_exec_pipelines.inc) then held them for minutes with noise or black in place of its panel. So the panel starts this thread itself and is
+// drawn over black
+static _Atomic int g_redraw; static pthread_once_t g_present_once = PTHREAD_ONCE_INIT; static void present_thread_start(void);
+void dm_overlay_redraw(void) {
+    if (dm_prep_shown() >= 0 && dm_front_window() && !getenv("DM_VK_SYNC_PRESENT")) pthread_once(&g_present_once, present_thread_start);
+    atomic_store(&g_redraw, 1); pthread_mutex_lock(&g_pq_mu); pthread_cond_broadcast(&g_pq_cv); pthread_mutex_unlock(&g_pq_mu);
+}
 static void *present_thread(void *arg) {
-    (void)arg; pthread_setname_np(pthread_self(), "vk present");
+    (void)arg; pthread_setname_np(pthread_self(), "vk present"); int blank = 0;   // blank: the last redraw had no frame under it (one more takes the panel away)
     for (;;) {
         pthread_mutex_lock(&g_pq_mu);
         while (g_pq_tail == g_pq_head && !atomic_load(&g_redraw)) {
@@ -1251,8 +1259,9 @@ static void *present_thread(void *arg) {
         if (g_pq_tail == g_pq_head) {   // a redraw, no new frame
             pthread_mutex_unlock(&g_pq_mu);
             pthread_mutex_lock(&g_present_mu);   // before the frame is looked up: vk_present_forget can take it away until then
-            pthread_mutex_lock(&g_pq_mu); typeof(g_pq[0]) last = g_pq_last; pthread_mutex_unlock(&g_pq_mu);
-            if (last.im && swap_make()) present_window(last.im, last.has_crop ? last.crop : NULL, -1, 0);
+            pthread_mutex_lock(&g_pq_mu); typeof(g_pq[0]) last = g_pq_last; int none = !g_pq_head; pthread_mutex_unlock(&g_pq_mu);
+            int held = dm_prep_shown() >= 0 || (none && dm_menu_state() >= 0), show = last.im || held || blank; blank = !last.im && held;
+            if (show && swap_make()) present_window(last.im, last.has_crop ? last.crop : NULL, -1, 0);
             pthread_mutex_unlock(&g_present_mu);
             continue;
         }
@@ -1281,14 +1290,14 @@ void vk_present_forget(const vkimg_t *im) {
 }
 static void present_thread_start(void) { pthread_t t; pthread_create(&t, NULL, present_thread, NULL); pthread_detach(t); }
 static uint64_t present_enqueue(vkimg_t *im, const int crop[4], uint64_t n, double period) {   // im NULL: nothing to show, the ticket still completes in order
-    static int sync = -1; static pthread_once_t once = PTHREAD_ONCE_INIT;
+    static int sync = -1;
     if (sync < 0) sync = getenv("DM_VK_SYNC_PRESENT") != NULL;
     if (sync || !dm_front_window()) {   // headless: nothing to show; or presenting on this thread
         if (sync && im) { pthread_mutex_lock(&g_present_mu); if (swap_make()) present_window(im, crop, period, n); pthread_mutex_unlock(&g_present_mu); }
         pthread_mutex_lock(&g_pq_mu); if (g_pq_tail == g_pq_head) g_pq_done = n; pthread_mutex_unlock(&g_pq_mu);   // done at once (after any queued ones)
         return n;
     }
-    pthread_once(&once, present_thread_start);
+    pthread_once(&g_present_once, present_thread_start);
     pthread_mutex_lock(&g_pq_mu);
     while (g_pq_head - g_pq_tail >= PQ_N) pthread_cond_wait(&g_pq_cv, &g_pq_mu);   // never more than PQ_N frames behind
     typeof(g_pq[0]) *e = &g_pq[g_pq_head % PQ_N]; e->im = im; e->n = n; e->period = period; e->has_crop = crop != NULL; if (crop) memcpy(e->crop, crop, sizeof e->crop);
