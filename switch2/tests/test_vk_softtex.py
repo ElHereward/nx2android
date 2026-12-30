@@ -14,7 +14,7 @@ int main(void) {
     t.levels = 4; CHECK(soft_levels(&t, 3) == 2); t.levels = 3; CHECK(soft_levels(&t, 3) == 1); t.levels = 2; CHECK(!soft_levels(&t, 1));   // two levels stay
     t = ok; t.w = 512; t.h = 256; CHECK(soft_levels(&t, 1) == 1); t.h = 255; CHECK(!soft_levels(&t, 1)); t.w = 256; t.h = 256; CHECK(!soft_levels(&t, 1));
     t = ok; t.packaged = 0; CHECK(!soft_levels(&t, 1)); t = ok; t.compressed = 0; CHECK(!soft_levels(&t, 1)); t = ok; t.is_2d = 0; CHECK(!soft_levels(&t, 1));
-    t = ok; t.gpu = 1; CHECK(!soft_levels(&t, 1)); t = ok; t.sparse = 1; CHECK(!soft_levels(&t, 1)); t = ok; t.samples = 4; CHECK(!soft_levels(&t, 1));
+    t = ok; t.linear = 1; CHECK(!soft_levels(&t, 1)); t = ok; t.sparse = 1; CHECK(!soft_levels(&t, 1)); t = ok; t.samples = 4; CHECK(!soft_levels(&t, 1));
     CHECK(view(1, 0, 11, 0, 10) && view(1, 0, 1, 0, 1) && view(1, 1, 10, 0, 10) && view(2, 1, 4, 0, 3) && view(2, 5, 3, 3, 3) && view(3, 0, 2, 0, 1));
     puts("ok"); return 0;
 }
