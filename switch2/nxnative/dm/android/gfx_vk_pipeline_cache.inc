@@ -8,7 +8,8 @@
 #include <fcntl.h>
 #include <time.h>
 
-enum { PCACHE_ABI=1, PCACHE_MAX_BYTES=384<<20 };
+enum { PCACHE_ABI=1 };
+#define PCACHE_MAX_BYTES (2048ull<<20)   // a sanity limit: only what a game's shaders take is ever used (about 190 MB for each 3D resolution of Fire Emblem Fortune's Weave)
 typedef struct {
     char magic[8];
     uint32_t schema,abi,vendor,device,driver,api;
@@ -71,10 +72,20 @@ static void pcache_path(void) {
     int n=snprintf(g_pcache_path,sizeof g_pcache_path,"%s/vk_pipeline_cache.bin",root);
     if (n<0 || (size_t)n>=sizeof g_pcache_path) g_pcache_path[0]=0;
 }
+// A cache that older lists or other 3D resolutions filled leaves the preparation no room, and all of it is held in memory. The preparation that ran into that says so
+// (vk_pipeline_cache_renew), and the next start begins with an empty one: taken away here, before any thread builds a pipeline with it
+static int pcache_renew_path(char *p,size_t cap) { int n=g_pcache_path[0] ? snprintf(p,cap,"%s.renew",g_pcache_path) : -1;return n>0 && (size_t)n<cap; }
+static size_t g_pcache_loaded;   // what this start began with
+int vk_pipeline_cache_renew(void) {   // 1: noted. Not when this start began empty: a list too long by itself would be prepared at every start
+    char path[1100];FILE *f=g_pcache_loaded && pcache_renew_path(path,sizeof path) ? fopen(path,"wb") : NULL;if (!f) return 0;
+    fclose(f);return 1;
+}
 static size_t pcache_load(void) {
     VkPhysicalDeviceProperties2 props={VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2,&g_pcache_ids};
     vkGetPhysicalDeviceProperties2(V.pd,&props);
-    pcache_path();pcache_header identity=pcache_identity(),header;size_t bytes=0;void *data=NULL;
+    pcache_path();
+    { char path[1100];if (pcache_renew_path(path,sizeof path) && !unlink(path)) { unlink(g_pcache_path);VKLOG("vk: the pipeline cache was full of older entries: it begins empty"); } }
+    pcache_header identity=pcache_identity(),header;size_t bytes=0;void *data=NULL;
     int legacy=0;uint8_t digest[32];
     g_pcache_digest_valid=0;g_pcache_migrate=0;
     FILE *file=g_pcache_path[0] && !getenv("DM_VK_NOPCACHE") ? fopen(g_pcache_path,"rb") : NULL;
@@ -89,7 +100,7 @@ static size_t pcache_load(void) {
                 !memcmp(&header,&identity,offsetof(pcache_header,bytes)) &&
                 header.bytes>=32 && header.bytes<=PCACHE_MAX_BYTES &&
                 (uint64_t)st.st_size==sizeof header+header.bytes) payload=header.bytes;
-        } else if (valid && st.st_size<=PCACHE_MAX_BYTES && pcache_driver_header(prefix,sizeof prefix)) {
+        } else if (valid && (uint64_t)st.st_size<=PCACHE_MAX_BYTES && pcache_driver_header(prefix,sizeof prefix)) {
             // Pre-envelope files carry only Vulkan's device/UUID header. Preserve
             // that compatibility check, then upgrade on the next successful save.
             legacy=1;payload=(size_t)st.st_size;rewind(file);
@@ -120,6 +131,7 @@ static size_t pcache_load(void) {
     if (bytes) {
         memcpy(g_pcache_digest,digest,sizeof digest);g_pcache_bytes=bytes;g_pcache_digest_valid=1;g_pcache_migrate=legacy;
     }
+    g_pcache_loaded=bytes;
     if (bytes) VKLOG("vk: loaded %zu pipeline-cache bytes for this device, driver and shader chain",bytes);
     free(data);return bytes;
 }

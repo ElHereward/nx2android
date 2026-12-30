@@ -9,8 +9,8 @@
 // the player can go on at once (the rest then runs below the game's threads). No draw is left out or drawn differently, whatever the outcome here.
 #define PROGRAMS_MAGIC 0x32475250u   // "PRG2", the number of rows, then the rows (vertex key, fragment key, their integer-view bindings, the fragment shader's bindings read by texel from a small image of the 3D resolution; porter/pipeline.py programs_file: a profile's shader_drawn.tsv, else the pairs of the game's files)
 enum { PREP_COLS = 5 }; static uint64_t (*g_prep)[PREP_COLS]; static size_t g_prep_n; static size_t g_prep_next, g_prep_left; static uint64_t g_prep_t0; static uint8_t g_prep_hash[32];
-#define PREP_CACHE_MAX (320u << 20)   // a long list ends here: a cache over PCACHE_MAX_BYTES (384 MB) is not saved at all, and play adds to it (about 28 KB a pair with Turnip,
-// 80 with the variants). Entries of an older list or another 3D resolution stay in it: Fire Emblem Fortune's Weave's held 217 MB after one evening, so at 192 a changed list was not prepared
+#define PREP_CACHE_MAX (1792u << 20)   // a long list ends here: a cache over PCACHE_MAX_BYTES (2 GB) is not saved at all, and play adds to it (about 28 KB a pair with Turnip,
+// 80 with the variants). Entries of an older list or another 3D resolution stay in it: Fire Emblem Fortune's Weave's held 217 MB after one evening and 317 with a second resolution, so at 192 and at 320 a changed list was not prepared
 static _Atomic size_t g_prep_built; static _Atomic int g_prep_full;
 __attribute__((weak)) void dm_prep_progress(int permille) { (void)permille; }   // front_android.c: 0..1000 the panel's bar, -1 done
 __attribute__((weak)) int dm_prep_background(void) { return 1; }                 // front_android.c: 1 once the player went on
@@ -45,8 +45,9 @@ static void *program_prep_thread(void *arg) {
         size_t left = __atomic_sub_fetch(&g_prep_left, 1, __ATOMIC_ACQ_REL);
         dm_prep_progress((int)((g_prep_n - left) * 1000 / g_prep_n));
         if (left) continue;
-        VKLOG("programs prepared: %zu of %zu in %.1f s (DM_VK_PROGRAM_PREP)%s; not again with this driver", (size_t)g_prep_built, g_prep_n, (tick() - g_prep_t0) / 1e9, g_prep_full ? ", the cache is full" : "");
-        void vk_pipeline_cache_save(void); void vk_prep_note(const uint8_t list[32]); vk_pipeline_cache_save(); vk_prep_note(g_prep_hash);
+        void vk_pipeline_cache_save(void); void vk_prep_note(const uint8_t list[32]); int vk_pipeline_cache_renew(void); int renew = g_prep_full && vk_pipeline_cache_renew();
+        VKLOG("programs prepared: %zu of %zu in %.1f s (DM_VK_PROGRAM_PREP)%s; %s", (size_t)g_prep_built, g_prep_n, (tick() - g_prep_t0) / 1e9, g_prep_full ? ", the cache is full" : "", renew ? "all of them at the next start, with an empty cache" : "not again with this driver");
+        vk_pipeline_cache_save(); if (!renew) vk_prep_note(g_prep_hash);
         dm_prep_progress(-1);
     }
     return NULL;

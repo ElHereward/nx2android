@@ -122,6 +122,12 @@ int main(int argc,char **argv) {
         pthread_mutex_lock(&g_pcache_io); pthread_mutex_unlock(&g_pcache_io);   // (the save thread done)
         return 0;
     }
+    if (mode==6) {   // full of older entries: the next start begins empty, once
+        assert(vk_pipeline_cache_renew()==1); pcache_load(); assert(loaded==0 && access(g_pcache_path,F_OK)==-1);
+        assert(vk_pipeline_cache_renew()==0);   // this start began empty: a list too long by itself is not prepared over and over
+        payload[63]=47; vk_pipeline_cache_changed(); vk_pipeline_cache_save(); pcache_load(); assert(loaded==sizeof payload);
+        return 0;
+    }
     if (mode==4) {
         reject_empty=1; setenv("DM_VK_NOPCACHE","1",1); reds=0;
         pcache_load(); assert(!V.pcache && reds==1); unsetenv("DM_VK_NOPCACHE");
@@ -170,6 +176,7 @@ int main(int argc,char **argv) {
     def test_next_save_reuses_interrupted_temporary_file(self): self.check_case(3)
     def test_empty_cache_creation_failure_is_logged(self): self.check_case(4)
     def test_burst_of_new_pipelines_saves(self): self.check_case(5)
+    def test_full_cache_begins_empty_once(self): self.check_case(6)
 
 
 if __name__ == '__main__': unittest.main()
