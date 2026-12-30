@@ -127,24 +127,25 @@ static _Atomic int g_menu_x, g_menu_y;   // where the player dragged the menu bu
 int dm_opmode(void); void dm_set_opmode(int m);   // hle_oe.c: 0 handheld, 1 docked; a change reaches the game as the Switch's operation mode notification
 // ---- the performance overlay's options (overlay_layout.h fpso_*): settings.txt fps (0: off), fps_level (1 the frame rate alone, 2 compact, 3 one line, 4 medium, 5 full), fps_pos (0 top left,
 // 1 top right, 2 bottom left, 3 bottom right), fps_colour (0 white, 1 yellow, 2 green, 3 cyan, 4 magenta), fps_outline (0 box, 1 none, 2 thin, 3 medium, 4 thick), fps_size (0 small,
-// 1 normal, 2 large, 3 extra large). A value out of range is the default. g_fps_ver counts the changes (dm_menu_state: the panel is drawn again)
+// 1 normal, 2 large, 3 extra large), fps_update (ms between new figures, one of FPSO_UPD_MS). A value out of range is the default. g_fps_ver counts the changes (dm_menu_state: the panel is drawn again)
 static _Atomic int g_fps_opts = FPSO_DEFAULT, g_fps_ver;
 // FPS_OPTS_BEGIN
 static int g_fps_on, g_fps_level = FPSO_L_COMPACT;   // fps, and the level it comes back with after Off
 static int fps_opt_parse(const char *line) {   // one settings.txt line: 1 when it was one of the overlay's (fps_rows and fps_layout, the rows' switches before the levels, are read no more)
-    int v, o = atomic_load(&g_fps_opts), p = fpso_pos(o), c = fpso_colour(o), l = fpso_outline(o), z = fpso_size(o);
+    int v, o = atomic_load(&g_fps_opts), p = fpso_pos(o), c = fpso_colour(o), l = fpso_outline(o), z = fpso_size(o), u = fpso_upd(o);
     if (sscanf(line, "fps=%d", &v) == 1) g_fps_on = v != 0;
     else if (sscanf(line, "fps_level=%d", &v) == 1) g_fps_level = v > FPSO_OFF && v < FPSO_LEVEL_N ? v : FPSO_L_COMPACT;
     else if (sscanf(line, "fps_pos=%d", &v) == 1) p = v >= 0 && v < FPSO_POS_N ? v : FPSO_TL;
     else if (sscanf(line, "fps_colour=%d", &v) == 1) c = v >= 0 && v < FPSO_COLOUR_N ? v : FPSO_WHITE;
     else if (sscanf(line, "fps_outline=%d", &v) == 1) l = v >= 0 && v < FPSO_OUTLINE_N ? v : FPSO_BOX;
     else if (sscanf(line, "fps_size=%d", &v) == 1) z = v >= 0 && v < FPSO_SIZE_N ? v : FPSO_NORMAL;
+    else if (sscanf(line, "fps_update=%d", &v) == 1) { u = FPSO_UPD_DEF; for (int i = 0; i < FPSO_UPD_N; i++) if (FPSO_UPD_MS[i] == v) u = i; }
     else return 0;
-    atomic_store(&g_fps_opts, fpso_pack(g_fps_on ? g_fps_level : FPSO_OFF, p, c, l, z)); return 1;
+    atomic_store(&g_fps_opts, fpso_with_upd(fpso_pack(g_fps_on ? g_fps_level : FPSO_OFF, p, c, l, z), u)); return 1;
 }
 static void fps_opt_write(FILE *f) {   // (every key: a file without them is the default)
     int o = atomic_load(&g_fps_opts);
-    fprintf(f, "fps=%d\nfps_level=%d\nfps_pos=%d\nfps_colour=%d\nfps_outline=%d\nfps_size=%d\n", fpso_level(o) != FPSO_OFF, g_fps_level, fpso_pos(o), fpso_colour(o), fpso_outline(o), fpso_size(o));
+    fprintf(f, "fps=%d\nfps_level=%d\nfps_pos=%d\nfps_colour=%d\nfps_outline=%d\nfps_size=%d\nfps_update=%d\n", fpso_level(o) != FPSO_OFF, g_fps_level, fpso_pos(o), fpso_colour(o), fpso_outline(o), fpso_size(o), FPSO_UPD_MS[fpso_upd(o)]);
 }
 static int fps_opt_press(int item, int by) {   // a menu item of the FPS tab, one value on or back: 1 when it changed an option
     int o = atomic_load(&g_fps_opts), n = fpso_step(o, item, by);
@@ -602,18 +603,20 @@ static _Atomic int64_t g_sys_want, g_sys_full;   // when the overlay last asked 
 void dm_android_sysinfo(int full, dm_sysinfo *out) { int64_t t = mono_ns(); atomic_store(&g_sys_want, t); if (full) atomic_store(&g_sys_full, t); dm_sysinfo_get(out); }
 int dm_android_battery(void) { atomic_store(&g_temp_want, mono_ns()); return atomic_load(&g_bat_pct); }
 // The power and time rows, read in the same loop: BatteryManager's CURRENT_NOW (µA) and CHARGE_COUNTER (µAh) and the battery intent's voltage (mV) and plug, which any app
-// may read. The draw is the whole device's from its battery (Android gives no app's own), the game's while it runs. The watts are the mean of the last
-// 10 s (pwr_mean); a slow average (about 30 s) stood there before, which after a start or unplugging crept up for a minute and a half and looked like a game that needs
+// may read. The draw is the whole device's from its battery (Android gives no app's own), the game's while it runs. The watts are a mean
+// over the overlay's update interval, 2 s at least (pwr_mean); a slow average (about 30 s) stood there before, which after a start or unplugging crept up for a minute and a half and looked like a game that needs
 // more and more. The time left (the charge left over the current) keeps the slow one, so it does not jump with each scene. Some phones give CURRENT_NOW in mA: a draw under 20 mA while unplugged is taken as mA (a phone running
 // a game draws hundreds). Odin 3: µA, 8106 mAh counter. g_pwr_mw: -1 not known, -2 charging (the battery's current is then the charger's, not the draw)
 static _Atomic int g_pwr_mw = -1, g_pwr_min = -1;
 __attribute__((weak)) uint64_t dm_frames_shown(void) { return 0; }   // gfx_vk_present.c: the game's frames shown so far (the counter's FPS)
 void dm_android_power(int *mw, int *min) { atomic_store(&g_temp_want, mono_ns()); *mw = atomic_load(&g_pwr_mw); *min = atomic_load(&g_pwr_min); }
-#define PWR_N 5   // samples in the shown mean, one every 2 s
-typedef struct { double w[PWR_N]; int n, at; } pwr_win;
-static double pwr_mean(pwr_win *p, double w) {   // takes a sample (W) → the mean of the last PWR_N
-    p->w[p->at] = w; p->at = (p->at + 1) % PWR_N; if (p->n < PWR_N) p->n++;
-    double s = 0; for (int i = 0; i < p->n; i++) s += p->w[i]; return s / p->n;
+#define PWR_N 32   // samples kept: 10 s of them at one every 0.5 s
+typedef struct { double w[PWR_N]; int64_t t[PWR_N]; int n, at; } pwr_win;
+static double pwr_mean(pwr_win *p, double w, int64_t now, int64_t span) {   // takes a sample (W) → the mean of those younger than span (ns), this one at least
+    p->w[p->at] = w; p->t[p->at] = now; p->at = (p->at + 1) % PWR_N; if (p->n < PWR_N) p->n++;
+    double s = 0; int c = 0;
+    for (int i = 1; i <= p->n; i++) { int k = (p->at - i + PWR_N) % PWR_N; if (c && now - p->t[k] >= span) break; s += p->w[k]; c++; }
+    return s / c;
 }
 static void *temp_watch(void *a) {
     JavaVM *vm = a; JNIEnv *E = NULL; pthread_setname_np(pthread_self(), "tempwatch");
@@ -651,13 +654,15 @@ static void *temp_watch(void *a) {
     // or settings at different frame rates), the chip's and the battery's temperature and the time left. Sampled whether the counter is shown or not (two binder calls
     // every 2 s); DM_POWER_LOG=0 in env.txt turns the log and this sampling off
     const char *pl = getenv("DM_POWER_LOG"); int plog = !(pl && pl[0] == '0') && bm;
-    pwr_win win = {0}; char e_t[96]; int e_to = 0;   // the minute's course, a mean of 10 s each
+    pwr_win win = {0}; char e_t[96]; int e_to = 0, b_n = 0, b_i = 0; double b_sum = 0; int64_t sys_t = 0;   // the minute's course, a mean of 10 s each
     double e_sum = 0; int e_n = 0; int64_t e_t0 = 0; uint64_t e_f0 = 0;
     for (;;) {
-        struct timespec d = {2, 0}; nanosleep(&d, NULL);
+        // a sample every 2 s; with the overlay shown as often as it changes, but not under 0.5 s: the battery's own figure is no quicker
+        int64_t upd = (int64_t)FPSO_UPD_MS[fpso_upd(atomic_load(&g_fps_opts))] * 1000000, nap = !dm_fps_on() || upd > 2000000000ll ? 2000000000ll : upd < 500000000ll ? 500000000ll : upd;
+        struct timespec d = {(time_t)(nap / 1000000000ll), (long)(nap % 1000000000ll)}; nanosleep(&d, NULL);
         int want = mono_ns() - atomic_load(&g_temp_want) <= 5000000000ll;   // the counter is shown (its rows ask every frame)
         if (!want && !plog) continue;
-        { int64_t t = mono_ns(); if (t - atomic_load(&g_sys_want) <= 5000000000ll) dm_sysinfo_sample(t - atomic_load(&g_sys_full) <= 5000000000ll); }
+        { int64_t t = mono_ns(); if (t - sys_t >= 1900000000ll && t - atomic_load(&g_sys_want) <= 5000000000ll) { sys_t = t; dm_sysinfo_sample(t - atomic_load(&g_sys_full) <= 5000000000ll); } }   // (every thread of the process is looked at: 2 s is enough)
         long hi = -1000000, top[2] = {-1000, -1000};   // the hottest of all, of the CPU's and of the GPU's
         for (int i = 0; i < nz; i++) { FILE *f = fopen(zones[i], "r"); long v; if (f) { if (fscanf(f, "%ld", &v) == 1) { if (v > 1000) v /= 1000; if (v < 200) { if (v > hi) hi = v; if (v > top[zgpu[i]]) top[zgpu[i]] = v; } } fclose(f); } }   // millidegrees on most kernels
         atomic_store(&g_temp_cpu, (int)top[0]); atomic_store(&g_temp_gpu, (int)top[1]);
@@ -682,17 +687,18 @@ static void *temp_watch(void *a) {
                 else if (a > 0 && mv > 2000 && mv < 6000) {
                     if (a < 20000) a *= 1000;   // mA
                     if (now - cur_t > 10000000000ll) win.n = win.at = 0;   // (nothing sampled for a while: old values go)
-                    cur_avg = cur_avg < 0 || now - cur_t > 10000000000ll ? a : cur_avg + (a - cur_avg) * 0.07;   // (2 s samples: about 30 s to settle)
+                    cur_avg = cur_avg < 0 || now - cur_t > 10000000000ll ? a : cur_avg + (a - cur_avg) * (1 - exp((double)(cur_t - now) / 28e9));   // (about 30 s to settle)
                     cur_t = now;
-                    double shown = pwr_mean(&win, a * mv / 1e9);
+                    double shown = pwr_mean(&win, a * mv / 1e9, now, upd > 2000000000ll ? upd : 2000000000ll);
                     atomic_store(&g_pwr_mw, (int)(shown * 1000 + 0.5));
                     atomic_store(&g_pwr_min, uah > 0 && uah != LLONG_MAX ? (int)((double)uah / cur_avg * 60 + 0.5) : -1);
                     if (!logged) { logged = 1; LOG("[perf] power for the counter: %.0f uA at %d mV (%.2f W), charge counter %lld uAh", a, mv, a * mv / 1e9, (long long)uah); }
                     if (plog) {
                         uint64_t fr = dm_frames_shown();
-                        if (!e_t0) { e_t0 = now; e_f0 = fr; e_sum = 0; e_n = 0; e_to = 0; e_t[0] = 0; }
-                        e_sum += a * mv / 1e9; e_n++;
-                        if (e_n % PWR_N == 0 && e_to < (int)sizeof e_t - 8) e_to += snprintf(e_t + e_to, sizeof e_t - (size_t)e_to, " %.1f", shown);
+                        if (!e_t0) { e_t0 = now; e_f0 = fr; e_sum = 0; e_n = 0; e_to = 0; e_t[0] = 0; b_sum = 0; b_n = b_i = 0; }
+                        int bi = (int)((now - e_t0) / 10000000000ll);
+                        if (bi != b_i) { if (b_n && e_to < (int)sizeof e_t - 8) e_to += snprintf(e_t + e_to, sizeof e_t - (size_t)e_to, " %.1f", b_sum / b_n); b_i = bi; b_n = 0; b_sum = 0; }
+                        e_sum += a * mv / 1e9; e_n++; b_sum += a * mv / 1e9; b_n++;
                         if (now - e_t0 >= 60000000000ll) {
                             double w = e_sum / e_n, fps = (double)(fr - e_f0) * 1e9 / (double)(now - e_t0); int mn = atomic_load(&g_pwr_min);
                             LOG("[perf] power %.2f W over %.0f s (%d samples), %.1f fps, %.0f mJ per frame; SOC %dC, BAT %dC; time left %d:%02d; every 10 s:%s", w, (now - e_t0) / 1e9, e_n, fps,
