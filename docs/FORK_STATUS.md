@@ -167,24 +167,36 @@ Odin 3 = AYN Odin 3 (Adreno 830, Android 15), Thor = AYN Thor (Adreno 740, Andro
 
 ## Pull requests to the original project
 
-State of 2026-12-28: 70 open, all without conflicts with its `main` (edb8b502), no review yet on 928-969. Read the live state with `gh pr list --repo shirai91/nx2android --author @me` first. Each branch is `pr/*` in the fork, based on `upstream/main`; `dev` holds the same changes and stays the base for builds.
+State of 2026-12-30: 120 opened in all, 61 merged, 47 open, 12 closed. Read the live state with `gh pr list --repo shirai91/nx2android --author @me` first. Each branch is `pr/*` in the fork, based on `upstream/main`; `dev` holds the same changes and stays the base for builds.
 
+- **The review of 2026-12-30** covered all open ones but 942 and 956; 23 were merged that day. **All changes he asked for are made, pushed and answered** (2026-12-30), and every branch but 907, 934 and 952 is rebased on `main` 5d008963 (908, 909 and 969 still stand on older bases, see Order). Each passed the tests and the Android release build on macOS; none was run on a device again, and the texts say so. The next word is his.
+  - He runs them himself before a merge: 849, 856, 857, 879, 928, 934, 945, 952.
+  - **937** closes about 2027-01-02 without a good reason: nothing goes wrong in the game without it, it only ends a repeated `[RED]` line (`g_unimpl_seen` is a `uint8_t` and wraps every 256 calls).
+  - **957** must not be merged before it is clear whether nxnative made its calling convention, the configuration structure and the load order from the SDK or from yuzu's source (GPL). Only nxnative's author can say; else that part is written again from the SDK and the plugin.
+  - **949 and 969:** arrays with a separate sampler read dummies on Android (`classify()` in `shader_vk.py` gives handle type 1 no offset, `samp` is not set either); `dev` has the same fault, so EA SPORTS FC 27's lights are affected. The arrays are out of 949; **a pull request of their own is promised**: offset, sampler from the second word (table 0x568), room for twelve arrays, `SET_KEY_WORDS`, a pass trace on a device. The old code is in `wip/prmt-old` (a124ab23).
+  - **883 and 888:** the frame limit addresses from FPSLocker-Warehouse (no licence) and the 60 fps choice that needs them are out of the pull requests. `dev` still has both.
+  - **884** is `wip` there until saving, loading and a battle are played. **967** is 60 fps only there, because the speed of play at 30 was not compared.
+  - **907 to 909** need a run of each branch alone on a device once 804 is in.
+  - Follow-ups to merged ones, finished and tested, **no pull request opened yet**: `fix/fps60-with-choice` (to 864, promised: `--fps60` writes `DM_FPS_TARGET=60` where the profile has `DM_FPS_CHOICE=1`) and `fix/launch-lang-default` (to 959: `en-US` when no language is set).
+- **`dev` does not have the corrections of this review yet.** The one that matters most is 846: with the sync folder on, deleting the save here while the folder holds a newer one that this device never loaded lets the new game write over it without a copy. Tried on 2026-12-30, those of 909, 933, 935, 941, 947, 949, 951, 955, 957 and 964 go into `dev` without a conflict. Open: one by one, or by a merge of the original's `main`, which `dev` is 102 merges behind.
 - **Order.** A stacked one carries its base's commits; when the base is merged, rebase it to its own commit:
 
 | Base | Built on it |
 |---|---|
-| 804 (Hades, by another author; conflicts with `main` itself), 853, 879 | 908 |
+| 804 (Hades, by another author; conflicts with `main` itself), 879 | 908 |
+| 804 | 909 |
+| 804, 943 (keep `site_br`) | 907 |
 | 856, 857 | 884 |
 | 857 | 957 |
-| 864 (30 / 60 choice) | 880-883, 887, 888, 960, 967, 968 (also on 967), 969 (also on 942-953) |
-| 867 | 959 |
+| 942, 943, 945-947, 949, 951, 952 | 969 |
+| 967 | 968 |
 | 879 (32-bit games) | 889, 961-966 |
 | 928 | 958 |
 
 - **Rebasing a profile:** README.md and docs/PORT_CHECKLIST.md conflict with every new game. Take `main`'s, put the game's checklist line in, run `python docs/gen_tables.py`.
-- **943 and 907** both bring the jump islands: rebase 907 if 943 goes in first. **955** needs a line for the second patch area once 943 is in and one for 32-bit modules once 879 is (`in_patch` and `parked_below` in `dev`).
+- **943 and 907** both bring the jump islands: rebase 907 if 943 goes in first. **933 and 964:** the one that goes in second takes `hle_own_event(g_ev_web)`. **955** needs a line for the second patch area once 943 is in and one for 32-bit modules once 879 is (`in_patch` and `parked_below` in `dev`).
 - **What the maintainer wants:** a preventive fix only with a case that fails on `main`, so send a before/after log from the start. 892, 893 and 895-900 were closed for want of one and stay in `dev`.
-- **Owed:** a device run for 901 (a mod folder with more than 2,048 files; its unit test's before/after is posted). The branches rebuilt on 2026-12-26 (857, 957, 880-884, 887-889, 908) pass the tests on macOS and compile for Android; they were not run on a device again. 928-969 were tested inside `dev`'s builds, not branch by branch.
+- **901** was merged without the device run (a mod folder with more than 2,048 files). The branches rebuilt on 2026-12-26 (857, 957, 880-884, 887-889, 908) pass the tests on macOS and compile for Android; they were not run on a device again. 928-969 were tested inside `dev`'s builds, not branch by branch.
 - **Checks that were red for a real reason,** all in tests and on Windows only: 933, 944, 955, 956, 960, 966 and 969. They are corrected there and in `dev` (2026-12-26), and Windows is green in all of them since.
 - **"The job was not acquired by Runner"** on macOS is GitHub's shortage of machines, not the code.
 - **Held back:** profiles that were only started, not played (GRANDIA and GRANDIA II, Super Mario 64, Sunshine and Galaxy, Diablo III, BLUE REFLECTION, Tactics Ogre, FINAL FANTASY TACTICS, Tetris Effect, Trails in the Sky 1st Chapter); what waits for 804 (Vulkan for 32-bit games); `pr/porter-device-logs`.

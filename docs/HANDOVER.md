@@ -73,12 +73,11 @@ Best first. **Ask** marks what needs the owner's yes before you begin.
 5. **The power switches have no measured gain.** They stay off by default until one is shown (Sleep while waiting is on in FINAL FANTASY VI by its profile). It needs runs on battery in one scene, the `[perf] power` lines in `log.txt`, switch on against off. **Ask:** the owner put battery measurements off.
 6. **Apps built before a core change** get it with `python -m porter host --package <app> --device <serial>`, which keeps saves and settings. It refuses when the profile or the rewriter changed; then the game is ported again. Both Doodle apps are such a case since 10ad1110. `CLAUDE.local.md` says which app has which build. **Ask** before every install.
 7. **Not offered to the original project yet:** the overlay with levels, the power switches with their tab. **Ask** whether to. The Mac app and the owner's own defaults stay here.
-8. **Pull request 901** (a folder of more than 2,048 files under a mod) still needs a run on a device; the unit test's before and after are posted.
 8. The older open points are in FORK_STATUS.md, Open.
 
 ## Pull requests
 
-70 are open on 2026-12-28, none with a conflict. On 928-969 there is no review yet. On 853, 856, 864, 867, 870, 872, 873, 879, 890, 894 and 901 the review "changes requested" is from 2026-12-23 and was answered after it; the next word is the maintainer's. 21 show a red macOS check: the job got no machine at GitHub, it is not the code. The order of the stacked ones, how to rebase a profile and what the maintainer asks for are in FORK_STATUS.md, Pull requests.
+47 are open on 2026-12-30. The maintainer reviewed them that day, and all changes he asked for are made, pushed and answered; the next word is his. What is promised, what waits for what and what only a device can show stands in FORK_STATUS.md, Pull requests. Two finished follow-ups wait for the owner's yes to a pull request: `fix/fps60-with-choice` and `fix/launch-lang-default`. **The corrections are not in `dev` yet**, first of all that of 846 (a save can be lost with the sync folder): the owner decides how they get there. A macOS check that ends as cancelled after about 20 minutes got no machine at GitHub.
 
 Pushing, opening, closing, commenting and releasing are the owner's to decide, each time.
 
