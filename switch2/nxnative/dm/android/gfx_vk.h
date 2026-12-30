@@ -57,6 +57,7 @@ typedef struct {
     int has_occ_precise;  // exact samples-passed query counts (used as a ratio by Bananza, not only a visibility Boolean)
     int has_barycentric;   // VK_KHR_fragment_shader_barycentric: per-vertex fragment inputs (Ampere LDTRAM)
     int dyn_ssbo;          // DM_VK_DYN_SSBO=1 at startup: direct graphics storage buffers use dynamic offsets within device limits
+    uint32_t tbuf_align; int tbuf_texel;   // where a read-only buffer texture may start: a multiple of these bytes, or of one texel (VK_EXT_texel_buffer_alignment; vk_tbuf_view)
     int has_divisor;       // vertexAttributeInstanceRateDivisor (VK_EXT_vertex_attribute_divisor or the KHR one): streams stepping per N instances (build_pipeline)
     int has_bda;           // bufferDeviceAddress (Vulkan 1.2 or VK_KHR_buffer_device_address): the pools' buffers get GPU addresses for raw global memory (vk_gmem_map)
     float max_aniso;
@@ -70,6 +71,8 @@ const void *vk_sg_pin(VkShaderStageFlagBits stage, const uint32_t *local);   // 
 // gfx_vk_subgroup.c (no Vulkan): the module as subgroups of one invocation when it uses a subgroup class not in ops (its stage's; 0 when the device has none there).
 // NULL when there is nothing the stage lacks (why empty) or it uses something not covered (why names it); the module then stays as it is
 uint32_t *spv_one_lane(const uint32_t *w, uint32_t nw, uint32_t ops, uint32_t *onw, char *why, size_t nwhy);
+// gfx_vk_bufimage.c: the 2D texture bindings bind[nb] of the set that the module reads only as a buffer (element i at i & 16383, i >> 14) made texel buffers; hit[k]: that one was
+uint32_t *spv_buffer_images(const uint32_t *w, uint32_t nw, uint32_t set, const uint16_t *bind, uint8_t *hit, int nb, uint32_t *onw);
 uint32_t vk_mem_type(uint32_t bits, VkMemoryPropertyFlags want, VkMemoryPropertyFlags avoid);
 void vk_init(void);   // once, from mtl_init or the first use
 
