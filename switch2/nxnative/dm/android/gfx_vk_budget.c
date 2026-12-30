@@ -8,28 +8,40 @@
 // textures and never-written ones come back from the guest's memory when drawn again (pkg_upload); a GPU-written one dropped and drawn again comes back empty, and the game
 // does not draw it again when it was meant to last (a light cube, a baked map): those go only beyond GPU_PCT of the budget.
 //   DM_VK_IMAGE_BUDGET_MB=<n>: the budget (0: none). Default from the device's memory (/proc/meminfo MemTotal): 2048 MB on devices sold with 12 GB
-// (MemTotal reads 10.9 to 11.3 there), 1536 from 8 GB, else 1024.
+// (MemTotal reads 10.9 to 11.3 there), 1536 from 8 GB, else 1024. The default is what every device of that size can give; while the device has memory left
+// (MemAvailable above RESERVE_MB) the images may grow past it, to GROW_PCT of it (6 GB on 12 GB devices, where free memory ends it sooner). A game with pool tables has every registered texture back at the next fill
+// (gfx_vk_exec.c tbl_ring: it cannot know which ones a shader reads), so dropping them frees nothing for long: the city of Fire Emblem Fortune's Weave holds about
+// 2.6 GB, and at a fixed 2048 MB 54,207 images went and came back in 6,500 frames, each round a hold of 0.3 to 0.4 s and all tables written again
+// (Odin 2 Mini, 2026-12-30). A budget set by hand is kept as it is.
 #include "gfx_vk.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 extern uint64_t g_tex_frame;   // presents so far (gfx_vk_tex.c)
-enum { KEEP = 60, KEEP_GPU = 600, BUDGET_LOW_PCT = 90, GPU_PCT = 150, MAX_PER_CALL = 1024 };
+enum { KEEP = 60, KEEP_GPU = 600, BUDGET_LOW_PCT = 90, GPU_PCT = 150, MAX_PER_CALL = 1024, GROW_PCT = 300, RESERVE_MB = 768, ROOM_EVERY = 30 };
+static int g_fixed;   // the budget was set by hand
 static uint64_t g_budget = ~0ull, g_evicted, g_evicted_bytes, g_sweeps;
-static uint64_t mem_total_kb(void) {
+static uint64_t meminfo_kb(const char *key) {
     FILE *f = fopen("/proc/meminfo", "r"); if (!f) return 0;
-    char line[256]; uint64_t kb = 0;
-    while (fgets(line, sizeof line, f)) if (sscanf(line, "MemTotal: %llu kB", (unsigned long long *)&kb) == 1) break;
+    char line[256]; uint64_t kb = 0; size_t kl = strlen(key);
+    while (fgets(line, sizeof line, f)) if (!strncmp(line, key, kl) && line[kl] == ':') { kb = strtoull(line + kl + 1, NULL, 10); break; }
     fclose(f); return kb;
 }
 static uint64_t budget(void) {
     if (g_budget != ~0ull) return g_budget;
     const char *e = getenv("DM_VK_IMAGE_BUDGET_MB"); uint64_t mb;
-    if (e) mb = (uint64_t)atoll(e);
-    else { uint64_t gb = mem_total_kb() >> 20; mb = gb >= 10 ? 2048 : gb >= 8 ? 1536 : 1024; }
+    if (e) { mb = (uint64_t)atoll(e); g_fixed = 1; }
+    else { uint64_t gb = meminfo_kb("MemTotal") >> 20; mb = gb >= 10 ? 2048 : gb >= 8 ? 1536 : 1024; }
     g_budget = mb << 20;
     VKLOG("texture budget: %llu MB of image memory (DM_VK_IMAGE_BUDGET_MB; 0 = none); the least recently drawn images go beyond it", (unsigned long long)mb);
     return g_budget;
+}
+// The budget for now: base, or as far past it as the device's free memory (avail_kb, 0: unknown) goes with RESERVE_MB left to it, at most GROW_PCT of base
+static uint64_t budget_room(uint64_t base, uint64_t have, uint64_t avail_kb) {
+    uint64_t avail = avail_kb << 10, reserve = (uint64_t)RESERVE_MB << 20, most = base / 100 * GROW_PCT;
+    uint64_t lim = have + (avail > reserve ? avail - reserve : 0);
+    return lim < base ? base : lim > most ? most : lim;
 }
 typedef struct { uint64_t age; int tier; vk_img_ref r; } cand;
 static int cand_cmp(const void *a, const void *b) {   // re-creatable images first, then the oldest
@@ -48,6 +60,12 @@ static void breakdown(uint64_t have) {   // what the images are, at each 512 MB 
 void vk_img_budget_make_room(uint64_t incoming) {
     uint64_t b = budget(); if (!b) return;
     uint64_t have = vk_img_vkbytes(); breakdown(have); if (have + incoming <= b) return;
+    if (!g_fixed) {   // past the default: what the device has left, asked again every ROOM_EVERY presents and before anything is dropped
+        static uint64_t lim, at = ~0ull; static int said;
+        if (at == ~0ull || g_tex_frame - at >= ROOM_EVERY || have + incoming > lim) { lim = budget_room(b, have, meminfo_kb("MemAvailable")); at = g_tex_frame; }
+        if (!said++) VKLOG("texture budget: past %llu MB, %llu MB for now by the device's free memory", (unsigned long long)(b >> 20), (unsigned long long)(lim >> 20));
+        b = lim; if (have + incoming <= b) return;
+    }
     uint64_t target = b * BUDGET_LOW_PCT / 100; if (target > incoming) target -= incoming; else target = 0;
     static vk_img_ref *list; static size_t cap; static cand *cs; static size_t ccap;
     size_t n = vk_img_list(&list, &cap), nc = 0;
