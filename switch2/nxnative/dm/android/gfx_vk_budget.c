@@ -5,14 +5,16 @@
 // (img_drop through vk_img_evict: the memory is freed once the GPU is past the submission), down to BUDGET_LOW of the budget.
 //   Never dropped: an image looked up in the last KEEP presents or drawn to as an attachment in them (it may be in this submission's descriptor sets or passes), and
 // a GPU-written image (a render target, a storage image, a copy destination: its contents exist nowhere else) idle for fewer than KEEP_GPU presents. Packaged
-// textures and never-written ones come back from the guest's memory when drawn again (pkg_upload); a GPU-written one dropped and drawn again comes back empty.
-//   DM_VK_IMAGE_BUDGET_MB=<n>: the budget (0: none). Default from the device's memory (/proc/meminfo MemTotal): 2048 MB from 12 GB, 1536 from 8 GB, else 1024.
+// textures and never-written ones come back from the guest's memory when drawn again (pkg_upload); a GPU-written one dropped and drawn again comes back empty, and the game
+// does not draw it again when it was meant to last (a light cube, a baked map): those go only beyond GPU_PCT of the budget.
+//   DM_VK_IMAGE_BUDGET_MB=<n>: the budget (0: none). Default from the device's memory (/proc/meminfo MemTotal): 2048 MB on devices sold with 12 GB
+// (MemTotal reads 10.9 to 11.3 there), 1536 from 8 GB, else 1024.
 #include "gfx_vk.h"
 #include <stdio.h>
 #include <string.h>
 
 extern uint64_t g_tex_frame;   // presents so far (gfx_vk_tex.c)
-enum { KEEP = 60, KEEP_GPU = 600, BUDGET_LOW_PCT = 90, MAX_PER_CALL = 1024 };
+enum { KEEP = 60, KEEP_GPU = 600, BUDGET_LOW_PCT = 90, GPU_PCT = 150, MAX_PER_CALL = 1024 };
 static uint64_t g_budget = ~0ull, g_evicted, g_evicted_bytes, g_sweeps;
 static uint64_t mem_total_kb(void) {
     FILE *f = fopen("/proc/meminfo", "r"); if (!f) return 0;
@@ -24,7 +26,7 @@ static uint64_t budget(void) {
     if (g_budget != ~0ull) return g_budget;
     const char *e = getenv("DM_VK_IMAGE_BUDGET_MB"); uint64_t mb;
     if (e) mb = (uint64_t)atoll(e);
-    else { uint64_t gb = mem_total_kb() >> 20; mb = gb >= 12 ? 2048 : gb >= 8 ? 1536 : 1024; }
+    else { uint64_t gb = mem_total_kb() >> 20; mb = gb >= 10 ? 2048 : gb >= 8 ? 1536 : 1024; }
     g_budget = mb << 20;
     VKLOG("texture budget: %llu MB of image memory (DM_VK_IMAGE_BUDGET_MB; 0 = none); the least recently drawn images go beyond it", (unsigned long long)mb);
     return g_budget;
@@ -50,13 +52,13 @@ void vk_img_budget_make_room(uint64_t incoming) {
     static vk_img_ref *list; static size_t cap; static cand *cs; static size_t ccap;
     size_t n = vk_img_list(&list, &cap), nc = 0;
     if (ccap < n) { ccap = n; cs = realloc(cs, ccap * sizeof *cs); if (!cs) { ccap = 0; return; } }
-    uint64_t now = g_tex_frame;
+    uint64_t now = g_tex_frame; int gpu_too = have + incoming > b * GPU_PCT / 100;
     for (size_t i = 0; i < n; i++) {
         vkimg_t *im = list[i].im;
         uint64_t idle = now - im->used; if (idle < KEEP) continue;
         if (im->rt_last && now + 1 - im->rt_last < KEEP) continue;   // drawn to in the last KEEP presents (rt_last = 1 + the present)
         int gpu = im->gpu_w || (im->rt_last && !im->packaged);
-        if (gpu && idle < KEEP_GPU) continue;
+        if (gpu && (!gpu_too || idle < KEEP_GPU)) continue;
         if (!im->vkbytes) continue;
         cs[nc++] = (cand){idle, gpu ? 1 : 0, list[i]};
     }
