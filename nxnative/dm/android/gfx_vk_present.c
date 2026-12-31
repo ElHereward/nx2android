@@ -111,6 +111,7 @@ __attribute__((weak)) int dm_menu_audio_available(void) { return 0; }
 __attribute__((weak)) int dm_menu_btn_available(void) { return 0; }   // (no front end: nothing on the screen but the game)
 __attribute__((weak)) int dm_menu_mode_available(void) { return 1; }
 __attribute__((weak)) int dm_menu_rate_available(void) { return 0; }
+__attribute__((weak)) int dm_menu_rate_pending(void) { return 0; }   // the chosen rate holds from the next start on
 __attribute__((weak)) int dm_menu_res_available(void) { return 0; }
 __attribute__((weak)) int dm_overlay_power(int item) { (void)item; return 0; }   // front_android.c: a switch of the Power tab (OVM_PW_*)
 __attribute__((weak)) int dm_overlay_res(void) { return 0; }   // front_android.c: the 3D resolution's step (OV_RES_PCT)
@@ -413,7 +414,7 @@ static const char *ovm_label(int it) {
     case OVM_MENU_BTN: return TR("Menu button", "菜单键");
     case OVM_AUDIO: return TR("Audio output", "音频输出");
     case OVM_DISPLAY: return TR("Display", "画面");
-    case OVM_RATE: return TR("Frame rate", "帧率");
+    case OVM_RATE: return dm_menu_rate_pending() ? TR("After restart", "重启后生效") : TR("Frame rate", "帧率");
     case OVM_RES: return TR("3D resolution", "3D 分辨率");
     case OVM_PW_OUTPUT: return TR("One-step output", "单步输出");
     case OVM_PW_BUFFERS: return TR("Skip unused buffers", "跳过无用缓冲");

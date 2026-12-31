@@ -42,6 +42,7 @@ Read in this order:
 | Switch 2 games: a lighter replay thread, 6 GB of textures and a 2 GB shader cache as limits, soft textures and two more power switches; half precision tried and dropped | `perf/switch2-replay-lookups`, `fix/switch2-texture-budget-room`, `fix/switch2-cache-renew`, `feat/switch2-soft-textures`, `feat/switch2-power-switches`, `fix/switch2-soft-textures-image-flag` | Odin 2 Mini: Fire Emblem's city, standing, replay 27.3 -> about 24 ms a frame; no fight, no long session |
 | Switch 2 games: buffer textures read as 2D ones hold the game's data; Pokopia's particle effects end | `fix/switch2-buffer-images` | Odin 2 Mini: 5 to 6 dispatches a frame outdoors instead of a growing number; no long session, one crash while loading not explained (FORK_STATUS.md, Open) |
 | The overlay's watts no longer lag, and the pause menu sets how often its figures change; both engines | `fix/overlay-power-lag`, `feat/overlay-update-interval` | Odin 2 Mini: the row in Pokopia's pause menu; five Switch games started with it; the watts on battery not seen |
+| 60 fps by a speed mod, chosen in the pause menu; Animal Crossing has it | `feat/fps60-mod`, `perf/acnh-60fps` | Thor: 60 fps round the island, speed, picture and recorded sound right; no tools, talks or indoors at 60 |
 | 42 pull requests to the original project (928-969), 8 closed that had no failing case to show | | see below |
 | The shader preparation's panel before a game's first frame | 30c24aee | PowerWash Simulator, Monster Hunter Rise |
 

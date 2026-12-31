@@ -10,7 +10,7 @@
 import hashlib, json, os, re, shlex, subprocess, sys, tempfile
 from pathlib import Path
 
-from porter import datapack, paths, toolchain
+from porter import datapack, fps60_mod, paths, toolchain
 from porter.adb import AdbError
 from porter.driver import installed_apk
 from porter.paths import DM
@@ -153,6 +153,29 @@ def check_profile(package, manifest, title_id):
                      f'port the game again')
 
 
+def add_fps60(adb, package, title_id, files, tmp):
+    """The profile's speed mod (porter/fps60_mod.py) into an app that was ported before the profile had one: made from the rewritten main and the RomFS files on the device, then
+    env.txt's rows. The saves and the player's settings stay. → True when it was added"""
+    mod = fps60_mod.of(title_id)
+    rows = (adb.read_text(f'{files}/env.txt') or '') if mod else ''
+    if not rows or 'DM_FPS60_MOD=' in rows: return False
+    if 'DM_ROMFS_ZSTD=1' in rows: say(f'{package}: 60 fps: not added, the RomFS on the device is packed: port the game again'); return False
+    romfs = next((ln[len('DM_ROMFS='):] for ln in reversed(rows.splitlines()) if ln.startswith('DM_ROMFS=')), f'{files}/{datapack.ROMFS}')
+    def own(name): f = tmp / 'own'; adb.run('pull', f'{romfs}/{name}', f, timeout=600); return f.read_bytes()
+    try:
+        (tmp / 'mods').mkdir()
+        for n in ('main.patched.bin', 'main.sites.tsv', 'main.fixups.tsv'): adb.run('pull', f'{files}/mods/{n}', tmp / 'mods' / n, timeout=600)
+        n = fps60_mod.build(mod, tmp / 'mods', own, tmp / fps60_mod.FOLDER, tmp / 'cache')
+        for f in sorted((tmp / fps60_mod.FOLDER).rglob('*')):
+            if f.is_file():
+                dst = f'{files}/{fps60_mod.FOLDER}/{f.relative_to(tmp / fps60_mod.FOLDER).as_posix()}'
+                adb.shell(f'mkdir -p {shlex.quote(dst.rpartition("/")[0])}'); adb.push_file(f, dst)
+        e = tmp / 'env.txt'; e.write_text(rows.rstrip('\n') + '\n' + ''.join(r + '\n' for r in fps60_mod.env(files)), encoding='utf-8', newline='\n'); adb.push_file(e, f'{files}/env.txt')
+    except (fps60_mod.Unusable, BuildError, AdbError, OSError) as e:
+        say(f'[RED] {package}: 60 fps: the speed mod was not added ({e})'); return False
+    say(f'{package}: 60 fps in the pause menu (Frame rate): {mod.credit}: {n:,} places of the code, {len(mod.romfs)} data files'); return True
+
+
 def update(adb, package, jobs=os.cpu_count() or 8):
     """package's libdmhost.so built again from this checkout and installed. → {'package', 'title_id', 'debug', 'host'}"""
     files = datapack.files_folder(package)
@@ -192,5 +215,6 @@ def update(adb, package, jobs=os.cpu_count() or 8):
         adb.shell(f'am force-stop {shlex.quote(package)}', check=False)
         try: adb.install(out, package)
         except AdbError as e: raise BuildError(str(e)) from e
-    say(f'{package}: host of this checkout installed ({size / 2**20:.1f} MB); the game\'s data on the device is unchanged')
+        added = add_fps60(adb, package, title_id, files, Path(t))
+    say(f'{package}: host of this checkout installed ({size / 2**20:.1f} MB); the game\'s data on the device is unchanged' + (' but for the 60 fps mod, new' if added else ''))
     return {'package': package, 'title_id': title_id, 'debug': debug, 'host': size}

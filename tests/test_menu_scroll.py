@@ -39,6 +39,7 @@ int dm_menu_external_size_available(void) { return 0; }
 int dm_menu_audio_available(void) { return 0; }
 int dm_menu_mode_available(void) { return 1; }
 int dm_menu_rate_available(void) { return 1; }
+int dm_menu_rate_pending(void) { return 0; }
 int dm_menu_res_available(void) { return 1; }
 int dm_menu_btn_available(void) { return 1; }
 int dm_menu_btn_autohide(void) { return 0; }
