@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from porter.driver import library as driver_lib
-from porter import config, datapack, dumps, nup, fpslocker, install, mods, nso_zbic, paths, profiles, product_cache, romfs_pack, switch2, toolchain
+from porter import config, datapack, dumps, nup, fps60_mod, fpslocker, install, mods, nso_zbic, paths, profiles, product_cache, romfs_pack, switch2, toolchain
 from porter.adb import NO_ADB, Adb, AdbError
 from porter.paths import DM, NXNATIVE
 from porter.upstream import BuildError, PROG, android_profile, game, nacp, nsp, profile_guess, say, trinity, uepak
@@ -443,6 +443,7 @@ class Port:
         self.fps_unlock()
         self.user_mods()
         self.rewrite()
+        self.speed_mod()
         self.pull_captures()
         self.shaders()
         self.host()
@@ -1280,6 +1281,7 @@ class Port:
         PROG.stage('60 fps', step='the game profile')
         if self.g.get('fps_ceiling', '0') != '0':   # a game that runs at 60 on the Switch, held at 30 by default: the ceiling lifted (android/gfx_vk_present.c dm_fps_ceiling)
             self.fps_env = ['DM_FPS_CEILING=0']; PROG.end('the game profile\'s 30 fps ceiling lifted (fps_ceiling)'); return
+        if fps60_mod.of(self.g.id): PROG.end('the profile\'s speed mod (fps60_mod.tsv)'); return   # speed_mod, after the rewrite
         if self.g.get('fps_target', '0') != '0':
             self.fps_env = ['DM_FPS_TARGET=60']; PROG.end('the game profile\'s own frame-rate cap (fps_target), at 60'); return
         img, bid = fpslocker.nso_image(self.game / 'ExeFS/main')
@@ -1304,6 +1306,19 @@ class Port:
         n = tsv.count('\n') - 3
         say(f'60 fps: FPSLocker-Warehouse config {src}, by masagrator and contributors: {n} memory write(s)' + (f', {len(cuts)} code cut(s)' if cuts else ''))
         PROG.end(f'{n} memory write(s)' + (f', {len(cuts)} code cut(s)' if cuts else ''))
+
+    # ---- 60 fps in the pause menu for a game that moves by a fixed step per frame (the profile's fps60_mod.tsv, porter/fps60_mod.py) ----
+    def speed_mod(self):
+        self.fps60_dir = None
+        mod = fps60_mod.of(self.g.id)
+        if not mod: return
+        if self.o.fps60: say('60 fps: chosen in the pause menu (Frame rate) for this game, --fps60 makes it the default')
+        out = self.aw / 'fps60'; nsp.rmtree(out)
+        try: n = fps60_mod.build(mod, self.patched, lambda name: (self.game / 'RomFS' / name).read_bytes(), out, self.aw / 'fps60_cache')
+        except (fps60_mod.Unusable, BuildError, OSError) as e: say(f'[RED] 60 fps: the speed mod cannot be used ({e}): the port runs at 30 fps only'); return
+        self.fps60_dir = out; self.fps_env = self.fps_env + fps60_mod.env(datapack.files_folder(self.package))
+        if self.o.fps60: self.fps_env[self.fps_env.index('DM_FPS_TARGET=30')] = 'DM_FPS_TARGET=60'
+        say(f'60 fps in the pause menu (Frame rate): {mod.credit}: {n:,} places of the code, {len(mod.romfs)} data files')
 
     # ---- the player's mods (--mod): code patches as the rewriter's cuts, RomFS files as a layer over the game's (porter/mods.py) ----
     def user_mods(self):
@@ -1495,7 +1510,7 @@ class Port:
             romfs, zenv = self.aw / 'romfs_zstd' / self.pkg_ver, ['DM_ROMFS_ZSTD=1']
         programs = self.programs_file(); penv = ['DM_VK_PROGRAM_PREP=1'] if programs and 'DM_VK_PROGRAM_PREP=1' not in self.ap.env else []
         man = datapack.build(dst, profile=self.ap, version=self.pkg_ver, display=self.display, patched=self.patched, romfs=romfs, shaders=self.dmsv,
-                             aoc=self.aoc, sysdata=self.sysdata, romfs_mods=getattr(self, 'mod_romfs', []), language=self.lang, languages=self.languages, package=self.package,
+                             aoc=self.aoc, sysdata=self.sysdata, romfs_mods=getattr(self, 'mod_romfs', []), fps60=getattr(self, 'fps60_dir', None), language=self.lang, languages=self.languages, package=self.package,
                              env=self.fps_env + font_env + zenv + (['DM_VK_MT_REPLAY=1'] if self.o.mt_replay else []) + penv
                              + (['DM_MENU_BUTTON=0'] if self.o.no_menu_button else []) + ([f'DM_PRESENT_ASPECT={self.o.aspect}'] if self.o.aspect else [])
                              + ([f'DM_VK_DRIVER={driver_lib_name(self.o.vulkan_driver)}'] if self.o.vulkan_driver else []), settings=self.cfg_settings or None,

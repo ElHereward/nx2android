@@ -190,8 +190,9 @@ def parse_pchtxt(text, where):
     return bid, writes
 
 
-def parse_ips(data, where):
-    """[(image offset, bytes)] of an IPS ('PATCH', 24-bit offsets, ends 'EOF') or IPS32 ('IPS32', 32-bit, ends 'EEOF') patch: offsets count the NSO's 0x100-byte header"""
+def parse_ips(data, where, header=0x100):
+    """[(image offset, bytes)] of an IPS ('PATCH', 24-bit offsets, ends 'EOF') or IPS32 ('IPS32', 32-bit, ends 'EEOF') patch: a code patch's offsets count the NSO's
+    0x100-byte header; header=0 for a patch of a plain file"""
     if data[:5] == b'IPS32': wide, end = 4, b'EEOF'
     elif data[:5] == b'PATCH': wide, end = 3, b'EOF'
     else: raise BuildError(f'{where}: not an IPS patch')
@@ -203,8 +204,8 @@ def parse_ips(data, where):
         if i + (size or 3) > len(data): raise BuildError(f'{where}: a record runs past the end')
         if size: chunk = data[i:i + size]; i += size
         else: chunk = bytes([data[i + 2]]) * int.from_bytes(data[i:i + 2], 'big'); i += 3   # a run of one byte
-        if off < 0x100: raise BuildError(f'{where}: writes the NSO header, not the module')
-        if chunk: writes.append((off - 0x100, chunk))
+        if off < header: raise BuildError(f'{where}: writes the NSO header, not the module')
+        if chunk: writes.append((off - header, chunk))
     return writes
 
 

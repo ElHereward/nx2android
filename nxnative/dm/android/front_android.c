@@ -112,6 +112,9 @@ int dm_menu_mode_available(void) { return !opmode_locked(); }
 // runs, kept in settings.txt (fps_target=) over env.txt's, which is the default
 static int fps_choice(void) { const char *e = getenv("DM_FPS_CHOICE"); return e && e[0] == '1'; }
 int dm_menu_rate_available(void) { return fps_choice(); }
+// A game with a speed mod (DM_FPS60_MOD, host/hle_fps60_mod.c) takes the choice when it starts: 1 while the choice is not the rate it runs at (gfx_vk_present.c says so in the row)
+__attribute__((weak)) int dm_fps60_mod_active(void) { return 0; }
+int dm_menu_rate_pending(void) { const char *e = getenv("DM_FPS60_MOD"), *t = getenv("DM_FPS_TARGET"); return e && *e && (t && atoi(t) == 60) != dm_fps60_mod_active(); }
 int dm_overlay_rate60(void) { const char *e = getenv("DM_FPS_TARGET"); return e && atoi(e) == 60; }
 // The 3D resolution (gfx_vk_exec_res_scale.inc): DM_VK_RES_SCALE in percent, set by the pause menu's row and kept in settings.txt (render_scale=)
 __attribute__((weak)) int vk_rs_available(void) { return 0; }

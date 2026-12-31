@@ -759,6 +759,8 @@ static void revert_cuts(module_t *m, const char *dir) {
     fclose(f); LOG("%s: DM_CUTS_OFF=%s: %d cut(s) reverted%s", m->name, words, done, kept ? " (some kept: see [RED])" : "");
 }
 
+static void fps60_mod(module_t *m) { void dm_fps60_mod_load(uint8_t *, size_t); if (!strcmp(m->name, "main")) dm_fps60_mod_load(m->base, m->size); }   // hle_fps60_mod.c: DM_FPS60_MOD
+
 // Seal the code area immediately after copying into anonymous pages (16 KB pages): [0, text_end) and the patch area are read-only+execute, and from then on any write to the code area crashes on the spot;
 // what lies between (ro and data on the same page can only go together) is writable
 
@@ -858,7 +860,7 @@ static void map_image(module_t *m, const char *dir) {
         uint8_t *a = mmap(NULL, pre + m->size + MODULE_SLACK, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
         if (a == MAP_FAILED) die("%s mmap %#llx", m->name, (unsigned long long)(pre + m->size));
         m->base = a + pre; module_slack(m);
-        memcpy(m->base, raw, fl); memcpy(a, raw + fl, sz - fl - bl); memcpy(m->base + m->back_off, raw + sz - bl, bl); free(raw); revert_cuts(m, dir); install_key_page(m);
+        memcpy(m->base, raw, fl); memcpy(a, raw + fl, sz - fl - bl); memcpy(m->base + m->back_off, raw + sz - bl, bl); free(raw); revert_cuts(m, dir); fps60_mod(m); install_key_page(m);
         uint64_t rx = (m->text_end + 0x3FFF) & ~0x3FFFull;
         if (mprotect(m->base, rx, PROT_READ | PROT_EXEC)) die("%s mprotect text", m->name);
         if (mprotect(a, m->patch_len, PROT_READ | PROT_EXEC)) die("%s mprotect patch", m->name);
@@ -870,7 +872,7 @@ static void map_image(module_t *m, const char *dir) {
     m->base = mmap(NULL, m->size + MODULE_SLACK, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
     if (m->base == MAP_FAILED) die("%s mmap", m->name);
     module_slack(m);
-    memcpy(m->base, raw, sz); free(raw); revert_cuts(m, dir); install_key_page(m);
+    memcpy(m->base, raw, sz); free(raw); revert_cuts(m, dir); fps60_mod(m); install_key_page(m);
     uint64_t rx = (m->text_end + 0x3FFF) & ~0x3FFFull;
     if (mprotect(m->base, rx, PROT_READ | PROT_EXEC)) die("%s mprotect text", m->name);
     uint64_t po = m->patch_off & ~0x3FFFull;

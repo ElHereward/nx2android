@@ -355,7 +355,8 @@ static void menu_rows(void) {   // the menu's own actions, each kept through set
     saves = 0; menu_do(OVM_RUMBLE); assert(saves == 1 && atomic_load(&g_set_rumble) == 1); menu_do(OVM_RUMBLE);
     setenv("DM_FPS_TARGET", "30", 1); menu_do(OVM_RATE); assert(!dm_overlay_rate60());   // Frame rate: only where the profile offers it
     setenv("DM_FPS_CHOICE", "1", 1); menu_do(OVM_RATE); assert(dm_overlay_rate60() && !strcmp(getenv("DM_FPS_TARGET"), "60"));
-    menu_do(OVM_RATE); assert(!dm_overlay_rate60()); unsetenv("DM_FPS_CHOICE"); unsetenv("DM_FPS_TARGET");
+    assert(!dm_menu_rate_pending()); setenv("DM_FPS60_MOD", "/f", 1); assert(dm_menu_rate_pending());   // a speed mod takes the choice at the next start
+    menu_do(OVM_RATE); assert(!dm_overlay_rate60() && !dm_menu_rate_pending()); unsetenv("DM_FPS60_MOD"); unsetenv("DM_FPS_CHOICE"); unsetenv("DM_FPS_TARGET");
     menu_do(OVM_PW_WAITS); assert(power_state[2] == 1 && !power_state[0] && !power_state[1]); menu_do(OVM_PW_WAITS); assert(!power_state[2]);
     assert(dm_overlay_res() == 0); menu_do(OVM_RES); assert(dm_overlay_res() == 1 && !strcmp(getenv("DM_VK_RES_SCALE"), "85"));   // 3D resolution: 100, 85, 75, 60 and round
     menu_do(OVM_RES); menu_do(OVM_RES); assert(!strcmp(getenv("DM_VK_RES_SCALE"), "60")); menu_do(OVM_RES); assert(dm_overlay_res() == 0);
