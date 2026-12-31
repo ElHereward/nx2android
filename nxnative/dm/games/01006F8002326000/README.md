@@ -31,7 +31,9 @@ Read the profile's porting log in the comment header of [`android.tsv`](android.
 
 ## Frame rate
 
-- 30 fps (as on Switch).
+- 30 fps by default (as on Switch). 60 fps can be chosen in the pause menu (Game, Frame rate) and holds from the next start on, at normal game speed.
+- An AYN Thor holds 60 fps in handheld mode (GPU at up to 680 MHz) and draws about 1.2 W more than at 30. When a device cannot hold 60, the game runs slower: go back to 30.
+- 60 fps uses [ACNH 60 FPS + SpeedFix](https://github.com/tmouh/acnh-60fps) by tmouh ([GameBanana](https://gamebanana.com/mods/722295)), licensed CC BY-NC 4.0 (no commercial use). The port fetches it; it is not part of nx2android. A few actions stay a fraction of a second off, see its [measurements](https://github.com/tmouh/acnh-60fps/blob/main/docs/measured.md).
 
 ## Tested devices
 

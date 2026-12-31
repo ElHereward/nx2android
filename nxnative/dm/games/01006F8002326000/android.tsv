@@ -15,6 +15,9 @@
 # DM_YIELD_BACKOFF=0: repeated yields stay plain yields (no short sleeps). The loads yield about 30,000 times a second (svc 0xb, DM_HLECOUNT; 2,000 a second in play),
 # and the back-off's sleeps stretched them: title to island 11.9-12.6 s of black screen, 10.3 s without (Y700, 2026-11-08, 3 + 2 runs); the game's CPU in play 107% of a
 # core either way. The first night's save screen (the tips screen after K.K.) lasted about 40 s, its commit 14 s in (24 ms from the first write to the swap).
+# 60 fps (2026-12-31, fps60_mod.tsv: tmouh's SpeedFix, fetched at the port; the rows for 60 stand there with their measurements): chosen in the pause menu, from the next start on.
+# AYN Thor, handheld, before the house and once round the island: 60 fps, 0 of 2,100 frames late standing and 3 of 1,800 running, GPU 13.4 ms at 550-615 MHz, 4.8-4.9 W at the cable
+# (30 fps: 18.2 ms at 401 MHz, 3.6 W). A 2 s walk ends at the same place as at 30, the title's sound has the same level in every 0.1 s, no dark band in 2,451 recorded frames.
 # DM_LAN=1: local play over the LAN (hle_ldn.c, as Atmosphère's ldn_mitm): the airport's local play with Switches that run ldn_mitm, and with other ports.
 # 2026-11-07: a Switch (Atmosphère 1.11.2 with ldn_mitm 1.21.2 of the DefenderOfHyrule fork; spacemeowx2's 1.25.1 does not boot on 1.11.2) found the tablet's open gate and visited the island over Wi-Fi, and the user played with it. Before that, a test peer on the PC (ldn_mitm's
 # protocol) saw the gate in its scan (8 players, the island's advertise data) and joined (2 nodes). The tablet as the visitor was not tested.

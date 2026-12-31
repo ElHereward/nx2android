@@ -1,0 +1,18 @@
+# 60 fps for Animal Crossing: New Horizons 3.0.3 (porter/fps60_mod.py; docs/ARCHITECTURE.md, 60 fps by a speed mod). The game moves its world by a fixed step per frame, so 60 fps
+# alone runs it at double speed; tmouh's SpeedFix halves the steps in main and in four data files. It is not in this repository (CC BY-NC 4.0) but fetched at the port.
+# The hashes are the ones seedds/nxnative checks too (scripts/prepare_acnh_60.py). The mod's sdk patch is not used: the host presents by itself.
+# The env rows are for 60 fps only. The game submits a whole frame at once and waits for the GPU before the next: uncut (the profile's DM_VK_CB_DRAWS=0) a frame takes replay + GPU,
+# 31.9 ms before the house on an AYN Thor (11.5 + 18.2 ms), 31 fps. Its first pass alone has 1,849 draws (a 386x386 picture), so cuts between passes gave 22.8 ms and splits inside
+# passes 17.4 ms; with the driver calls on a second thread 16.6 ms, 0 of 300 frames late. LRZ_TOUCH=6 leaves out bit 8, whose write made the dark band of android.tsv's note.
+credit	ACNH 60 FPS + SpeedFix v1.4.6 by tmouh (https://github.com/tmouh/acnh-60fps, https://gamebanana.com/mods/722295), CC BY-NC 4.0: no commercial use
+url	https://raw.githubusercontent.com/tmouh/acnh-60fps/bf46149834d8aac38052af17ca5431a15714a2ea/
+main	ff1d1c05670db6021c85b624a710b963	switch/atmosphere/exefs_patches/ACNH_60FPS_SpeedFix/FF1D1C05670DB6021C85B624A710B963.ips	b3c5b6993ae03658c4a2f340f80eefe072c4f0f51bd36d2df96e98d961fb197a
+romfs_ips	Pack/StaticParam.pack	pack/StaticParam.pack.ips	d2b0cbe172f966d1294e9850f6c9903b56864aedb9a2e5c729eec32d9fd25ddc	4a3d6530d6430b6b967467f16784f91700a3cd8baad5f5b28fe3c6cfe4983298	0ac83f400c56185f96258ecf484e41408cca22c541fa701fdbbf2dfdf166fdcb
+romfs	Bcsv/ItemNpcFtrActionParam.bcsv	switch60/atmosphere/contents/01006F8002326000/romfs/Bcsv/ItemNpcFtrActionParam.bcsv	fa285b04f48774dadf6bcf1d8c608f8751c1825d1635870ec6e7f274e8e6688d
+romfs	Bcsv/ItemNpcWherearenFtrActionParam.bcsv	switch60/atmosphere/contents/01006F8002326000/romfs/Bcsv/ItemNpcWherearenFtrActionParam.bcsv	c61bf2046ffcb46d3dc6c005c44abbf7584ed9cd43e40ab7c73e720c127188a3
+romfs	Bcsv/NpcInterest.bcsv	switch60/atmosphere/contents/01006F8002326000/romfs/Bcsv/NpcInterest.bcsv	eed347d2511367bfdb7803e12d1314fb36a18c873e95306ea05ae473ecf6c7e9
+env	DM_VK_CB_DRAWS=128
+env	DM_VK_LRZ_TOUCH=6
+env	DM_VK_PASS_SPLIT=256
+env	DM_VK_PASS_SPLIT_DEPTH=1
+env	DM_VK_MT_REPLAY=1
