@@ -77,7 +77,7 @@ Best first. **Ask** marks what needs the owner's yes before you begin.
 
 ## Pull requests
 
-47 are open on 2026-12-30. The maintainer reviewed them that day, and all changes he asked for are made, pushed and answered; the next word is his. What is promised, what waits for what and what only a device can show stands in FORK_STATUS.md, Pull requests. Two finished follow-ups wait for the owner's yes to a pull request: `fix/fps60-with-choice` and `fix/launch-lang-default`. On 2026-12-31 he asked for a decoder without GPL code in 942 (and 969 after it): done on the branches, not pushed (FORK_STATUS.md, 942 and 969). **The corrections are not in `dev` yet**, first of all that of 846 (a save can be lost with the sync folder): the owner decides how they get there. A macOS check that ends as cancelled after about 20 minutes got no machine at GitHub.
+47 are open on 2026-12-30. The maintainer reviewed them that day, and all changes he asked for are made, pushed and answered; the next word is his. What is promised, what waits for what and what only a device can show stands in FORK_STATUS.md, Pull requests. Two finished follow-ups wait for the owner's yes to a pull request: `fix/fps60-with-choice` and `fix/launch-lang-default`. On 2026-12-31 he asked for a decoder without GPL code in 942 (and 969 after it): done, 942 pushed and answered the same day, 969 not pushed yet (FORK_STATUS.md, 942 and 969). **The corrections are not in `dev` yet**, first of all that of 846 (a save can be lost with the sync folder): the owner decides how they get there. A macOS check that ends as cancelled after about 20 minutes got no machine at GitHub.
 
 Pushing, opening, closing, commenting and releasing are the owner's to decide, each time.
 
