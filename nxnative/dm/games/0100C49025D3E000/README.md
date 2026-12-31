@@ -27,7 +27,7 @@ Read the profile's porting log in the comment header of [`android.tsv`](android.
 ## Game version
 
 - Update 1.8d.6523 (v458752), with the German commentary DLC. The base game alone and other updates were not tested.
-- The port needs a Mac with Apple silicon: the game's own code unpacks its shaders there. It also needs the `zbic` package (`python -m pip install zbic`), because the game's main program is packed with Nintendo's ZBIC.
+- The port needs a Mac with Apple silicon: the game's own code unpacks its shaders there.
 - The data pack is 34 GB.
 
 ## Frame rate

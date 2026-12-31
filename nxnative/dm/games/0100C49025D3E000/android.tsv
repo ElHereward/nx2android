@@ -1,5 +1,5 @@
 # EA SPORTS FC 27 on Android (keys in docs/ARCHITECTURE.md "Game profiles on Android"). Frostbite 2025.1.2 on SDK 22.2.0, NVN in a renderer NRO. The profile is seedds/nxnative's.
-# The port needs a Mac (the game's own Oodle decodes the shaders in the Mac host) and the zbic package (main is packed with ZBIC): python -m pip install zbic
+# The port needs a Mac (the game's own Oodle decodes the shaders in the Mac host)
 # 2026-12-24, AYN Thor (Adreno 740, Android 13) and AYN Odin 3 (Adreno 830, Android 15), German with the German commentary DLC, Turnip v27.0.0-R4-patch, update 1.8d.6523, offline:
 # - the start, the main menu, a Classic Match (1. FC Koeln v Moenchengladbach) with its presentation and the first minutes of play; on the Odin 3 a manager career up to its hub and the tactics
 #   page, and that career loaded after a restart. No [RED] line.
