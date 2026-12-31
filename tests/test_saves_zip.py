@@ -25,6 +25,7 @@ int main(int c, char **v) {   // <files root> <label> start | list | check <zip>
 class SavesZip(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        if sys.platform == 'win32': raise unittest.SkipTest('the save manager needs a POSIX C library')
         cc = shutil.which('cc') or shutil.which('clang')
         if not cc: raise unittest.SkipTest('a C compiler is needed')
         cls.build = Path(tempfile.mkdtemp(prefix='nx2a_test_szip_')); b = cls.build
@@ -63,6 +64,11 @@ class SavesZip(unittest.TestCase):
         return dict(ln.split('=', 1) for ln in (self.saves / 'result.txt').read_text().splitlines())
 
     def check(self, p): return self.run_('check', p).rstrip('\n').split('|')
+
+    def test_the_list_has_the_newest(self):   # more backups than the list holds, the folder's order being any
+        for i in range(90): p = self.zip(f'b{(i * 37) % 90:02d}.zip', {f'{TID}/s': b'x'}); os.utime(p, (10**9 + (i * 37) % 90,) * 2)
+        self.zip('damaged.zip', {'x': b''}).write_bytes(b'no zip'); (self.saves / 'note.txt').write_text('x')
+        self.assertEqual([ln.split('|')[0] for ln in self.run_('list').splitlines()], [f'b{i:02d}.zip' for i in range(89, 25, -1)])
 
     def test_export(self):   # Python's own reader takes it: names, contents, the title ID's folders, an empty folder; the name is the game's and the time
         big = os.urandom(200000) + b'\0' * 300000

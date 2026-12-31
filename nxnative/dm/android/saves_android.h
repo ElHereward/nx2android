@@ -25,7 +25,6 @@ int dm_saves_request_import(const char *name);    // name is imported at the nex
 int dm_saves_load(const char *name, const char *suffix, char *backup, int cap);   // name becomes the save now (at the start, before the host); the old one is kept as <Game>_<stamp><suffix>.zip
 int dm_saves_fingerprint(const char *path, uint64_t *h);                          // of the save in a .zip: the same for the same files, whenever and wherever it was packed; never 0
 int dm_saves_keep(const char *path, const char *suffix, char *name, int cap);     // the .zip path moves into saves/
-void dm_saves_sync_name(char *name, int cap);                                     // <Game>_<title ID>.zip
 enum { DM_SAVES_IMPORTED = 1, DM_SAVES_DELETED = 2 };
 int dm_saves_applied(void);                                                       // what dm_saves_start did
 int dm_saves_exist(void);                         // the game has saved
