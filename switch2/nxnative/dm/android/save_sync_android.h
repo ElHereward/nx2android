@@ -1,4 +1,4 @@
-// The sync folder (save_sync_android.c): a folder the player chose, which holds this game's save as one .zip, shared with other devices by a sync app
+// The sync folder (save_sync_android.c): a folder the player chose, which holds this game's save as loose files in <title ID>/, shared with other devices by a sync app
 #pragma once
 #include <android/native_activity.h>
 #include <stdint.h>

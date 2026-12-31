@@ -1074,8 +1074,8 @@ int dm_save_rows(ov_srow rows[OVM_VIEW_ROWS]) {   // (gfx_vk_present.c ov_save_p
     memset(rows, 0, sizeof(ov_srow) * OVM_VIEW_ROWS);
     pthread_mutex_lock(&g_sp_mu);
     if (g_sp.sync == SY_ON) {
-        static const char *const EN[] = {"The save is copied there as you play,", "The folder cannot be reached now.", "The app has no access: choose it again.", "Its file is damaged or not all there.", "Another device's save is there:"};
-        static const char *const ZH[] = {"游戏存档会自动复制到这里，", "目前无法访问该文件夹。", "应用没有访问权限，请重新选择。", "其中的文件已损坏或未传输完整。", "其中有另一台设备的存档："};
+        static const char *const EN[] = {"The save is copied there as you play,", "The folder cannot be reached now.", "The app has no access: choose it again.", "Its save is not all there yet.", "Another device's save is there:"};
+        static const char *const ZH[] = {"游戏存档会自动复制到这里，", "目前无法访问该文件夹。", "应用没有访问权限，请重新选择。", "其中的存档尚未传输完整。", "其中有另一台设备的存档："};
         int st = dm_sync_state(); char where[128]; dm_sync_label(where, sizeof where);
         SP_ROW(0, OVS_TITLE, "%s", TR("Sync folder", "同步文件夹")); SP_ROW(1, OVS_ITEM, "%s", where); SP_ROW(2, OVS_NOTE, "%s", TR(EN[st], ZH[st]));
         if (st == DM_SYNC_OK || st == DM_SYNC_NEWER) SP_ROW(3, OVS_NOTE, "%s", st ? TR("it is loaded at the next start.", "下次启动时载入。") : TR("a newer one is loaded at the start.", "启动时会载入更新的存档。"));

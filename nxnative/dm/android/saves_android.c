@@ -252,22 +252,25 @@ static int by_newest(const void *a, const void *b) {
     return x->mtime != y->mtime ? (x->mtime < y->mtime ? 1 : -1) : strcmp(y->name, x->name);
 }
 int dm_saves_list(dm_save_entry *out, int max) {
-    DIR *d = opendir(g_dir); struct dirent *e; int n = 0; if (!d) return 0;
-    while (n < max && (e = readdir(d))) {
+    DIR *d = opendir(g_dir); struct dirent *e; int n = 0, all = 0, cap = 0; dm_save_entry *v = NULL; if (!d) return 0;
+    while ((e = readdir(d))) {   // all of them, by time first: with many backups the newest is not among the folder's first
         size_t L = strlen(e->d_name);
-        if (e->d_name[0] == '.' || L >= sizeof out->name || (L > 7 && !strcmp(e->d_name + L - 7, ".device"))) continue;   // hidden (.part), and device saves go with theirs
+        if (e->d_name[0] == '.' || L >= sizeof v->name || (L > 7 && !strcmp(e->d_name + L - 7, ".device"))) continue;   // hidden (.part), and device saves go with theirs
         char p[1200]; struct stat st; snprintf(p, sizeof p, "%s/%s", g_dir, e->d_name);
-        if (stat(p, &st)) continue;
-        dm_save_entry *s = &out[n]; memset(s, 0, sizeof *s); memcpy(s->name, e->d_name, L + 1); s->mtime = st.st_mtime;
-        if (S_ISREG(st.st_mode)) { char other[17], err[200]; if (L > 4 && !strcasecmp(e->d_name + L - 4, ".zip") && !dm_saves_check(p, s, other, err, sizeof err)) n++; continue; }
-        if (!S_ISDIR(st.st_mode)) continue;
-        tree_size(p, &s->files, &s->bytes);
-        char dp[1220]; snprintf(dp, sizeof dp, "%s.device", p); if ((s->device = is_dir(dp))) tree_size(dp, &s->files, &s->bytes);
-        n++;
+        if (stat(p, &st) || (!S_ISDIR(st.st_mode) && !(S_ISREG(st.st_mode) && L > 4 && !strcasecmp(e->d_name + L - 4, ".zip")))) continue;
+        if (all == cap) { dm_save_entry *g = realloc(v, (size_t)(cap = cap ? 2 * cap : 64) * sizeof *g); if (!g) break; v = g; }
+        dm_save_entry *s = &v[all++]; memset(s, 0, sizeof *s); memcpy(s->name, e->d_name, L + 1); s->mtime = st.st_mtime;
     }
     closedir(d);
-    qsort(out, (size_t)n, sizeof *out, by_newest);
-    return n;
+    if (all) qsort(v, (size_t)all, sizeof *v, by_newest);
+    for (int i = 0; i < all && n < max; i++) {   // then what is in them, until the list is full
+        dm_save_entry *s = &out[n]; char p[1200], dp[1220]; snprintf(p, sizeof p, "%s/%s", g_dir, v[i].name); *s = v[i];
+        if (!is_dir(p)) { char other[17], err[200]; if (!dm_saves_check(p, s, other, err, sizeof err)) { snprintf(s->name, sizeof s->name, "%s", v[i].name); s->mtime = v[i].mtime; n++; } continue; }
+        tree_size(p, &s->files, &s->bytes);
+        snprintf(dp, sizeof dp, "%s.device", p); if ((s->device = is_dir(dp))) tree_size(dp, &s->files, &s->bytes);
+        n++;
+    }
+    free(v); return n;
 }
 
 static int write_request(const char *file, const char *line) {
@@ -329,7 +332,6 @@ int dm_saves_fingerprint(const char *path, uint64_t *h) {   // over the save's n
 int dm_saves_keep(const char *path, const char *suffix, char *name, int cap) {   // path moves into saves/ as a backup
     char to[760]; dm_saves_new_name(suffix, name, cap); snprintf(to, sizeof to, "%s/%s", g_dir, name); return rename(path, to) ? -errno : 0;
 }
-void dm_saves_sync_name(char *name, int cap) { snprintf(name, (size_t)cap, "%s_%016llX.zip", g_name, (unsigned long long)DM_GAME_PROGRAM_ID); }
 static int g_applied;
 int dm_saves_applied(void) { return g_applied; }
 static int read_request(const char *file, char *first, int fcap, char *req, int rcap, int *quit) {   // saves/<file>: its first line, its request= token; removed

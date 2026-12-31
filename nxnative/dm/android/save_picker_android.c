@@ -32,24 +32,26 @@ static int load(JNIEnv *e, jobject activity) {
     if ((*e)->RegisterNatives(e, k, &nm, 1) || threw(e)) return -1;
     g_open = (*e)->GetStaticMethodID(e, k, "open", "(Landroid/app/Activity;I[B[B)V"); if (threw(e) || !g_open) return -1;
     g_pull = (*e)->GetStaticMethodID(e, k, "pull", "(Landroid/app/Activity;[B[B[B)I"); if (threw(e) || !g_pull) return -1;
-    g_push = (*e)->GetStaticMethodID(e, k, "push", "(Landroid/app/Activity;[B[B[B[B)I"); if (threw(e) || !g_push) return -1;
+    g_push = (*e)->GetStaticMethodID(e, k, "push", "(Landroid/app/Activity;[B[B[B)I"); if (threw(e) || !g_push) return -1;
     g_release = (*e)->GetStaticMethodID(e, k, "release", "(Landroid/app/Activity;[B)V"); if (threw(e) || !g_release) return -1;
     g_class = (*e)->NewGlobalRef(e, k); return g_class ? 0 : -1;
 }
 static jbyteArray bytes(JNIEnv *e, const char *s) { jsize n = (jsize)strlen(s); jbyteArray a = (*e)->NewByteArray(e, n); if (a) (*e)->SetByteArrayRegion(e, a, 0, n, (const jbyte *)s); return a; }
 
-static const char *k_suffix(void) { static char s[24]; snprintf(s, sizeof s, "%016llX.zip", (unsigned long long)DM_GAME_PROGRAM_ID); return s; }   // how the name of this game's file in a sync folder ends
+static const char *k_id(void) { static char s[24]; snprintf(s, sizeof s, "%016llX", (unsigned long long)DM_GAME_PROGRAM_ID); return s; }   // the name of this game's folder in a sync folder
 typedef struct { ANativeActivity *act; int what, r; const char *path, *name, *tree; } pick;   // what: DM_PICK_*, or a sync folder's TREE_*
 enum { TREE_PULL = 16, TREE_PUSH, TREE_RELEASE };
 static void *pick_run(void *a) {
     pick *p = a; JNIEnv *e = NULL; p->r = -1;
     if ((*p->act->vm)->AttachCurrentThread(p->act->vm, &e, NULL) != JNI_OK) return NULL;
     if (!(*e)->PushLocalFrame(e, 24)) {
-        if (!load(e, p->act->clazz)) {
-            jbyteArray f = bytes(e, p->path), n = bytes(e, p->name), t = bytes(e, p->tree), s = bytes(e, k_suffix());
+        static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;   // for the class alone: a sync folder that does not answer must not hold the file picker
+        pthread_mutex_lock(&mu); int bad = load(e, p->act->clazz); pthread_mutex_unlock(&mu);
+        if (!bad) {
+            jbyteArray f = bytes(e, p->path), n = bytes(e, p->name), t = bytes(e, p->tree), s = bytes(e, k_id());
             if (threw(e) || !f || !n || !t || !s) ;
             else if (p->what == TREE_PULL) { p->r = (*e)->CallStaticIntMethod(e, g_class, g_pull, p->act->clazz, t, s, f); if (threw(e)) p->r = -1; }
-            else if (p->what == TREE_PUSH) { p->r = (*e)->CallStaticIntMethod(e, g_class, g_push, p->act->clazz, t, s, f, n); if (threw(e)) p->r = -1; }
+            else if (p->what == TREE_PUSH) { p->r = (*e)->CallStaticIntMethod(e, g_class, g_push, p->act->clazz, t, s, f); if (threw(e)) p->r = -1; }
             else if (p->what == TREE_RELEASE) { (*e)->CallStaticVoidMethod(e, g_class, g_release, p->act->clazz, t); p->r = threw(e) ? -1 : 0; }
             else { (*e)->CallStaticVoidMethod(e, g_class, g_open, p->act->clazz, (jint)p->what, f, p->what == DM_PICK_FOLDER ? s : n); p->r = threw(e) ? -1 : 0; }
         }
@@ -59,17 +61,15 @@ static void *pick_run(void *a) {
     return NULL;
 }
 static int call(ANativeActivity *act, int what, const char *path, const char *name, const char *tree) {
-    static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER; pick p = {act, what, -1, path, name, tree}; pthread_t t;
-    pthread_mutex_lock(&mu);   // on a thread of its own: the caller may be attached already, and must stay so
+    pick p = {act, what, -1, path, name, tree}; pthread_t t;   // on a thread of its own: the caller may be attached already, and must stay so
     if (!pthread_create(&t, NULL, pick_run, &p)) pthread_join(t, NULL);
-    pthread_mutex_unlock(&mu);
     return p.r;
 }
 int dm_save_pick(ANativeActivity *act, int what, const char *path, const char *name) {
     int r = call(act, what, path, name, ""); if (r) LOG("[RED] [saves] the file picker's class could not be loaded or started"); return r;
 }
 int dm_save_tree_pull(ANativeActivity *act, const char *tree, const char *path) { return call(act, TREE_PULL, path, "", tree); }
-int dm_save_tree_push(ANativeActivity *act, const char *tree, const char *path, const char *name) { return call(act, TREE_PUSH, path, name, tree); }
+int dm_save_tree_push(ANativeActivity *act, const char *tree, const char *path) { return call(act, TREE_PUSH, path, "", tree); }
 void dm_save_tree_release(ANativeActivity *act, const char *tree) { call(act, TREE_RELEASE, "", "", tree); }
 void dm_app_label(ANativeActivity *act, char *out, int cap) {
     JNIEnv *e = act->env; out[0] = 0;
