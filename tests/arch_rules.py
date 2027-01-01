@@ -64,7 +64,7 @@ for f in files:
     if f.endswith(('.c', '.h', '.m', '.cs', '.sh')) or (f.endswith('.py') and not re.fullmatch(r'patches\.py|app\d+\.py', m.group(2))): bad.append(f)
 check('profiles hold data only (code only as patches.py and app<N>.py)', not bad, ', '.join(bad))
 # a game folder holds only the files the tools read (app<N>.py: the cuts of android.tsv's app row N): the page is README.md (ANDROID.md is its old name, d12d4d49); no test output (smoke.tsv), notes or subfolders
-GAME_FILES = {'README.md', 'android.tsv', 'game.tsv', 'patches.py', 'fps_locks.tsv', 'ue_malloc.tsv',
+GAME_FILES = {'README.md', 'android.tsv', 'game.tsv', 'patches.py', 'fps_locks.tsv', 'fps60_mod.tsv', 'ue_malloc.tsv',
               'bf_want.tsv', 'pso_manifest.tsv', 'pso_pairs.tsv', 'shader_facts.tsv', 'shader_facts_manual.tsv', 'shader_map.tsv',
               'shader_map.tsv.conflicts.tsv', 'shader_pairs.tsv', 'android_shader_handles.tsv', 'vk_capture.tsv', 'gl_capture.tsv'}
 bad = []
