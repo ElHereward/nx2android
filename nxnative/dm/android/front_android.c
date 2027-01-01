@@ -604,8 +604,8 @@ int dm_android_battery(void) { atomic_store(&g_temp_want, mono_ns()); return ato
 // The power and time rows, read in the same loop: BatteryManager's CURRENT_NOW (µA) and CHARGE_COUNTER (µAh) and the battery intent's voltage (mV) and plug, which any app
 // may read. The draw is the whole device's from its battery (Android gives no app's own), the game's while it runs. The watts are a mean
 // over the overlay's update interval, 2 s at least (pwr_mean); a slow average (about 30 s) stood there before, which after a start or unplugging crept up for a minute and a half and looked like a game that needs
-// more and more. The time left (the charge left over the current) keeps the slow one, so it does not jump with each scene. Some phones give CURRENT_NOW in mA: a draw under 20 mA while unplugged is taken as mA (a phone running
-// a game draws hundreds). Odin 3: µA, 8106 mAh counter. g_pwr_mw: -1 not known, -2 charging (the battery's current is then the charger's, not the draw)
+// more and more. The time left (the charge left over the current) keeps the slow one, so it does not jump with each scene. Some phones give CURRENT_NOW in mA: a draw under 20 mA is taken as mA (a phone running
+// a game draws hundreds) unless the device gave µA before; see pwr_read. Odin 3: µA, 8106 mAh counter. g_pwr_mw: -1 not known, -2 charging (the battery's current is then the charger's, not the draw)
 static _Atomic int g_pwr_mw = -1, g_pwr_min = -1;
 __attribute__((weak)) uint64_t dm_frames_shown(void) { return 0; }   // gfx_vk_present.c: the game's frames shown so far (the counter's FPS)
 void dm_android_power(int *mw, int *min) { atomic_store(&g_temp_want, mono_ns()); *mw = atomic_load(&g_pwr_mw); *min = atomic_load(&g_pwr_min); }
@@ -616,6 +616,18 @@ static double pwr_mean(pwr_win *p, double w, int64_t now, int64_t span) {   // t
     double s = 0; int c = 0;
     for (int i = 1; i <= p->n; i++) { int k = (p->at - i + PWR_N) % PWR_N; if (c && now - p->t[k] >= span) break; s += p->w[k]; c++; }
     return s / c;
+}
+// The battery's draw (µA) out of a reading, -1 when it cannot be right. A fuel gauge whose driver hangs repeats its last answer for ever (an Odin 3, 2027-01-01: -8545 µA, 0 °C and
+// 50 % for hours, plugged in or not): the same current, voltage and charge for a minute are no reading, as a device that runs a game never draws the same to the µA.
+typedef struct { long long ua, uah; int mv, micro, stuck; int64_t t; } pwr_gauge;
+static double pwr_read(pwr_gauge *g, long long ua, long long uah, int mv, int64_t now) {
+    if (!g->t || ua != g->ua || uah != g->uah || mv != g->mv) { g->ua = ua; g->uah = uah; g->mv = mv; g->t = now; }
+    double a = ua == INT64_MIN ? 0 : fabs((double)ua);
+    g->stuck = a > 0 && now - g->t >= 60000000000ll;
+    if (!(a > 0) || g->stuck || mv <= 2000 || mv >= 6000) return -1;
+    if (a >= 20000) g->micro = 1;   // (no phone draws 20 A: this one gives µA)
+    else if (!g->micro) a *= 1000;  // mA
+    return a * mv / 1e9 > 25 ? -1 : a;   // more than a handheld can draw: a few µA taken for mA
 }
 static void *temp_watch(void *a) {
     JavaVM *vm = a; JNIEnv *E = NULL; pthread_setname_np(pthread_self(), "tempwatch");
@@ -653,6 +665,7 @@ static void *temp_watch(void *a) {
     // or settings at different frame rates), the chip's and the battery's temperature and the time left. Sampled whether the counter is shown or not (two binder calls
     // every 2 s); DM_POWER_LOG=0 in env.txt turns the log and this sampling off
     const char *pl = getenv("DM_POWER_LOG"); int plog = !(pl && pl[0] == '0') && bm;
+    pwr_gauge gauge = {0}; int stuck_log = 0;
     pwr_win win = {0}; char e_t[96]; int e_to = 0, b_n = 0, b_i = 0; double b_sum = 0; int64_t sys_t = 0;   // the minute's course, a mean of 10 s each
     double e_sum = 0; int e_n = 0; int64_t e_t0 = 0; uint64_t e_f0 = 0;
     for (;;) {
@@ -669,7 +682,7 @@ static void *temp_watch(void *a) {
         if (filter && mReg && mInt) {
             jobject in = (*E)->CallObjectMethod(E, g_act->clazz, mReg, NULL, filter); jstring k = (*E)->NewStringUTF(E, "temperature");
             jint t = in && k && !jx(E) ? (*E)->CallIntMethod(E, in, mInt, k, -10000) : -10000; if (jx(E)) t = -10000;
-            atomic_store(&g_temp_bat, t > -10000 ? (t + 5) / 10 : -1000);
+            atomic_store(&g_temp_bat, t > -10000 && !gauge.stuck ? (t + 5) / 10 : -1000);
             if (in) {
                 jstring kl = (*E)->NewStringUTF(E, "level"), ks = (*E)->NewStringUTF(E, "scale");
                 jint lv = kl ? (*E)->CallIntMethod(E, in, mInt, kl, -1) : -1, sc = ks ? (*E)->CallIntMethod(E, in, mInt, ks, -1) : -1; if (jx(E)) lv = -1;
@@ -681,10 +694,10 @@ static void *temp_watch(void *a) {
                 jint mv = kv ? (*E)->CallIntMethod(E, in, mInt, kv, -1) : -1, plug = kp ? (*E)->CallIntMethod(E, in, mInt, kp, 0) : 0; if (jx(E)) mv = -1;
                 jlong ua = (*E)->CallLongMethod(E, bm, mProp, 2), uah = (*E)->CallLongMethod(E, bm, mProp, 1); if (jx(E)) ua = uah = LLONG_MIN;   // BATTERY_PROPERTY_CURRENT_NOW, _CHARGE_COUNTER
                 if (kv) (*E)->DeleteLocalRef(E, kv); if (kp) (*E)->DeleteLocalRef(E, kp);
-                double a = ua == LLONG_MIN || ua == 0 ? -1 : fabs((double)ua); int64_t now = mono_ns();
+                int64_t now = mono_ns(); double a = pwr_read(&gauge, ua, uah, mv, now);
+                if (gauge.stuck != stuck_log) { stuck_log = gauge.stuck; LOG("[perf] the battery's readings %s (%lld uA at %d mV, charge counter %lld uAh)", stuck_log ? "stand still, the device's gauge hangs: no draw, time or temperature shown" : "move again", (long long)ua, mv, (long long)uah); }
                 if (plug) { atomic_store(&g_pwr_mw, -2); atomic_store(&g_pwr_min, -2); cur_avg = -1; win.n = win.at = 0; }
-                else if (a > 0 && mv > 2000 && mv < 6000) {
-                    if (a < 20000) a *= 1000;   // mA
+                else if (a > 0) {
                     if (now - cur_t > 10000000000ll) win.n = win.at = 0;   // (nothing sampled for a while: old values go)
                     cur_avg = cur_avg < 0 || now - cur_t > 10000000000ll ? a : cur_avg + (a - cur_avg) * (1 - exp((double)(cur_t - now) / 28e9));   // (about 30 s to settle)
                     cur_t = now;
