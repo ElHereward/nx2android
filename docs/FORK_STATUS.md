@@ -8,7 +8,7 @@ Each game's `android.tsv` header is its porting log, and its page is for players
 
 | Game | Title ID | Tested on | Not played, notes |
 |---|---|---|---|
-| Animal Crossing: New Horizons (3.0.3, 3 DLC) | 01006F8002326000 | Thor (a short stretch of play, at 30 and at 60 fps), Odin 3 only started | most of the game; the shaders prepared before play only on the Thor. 30 / 60 fps choice from the next start on (2026-12-31, a speed mod); at 60 not played: indoors, fishing, tools, dialogue with voices, daylight, rain, docked mode, any device but the Thor. The profile existed |
+| Animal Crossing: New Horizons (3.0.3, 3 DLC) | 01006F8002326000 | Thor (a short stretch of play, at 30 and at 60 fps), Odin 3 only started (2027-01-01: at 30 and at 60 fps up to a new island's first talk, recorded sound right) | most of the game. 30 / 60 fps choice from the next start on (2026-12-31, a speed mod); at 60 not played: indoors, fishing, tools, dialogue with voices, daylight, rain, docked mode, the island on any device but the Thor. The profile existed |
 | Atelier Sophie DX | 0100D8701421C000 | Thor; Odin 3 only started | battles, gathering, walking in the town. English: the game has no German |
 | Atelier Yumia | 0100544020572000 | Odin 3, Thor | Thor tuning: see Lessons |
 | BLUE REFLECTION (Quartet, 1.0.0) | 0100DBD024EF6005 | Thor, Odin 3, both only started | everything after the title. Port with `--program 5`. English: the collection has no German. 30 / 60 fps choice |
